@@ -3,7 +3,8 @@
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Path, Response
+from fastapi.responses import FileResponse
 from pydantic import Field
 
 from gwhipper.api.views import Body
@@ -58,6 +59,13 @@ def add_addresses(
     @private.delete("/rips/{rip_id}", status_code=204)
     async def delete(rip_id: int) -> None:
         await manager.delete(rip_id)
+
+    @private.get("/rips/{rip_id}/tracks/{number}")
+    async def track(rip_id: int, number: Annotated[int, Path(ge=0, le=99)]) -> Response:
+        file = await manager.track_file(rip_id, number)
+        if file is None:
+            raise HTTPException(404, "no_track")
+        return FileResponse(file, media_type="audio/flac")
 
     @private.get("/covers/{release_id}")
     async def cover(release_id: str) -> Response:

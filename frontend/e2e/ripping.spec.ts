@@ -63,6 +63,44 @@ test("one press rips a disc, and nothing moves", async ({ signedIn: page, server
   await expect(card(page).getByText("Rip finished")).toHaveCount(0);
 });
 
+test("listening to finished and failed rips", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "one_match");
+  await press(page, "Rip");
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 15_000 });
+  await press(page, "Show tracks");
+  const dialog = page.getByRole("dialog");
+  const state = () =>
+    dialog.locator("audio").evaluate((a: HTMLAudioElement) => ({
+      paused: a.paused,
+      heard: a.currentTime > 0,
+      seconds: Math.round(a.duration),
+    }));
+  await dialog.getByRole("button", { name: /^Play 1\./ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("button", { name: /^Pause 1\./ })).toBeFocused();
+  await expect.poll(state).toEqual({ paused: false, heard: true, seconds: 4 });
+  await expectAccessible(page, "playing a track");
+  await dialog.getByRole("button", { name: /^Play 2\./ }).click();
+  await expect(dialog.getByRole("button", { name: /^Play 1\./ })).toBeVisible();
+  await dialog.getByRole("button", { name: /^Pause 2\./ }).click();
+  expect((await state()).paused).toBe(true);
+  await page.route("**/tracks/3", (route) => route.fulfill({ status: 404 }));
+  await dialog.getByRole("button", { name: /^Play 3\./ }).click();
+  await expect(dialog.getByText(/^This track can't be played/)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await pretend(page, server, 1, "scratched");
+  await press(page, "Rip");
+  await expect(card(page).getByText("Rip failed")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("link", { name: "Failed rips" }).click();
+  await page.getByRole("button", { name: /^Show tracks/ }).click();
+  // Only what was ripped.
+  await expect(dialog.getByRole("button", { name: /^Play / })).toHaveCount(3);
+  await dialog.getByRole("button", { name: /^Play 1\./ }).click();
+  await expect.poll(state).toEqual({ paused: false, heard: true, seconds: 4 });
+});
+
 test("the track list always shows which track is being ripped", async ({
   signedIn: page,
   server,

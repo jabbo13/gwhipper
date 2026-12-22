@@ -93,7 +93,6 @@ export function DriveCard({
         : drive.state === "not_connected" && !rip
           ? "away"
           : "";
-  const known = rip ?? (disc?.releases.length === 1 ? disc : null);
   const releaseId = rip ? rip.release_id : (disc?.releases.length === 1 && disc.releases[0]?.id) || null;
   const asking = !rip && !drive.needs_setup && disc !== null && needsYou(drive);
   const press = (action: CardAction, words: ReactNode, className?: string, icon?: boolean) => (
@@ -113,34 +112,36 @@ export function DriveCard({
       aria-label={name}
       tabIndex={-1}
     >
-      <Disc
-        state={drive.state}
-        tracks={rip ? shownTracks(rip) : undefined}
-        releaseId={releaseId}
-        icon={asking ? "question" : undefined}
-      />
-      <div className="card-text">
+      <header className="card-head">
         <h2>{driveName(drive)}</h2>
-        {!known && (!detailed || drive.location) && (
-          <p className="quiet where">{driveWhere(drive)}</p>
-        )}
-        <div className="card-state">
-          <p className="main-words">{main}</p>
-          {album && <p className="album">{album}</p>}
-          {artist && <p className="quiet one-line">{artist}</p>}
-          {say && <p>{say}</p>}
-          {rip && isUndecided(rip) && !rip.disc_in && <p>To retry, put the CD back in.</p>}
-        </div>
-        {detailed && !rip && <DriveDetails drive={drive} inCard />}
-        <div className="card-foot">
-          {button && press(...button, "primary")}
-          {also.length > 0 && (
-            <div className="pair">
-              {also.map(([action, words]) =>
-                press(action, words, "calm", also.length === 1 && action === "settings"),
-              )}
-            </div>
-          )}
+        <p className="quiet where one-line">{driveWhere(drive)}</p>
+      </header>
+      <div className="card-body">
+        <Disc
+          state={drive.state}
+          tracks={rip ? shownTracks(rip) : undefined}
+          releaseId={releaseId}
+          icon={asking ? "question" : undefined}
+        />
+        <div className="card-text">
+          <div className="card-state">
+            <p className="main-words">{main}</p>
+            {album && <p className="album">{album}</p>}
+            {artist && <p className="quiet one-line">{artist}</p>}
+            {say && <p>{say}</p>}
+            {rip && isUndecided(rip) && !rip.disc_in && <p>To retry, put the CD back in.</p>}
+          </div>
+          {detailed && !rip && <DriveDetails drive={drive} inCard />}
+          <div className="card-foot">
+            {button && press(...button, "primary")}
+            {also.length > 0 && (
+              <div className="pair">
+                {also.map(([action, words]) =>
+                  press(action, words, "calm", also.length === 1 && action === "settings"),
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </article>

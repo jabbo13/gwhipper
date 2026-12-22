@@ -7,6 +7,7 @@ import time
 from collections.abc import Callable, Coroutine, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict
@@ -213,6 +214,11 @@ class RipManager:
             self._tell_problem(rip, Reason.RESTARTED)
         for rip in self._store.on_cards():
             self._slot(rip.drive_id).rip = rip
+        for rip_id in await asyncio.to_thread(self._folders.leftovers):
+            known = self._store.get(rip_id)
+            unmoved = known and known.state in UNDECIDED and not known.folder
+            if known and known.state is not RipState.RIPPING and not unmoved:
+                await asyncio.to_thread(self._folders.clean_up, rip_id)
         await self._reload()
 
     async def close(self) -> None:
@@ -241,6 +247,21 @@ class RipManager:
 
     def has_files(self, rip: Rip) -> bool:
         return rip.id in self._with_files
+
+    async def track_file(self, rip_id: int, number: int) -> Path | None:
+        """A track to listen to, from a rip that the page still shows."""
+        shown = [slot.rip for slot in self._slots.values() if slot.rip]
+        for rip in shown + self.undecided:
+            if rip.id == rip_id and rip.state is not RipState.RIPPING:
+                failed = rip.state in UNDECIDED
+                try:
+                    return await asyncio.to_thread(
+                        self._folders.track, rip.id, rip.folder, failed, number
+                    )
+                except (OSError, ValueError) as error:
+                    log.warning("Track %d can't be played: %s", number, error)
+                    return None
+        return None
 
     async def _reload(self) -> None:
         self.undecided = self._store.in_states(UNDECIDED)
@@ -596,7 +617,7 @@ class RipManager:
         progress = slot.progress
         rip = slot.rip.model_copy(update={"messages": tuple(progress.messages)})
         if slot.stopping is Stopping.CANCELED or progress.is_cdr:
-            await asyncio.to_thread(self._folders.discard, rip.id)
+            await asyncio.to_thread(self._folders.clean_up, rip.id)
             done = {"state": RipState.CANCELED, "on_card": False}
             self._store.save(rip.model_copy(update=done))
             slot.rip = None

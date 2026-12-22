@@ -109,3 +109,25 @@ def test_folder_problems(folders, monkeypatch, tmp_path):
     assert folders.problem() is FolderProblem.FULL
     (tmp_path / "file").touch()
     assert Folders(tmp_path / "file").problem() is not None
+
+
+def test_a_track_can_only_come_from_its_own_rip(tmp_path):
+    folders = Folders(tmp_path)
+    album = folders.finished / "album" / "A - B"
+    album.mkdir(parents=True)
+    (album / "01. A - One.flac").write_text("one")
+    (album / "02. A - Two.flac.part").write_text("unfinished")
+    (tmp_path / "secret.flac").write_text("secret")
+    found = folders.track(1, "album/A - B", False, 1)
+    assert found and found.read_text() == "one"
+    assert folders.track(1, "album/A - B", False, 2) is None
+    assert folders.track(1, "album/Gone", False, 1) is None
+    assert folders.track(1, None, False, 1) is None
+    for bad in ("../album", "/etc/x", "album/../..", "album"):
+        with pytest.raises(ValueError):
+            folders.track(1, bad, False, 1)
+    try:
+        (album / "03. A - Link.flac").symlink_to(tmp_path / "secret.flac")
+    except OSError:
+        return  # Windows doesn't let everyone make links
+    assert folders.track(1, "album/A - B", False, 3) is None

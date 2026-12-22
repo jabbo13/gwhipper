@@ -49,6 +49,7 @@ def test_everything_private_needs_sign_in(make):
         ("DELETE", "/api/drives/x"),
         ("GET", "/api/events"),
         ("POST", "/api/password"),
+        ("GET", "/api/rips/1/tracks/1"),
         ("PUT", "/api/appearance"),
         ("POST", "/api/sign-out"),
         ("POST", "/api/simulation/SIM0000/open"),

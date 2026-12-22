@@ -496,3 +496,71 @@ def test_the_number_of_columns(box):
     for columns, code in ((3, 204), (0, 422), (7, 422), (None, 204)):
         reply = box.client.put("/api/settings/dashboard", json={"columns": columns})
         assert reply.status_code == code
+
+
+def test_listening_to_ripped_tracks(box):
+    def listen(rip_id, number, **headers):
+        return box.client.get(f"/api/rips/{rip_id}/tracks/{number}", headers=headers)
+
+    box.insert("one_match")
+    box.rip()
+    rip = box.state("finished")["id"]
+    whole = listen(rip, 1)
+    assert whole.status_code == 200 and whole.content.startswith(b"fLaC")
+    assert whole.headers["content-type"] == "audio/flac"
+    # Browsers ask for parts, to skip ahead.
+    part = listen(rip, 1, range="bytes=0-3")
+    assert (part.status_code, part.content) == (206, b"fLaC")
+    assert listen(rip, 50).status_code == 404
+    assert listen(rip, -1).status_code == 422
+    assert listen(rip + 1, 1).status_code == 404
+    # Moved outside gwhipper.
+    album = next((box.folder / "output" / "finished" / "album").iterdir())
+    album.rename(album.with_name("Moved"))
+    assert listen(rip, 1).status_code == 404
+
+    box.insert("scratched")
+    box.rip(options={"max_retries": 1})
+    failed = box.state("failed")["id"]
+    codes = [listen(failed, n).status_code for n in (1, 3, 4, 5)]
+    assert codes == [200, 200, 404, 404]
+    assert box.post(f"rips/{failed}/keep") == 204
+    assert listen(failed, 1).status_code == 404
+
+
+@pytest.mark.parametrize("busy_times", [2, 10_000])
+def test_a_busy_file_does_not_turn_a_canceled_rip_into_a_failed_one(
+    quick_toc, slow, told, monkeypatch, busy_times
+):
+    """Antivirus programs, for example, briefly open new files."""
+    delete, asked = folders_module.shutil.rmtree, []
+
+    def busy(path, *args, **kwargs):
+        asked.append(path)
+        if len(asked) <= busy_times:
+            raise PermissionError("in use")
+        delete(path, *args, **kwargs)
+
+    slow.rip()
+    rip = reading(slow)
+    monkeypatch.setattr(folders_module.shutil, "rmtree", busy)
+    assert slow.post(f"rips/{rip['id']}/cancel") == 204
+    assert slow.drive()["rip"] is None and slow.failed == []
+    assert told == ["Rip started"]
+    left = list((slow.folder / "output" / "working").iterdir())
+    assert bool(left) == (busy_times > 2)
+    # What couldn't be deleted goes at the next start.
+    monkeypatch.setattr(folders_module.shutil, "rmtree", delete)
+    slow.client.portal.call(slow.app.state.manager.recover)
+    assert not list((slow.folder / "output" / "working").iterdir())
+
+
+def test_a_busy_file_does_not_make_a_finished_rip_fail(box, monkeypatch):
+    def busy(*_, **__):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(folders_module.shutil, "rmtree", busy)
+    box.insert("one_match")
+    box.rip()
+    box.state("finished")
+    assert len(box.files("finished")) == 1

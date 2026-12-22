@@ -555,11 +555,13 @@ function AppearanceSettings({
       <figure>
         <figcaption>Preview</figcaption>
         <div className="card needs-you">
-          <Disc state="not_audio" />
-          <div className="card-text">
-            <p className="name">Example drive</p>
-            <p className="main-words">Not an audio CD</p>
-            <p>Swap it for an audio CD.</p>
+          <p className="name">Example drive</p>
+          <div className="card-body">
+            <Disc state="not_audio" />
+            <div className="card-text">
+              <p className="main-words">Not an audio CD</p>
+              <p>Swap it for an audio CD.</p>
+            </div>
           </div>
         </div>
       </figure>

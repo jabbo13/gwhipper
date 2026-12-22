@@ -268,7 +268,7 @@ export function shownTracks(rip: Rip): Track[] {
 function progressWords(rip: Rip): { main: string; say: string } {
   const count = rip.tracks.length;
   const begun = rip.current_track !== null || rip.tracks.some((t) => t.state !== "waiting");
-  if (!begun) return { main: "Starting", say: "Reading the disc" };
+  if (!begun) return { main: "Starting", say: "Reading the disc takes a few minutes" };
   const next = currentTrack(rip);
   if (next === undefined) return { main: "Almost done", say: "Checking AccurateRip" };
   const main = rip.minutes_left === null ? "Ripping" : `${rip.minutes_left} min left`;

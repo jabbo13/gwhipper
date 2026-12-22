@@ -11,6 +11,7 @@ Decisions from the milestone 4 interview and the approved sketches.
   selected at first. The list shows label, catalog number, barcode, date, country
   and packaging, to compare with the case.
 - **None matches:** it can be ripped as an unknown disc.
+- **MusicBrainz is busy:** gwhipper keeps trying for about a minute.
 - **MusicBrainz can't be reached:** the card says so, and offers to look it up again
   or to rip it as an unknown disc.
 - The guide for adding a disc to MusicBrainz, typing details by hand, Discogs and
@@ -88,6 +89,14 @@ Decisions from the milestone 4 interview and the approved sketches.
   CD-R, and a disc can't be used (can't be read or looked up, or isn't an audio CD).
 - No alert for a canceled rip or for a disc that is ready.
 - An alert that can't be sent never affects the rip.
+
+## Listening
+
+- "Show tracks" can play the ripped tracks of a finished rip on a card, and of a failed or
+  interrupted rip that waits for a decision. The browser plays whipper's FLAC files as they are.
+- The browser only sends the rip and the track number. gwhipper finds the file itself, inside that
+  rip's own folder.
+- Once files are moved or renamed outside gwhipper, they can't be played.
 
 ## Dashboard order and introductions
 

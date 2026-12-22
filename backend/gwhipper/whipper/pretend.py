@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 log = logging.getLogger("whipper.command.cd")
+_TONE = Path(__file__).with_name("pretend.flac")  # four quiet seconds
 _STEPS = 10
 
 
@@ -92,7 +93,7 @@ def main() -> int:
             _read_track(f"track {number} of {count}{extra}", seconds)
             if number not in disc["unreadable"]:
                 (album / f"{file}.part").replace(album / file)
-                (album / file).write_text("A pretend track.")
+                (album / file).write_bytes(_TONE.read_bytes())
                 log.info("CRCs match for track %d", number)
                 break
             if attempt == options.max_retries:

@@ -2,14 +2,14 @@ import { useState } from "react";
 import { api, type Drive, type Rip } from "./api";
 import { Cover } from "./Cover";
 import { PageHeading } from "./Field";
-import { DeleteDialog, ProblemDialog, RetryDialog, retryWords } from "./RipDialogs";
+import { DeleteDialog, ProblemDialog, RetryDialog, retryWords, TracksDialog } from "./RipDialogs";
 import { errorWords, nameAmong, reasonWords } from "./words";
 
 const DONE = new Set(["ripped", "accurate", "no_match", "not_in_database"]);
 
 /** Everything that failed or was interrupted and still needs a decision. */
 export function FailedRips({ rips, drives }: { rips: Rip[] | null; drives: Drive[] | null }) {
-  const [open, setOpen] = useState<{ action: "retry" | "delete"; rip: Rip } | null>(null);
+  const [open, setOpen] = useState<{ action: "retry" | "delete" | "tracks"; rip: Rip } | null>(null);
   const [problem, setProblem] = useState("");
   const close = () => setOpen(null);
 
@@ -46,6 +46,13 @@ export function FailedRips({ rips, drives }: { rips: Rip[] | null; drives: Drive
                   {rip.state === "interrupted" ? "Rip interrupted" : "Rip failed"}: {afterColon(reasonWords(rip))}
                 </p>
                 <p>{leftWords(rip, drives ?? [])}</p>
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => setOpen({ action: "tracks", rip })}
+                >
+                  Show tracks<span className="visually-hidden"> ({rip.title})</span>
+                </button>
                 {rip.reason === "whipper" && rip.messages.length > 0 && (
                   <details>
                     <summary>What whipper said</summary>
@@ -81,6 +88,9 @@ export function FailedRips({ rips, drives }: { rips: Rip[] | null; drives: Drive
         </ul>
       )}
       {open?.action === "retry" && <RetryDialog rip={open.rip} onClose={close} />}
+      {open?.action === "tracks" && (
+        <TracksDialog rip={open.rip} name={open.rip.drive_name} onClose={close} />
+      )}
       {open?.action === "delete" && <DeleteDialog rip={open.rip} onClose={close} />}
       {problem && <ProblemDialog text={problem} onClose={() => setProblem("")} />}
     </div>

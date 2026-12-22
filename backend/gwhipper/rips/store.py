@@ -39,6 +39,10 @@ class RipStore:
             query = f"UPDATE rips SET {changes}{ended} WHERE id = ?"  # noqa: S608 - fixed names
             db.execute(query, (*values.values(), rip.id))
 
+    def get(self, rip_id: int) -> Rip | None:
+        rows = self._database.rows("SELECT * FROM rips WHERE id = ?", rip_id)
+        return _rip(rows[0]) if rows else None
+
     def in_states(self, states: Iterable[RipState]) -> list[Rip]:
         """Newest first."""
         wanted = json.dumps(sorted(states))

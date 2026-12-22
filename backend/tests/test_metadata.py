@@ -105,6 +105,22 @@ def test_strange_answers_count_as_unreachable(reply, monkeypatch):
         ask(reply, monkeypatch)
 
 
+def test_a_busy_musicbrainz_is_asked_again(monkeypatch):
+    monkeypatch.setattr("gwhipper.metadata.musicbrainz._WAITS", (0, 0, 0, 0, 0))
+    answers = [httpx.Response(503)] * 5 + [httpx.Response(404)]
+    assert ask(lambda _: answers.pop(0), monkeypatch) == []
+
+    asked = []
+
+    def always_busy(_):
+        asked.append(1)
+        return httpx.Response(503)
+
+    with pytest.raises(LookupFailed):
+        ask(always_busy, monkeypatch)
+    assert len(asked) == 6
+
+
 def test_no_connection(monkeypatch):
     def refuse(request):
         raise httpx.ConnectError("no")

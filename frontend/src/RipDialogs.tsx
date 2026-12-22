@@ -8,6 +8,7 @@ import { useFocusOnError } from "./Field";
 import { Icon, type IconName } from "./Icon";
 import { Introduction } from "./Introduction";
 import { fromDraft, RETRIES_ERROR, RipFields, toDraft } from "./RipFields";
+import { usePlayer } from "./usePlayer";
 import { useSettings } from "./useSettings";
 import {
   discSize,
@@ -345,6 +346,7 @@ export function TracksDialog({
   onClose: () => void;
 }) {
   const finished = rip.state === "finished";
+  const { available, button, player } = usePlayer(rip);
   const summary =
     rip.state === "ripping"
       ? "Whether tracks are accurate is checked at the end."
@@ -366,34 +368,42 @@ export function TracksDialog({
           </p>
         </Introduction>
       )}
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Track</th>
-            <th scope="col">{finished ? "AccurateRip" : "Status"}</th>
-            <th scope="col">Length</th>
-          </tr>
-        </thead>
-        <tbody>
-          {shownTracks(rip).map((track) => (
-            <tr key={track.number} className={`track-${track.state}`}>
-              <td>
-                {track.number}. {track.title}
-              </td>
-              <td>
-                <span className="track-state">
-                  <TrackIcon state={track.state} />
-                  <span>
-                    {trackWords[track.state]}
-                    {track.state === "ripping" && rip.attempt > 1 && `, try ${rip.attempt}`}
-                  </span>
-                </span>
-              </td>
-              <td>{lengthWords(track.seconds)}</td>
+      <div className={player ? "with-player" : undefined}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Track</th>
+              <th scope="col">{finished ? "AccurateRip" : "Status"}</th>
+              <th scope="col">Length</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {shownTracks(rip).map((track) => (
+              <tr key={track.number} className={`track-${track.state}`}>
+                <td>
+                  <span className="track-name">
+                    {available && button(track)}
+                    <span>
+                      {track.number}. {track.title}
+                    </span>
+                  </span>
+                </td>
+                <td>
+                  <span className="track-state">
+                    <TrackIcon state={track.state} />
+                    <span>
+                      {trackWords[track.state]}
+                      {track.state === "ripping" && rip.attempt > 1 && `, try ${rip.attempt}`}
+                    </span>
+                  </span>
+                </td>
+                <td>{lengthWords(track.seconds)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {player}
       <div className="actions foot">
         <button type="button" className="primary" onClick={onClose}>
           Close

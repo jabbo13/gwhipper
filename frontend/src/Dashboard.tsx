@@ -246,13 +246,15 @@ function Summary({ drives, connected }: { drives: Drive[] | null; connected: boo
 function NoDrives() {
   return (
     <div className="card empty">
-      <Disc state="not_connected" />
-      <div className="card-text">
-        <h2>No drives found</h2>
-        <p>
-          Check that a drive is connected and switched on, and that it's listed in your Docker
-          configuration. After changing that, restart gwhipper.
-        </p>
+      <div className="card-body">
+        <Disc state="not_connected" />
+        <div className="card-text">
+          <h2>No drives found</h2>
+          <p>
+            Check that a drive is connected and switched on, and that it's listed in your Docker
+            configuration. After changing that, restart gwhipper.
+          </p>
+        </div>
       </div>
     </div>
   );

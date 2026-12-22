@@ -1,15 +1,21 @@
 """The working, finished and failed folders. Nothing here overwrites a file."""
 
 import errno
+import logging
 import os
 import shutil
 import threading
+import time
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
+log = logging.getLogger(__name__)
+
 # A whole CD as it is read, plus the finished files.
 SPACE_NEEDED = 2 * 1024**3
+# Another program, such as an antivirus, may have a new file open for a moment.
+_WAITS_TO_DELETE = (0.1, 0.3, 0.6, 1.0, 2.0)
 
 
 class FolderProblem(StrEnum):
@@ -75,8 +81,33 @@ class Folders:
     def discard(self, rip_id: int) -> None:
         """Delete everything a rip was working on."""
         place = self._place(rip_id)
-        if place.exists():
-            shutil.rmtree(place)
+        for wait in (*_WAITS_TO_DELETE, None):
+            if not place.exists():
+                return
+            try:
+                shutil.rmtree(place)
+            except OSError:
+                if wait is None:
+                    raise
+                time.sleep(wait)
+
+    def clean_up(self, rip_id: int) -> None:
+        """Like "discard", for a rip whose result doesn't depend on it.
+
+        gwhipper tries again when it starts.
+        """
+        try:
+            self.discard(rip_id)
+        except OSError as error:
+            log.warning("Rip %d left files in the working folder: %s", rip_id, error)
+
+    def leftovers(self) -> list[int]:
+        """The rips that have something in the working folder."""
+        if not self.working.is_dir():
+            return []
+        names = [place.name for place in self.working.glob("rip-*")]
+        numbers = [name.removeprefix("rip-") for name in names]
+        return [int(n) for n in numbers if n.isascii() and n.isdigit()]
 
     def has_work(self, rip_id: int) -> bool:
         return self._album(rip_id) is not None
@@ -103,7 +134,7 @@ class Folders:
             for unfinished in album.glob("*.part"):
                 unfinished.unlink()
             name = self._move(album, target, album.parent.name)
-        self.discard(rip_id)
+        self.clean_up(rip_id)
         return name
 
     def keep(self, folder: str, incomplete: bool) -> str:
@@ -120,13 +151,38 @@ class Folders:
             shutil.rmtree(source)
         self._tidy(source.parent)
 
+    def track(
+        self, rip_id: int, folder: str | None, failed: bool, number: int
+    ) -> Path | None:
+        """The music file of one track, such as "01. Artist - Title.flac"."""
+        album: Path | None
+        if folder:
+            album = self._inside(self.failed if failed else self.finished, folder)
+        else:
+            album = self._album(rip_id)  # it couldn't be moved
+        if not album or not album.is_dir():
+            return None
+        start = f"{number:02d}. "
+        found = [
+            file
+            for file in album.iterdir()
+            if file.name.startswith(start) and file.suffix == ".flac"
+        ]
+        if len(found) != 1 or found[0].is_symlink() or not found[0].is_file():
+            return None
+        return found[0]
+
     def _inside_failed(self, folder: str) -> Path:
+        return self._inside(self.failed, folder)
+
+    @staticmethod
+    def _inside(root: Path, folder: str) -> Path:
         parts = PurePosixPath(folder).parts
         if len(parts) != 2 or {"..", "/"} & set(parts):
-            raise ValueError("Not a folder of a failed rip")
-        source = self.failed.joinpath(*parts)
-        if source.resolve() != self.failed.resolve().joinpath(*parts):
-            raise ValueError("Not a folder of a failed rip")
+            raise ValueError("Not a folder of a rip")
+        source = root.joinpath(*parts)
+        if source.resolve() != root.resolve().joinpath(*parts):
+            raise ValueError("Not a folder of a rip")
         return source
 
     def _tidy(self, parent: Path) -> None:

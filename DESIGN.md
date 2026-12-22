@@ -328,8 +328,8 @@ Plain and easy to press, at least 2.75rem high.
 
 ### Drive cards
 
-Disc first, then name, status and buttons. Once an album is known, its title and artist
-take the place of the location. The buttons are always at the bottom: at most one main
+The drive's name is at the top left, with its location or model below it, whatever the drive is doing.
+Then the disc, the status, the album and the buttons. The buttons are always at the bottom: at most one main
 button, with one or two quiet ones below it. Long names end in "…" on the card. "Show
 tracks" has them in full.
 

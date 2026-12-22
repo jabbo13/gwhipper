@@ -19,7 +19,8 @@ USER_AGENT = f"gwhipper/{__version__}"
 _ADDRESS = "https://musicbrainz.org/ws/2/discid/"
 _INCLUDE = "artist-credits+recordings+release-groups+labels"
 _SECONDS_BETWEEN = 1.1
-_TRIES = 3
+# Seconds to wait each time it says it is busy. About a minute in total.
+_WAITS = (2, 4, 8, 16, 30)
 
 
 class LookupFailed(Exception):
@@ -96,7 +97,7 @@ class MusicBrainz:
 
     async def look_up(self, disc_id: str) -> list[Release]:
         """Every release that this disc could be."""
-        for attempt in range(_TRIES):
+        for wait in (*_WAITS, None):
             await self.take_turn()
             try:
                 reply = await self._client.get(
@@ -108,8 +109,8 @@ class MusicBrainz:
                 self.end_turn()
             if reply.status_code == 404:
                 return []
-            if reply.status_code == 503 and attempt + 1 < _TRIES:
-                await asyncio.sleep(2 * (attempt + 1))  # it is busy
+            if reply.status_code == 503 and wait is not None:
+                await asyncio.sleep(wait)
                 continue
             break
         if reply.status_code != 200:
