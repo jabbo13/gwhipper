@@ -43,6 +43,10 @@ Decisions from the milestone 2 interview. In progress.
 - A drive that isn't listed shows "Can't open", with what to do about it.
 - See `docs/adr/0002-list-each-drive-in-the-docker-configuration.md`.
 
+## Sign-in
+
+- Each browser stays signed in for 90 days, or until signing out.
+
 ## Chosen without the maintainer, to be reviewed
 
 Made while building overnight on 22 December 2026. All are easy to change.
@@ -58,7 +62,6 @@ Made while building overnight on 22 December 2026. All are easy to change.
 | Identical serial numbers | If two connected drives report the same one, they are told apart by port |
 | How often drives are checked | Every 2 seconds |
 | Password | At least 12 characters, no other rules |
-| Staying signed in | 30 days, or until signing out |
 | Wrong passwords | After 5 in a row, wait 30 seconds, doubling up to 15 minutes |
 | Forgotten password | A command run in the container clears it and prints a new setup code |
 | Turning sign-in off | `GWHIPPER_DISABLE_LOGIN=true` in the Docker configuration, with a permanent warning on every page |
