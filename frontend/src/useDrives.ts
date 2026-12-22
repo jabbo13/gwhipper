@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Drive } from "./api";
-import { driveName, stateWords } from "./words";
+import { nameAmong, stateWords } from "./words";
 
 /** What changed, in words, for people who can't see the page update. */
 function describeChanges(before: Drive[], after: Drive[]): string {
@@ -8,13 +8,13 @@ function describeChanges(before: Drive[], after: Drive[]): string {
   const now = new Set(after.map((d) => d.id));
   const news = after.flatMap((drive) => {
     const previous = old.get(drive.id);
-    if (!previous) return [`${driveName(drive)}: new drive found.`];
+    if (!previous) return [`${nameAmong(drive, after)}: new drive found.`];
     if (previous.state === drive.state) return [];
-    return [`${driveName(drive)}: ${stateWords[drive.state]}.`];
+    return [`${nameAmong(drive, after)}: ${stateWords[drive.state]}.`];
   });
   const gone = before
     .filter((d) => !now.has(d.id))
-    .map((d) => `${driveName(d)}: no longer listed.`);
+    .map((d) => `${nameAmong(d, before)}: no longer listed.`);
   return [...news, ...gone].join(" ");
 }
 

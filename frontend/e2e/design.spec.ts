@@ -32,7 +32,7 @@ test("a card moves only when its drive is first set up", async ({
 
   // Drives that are set up come first. The page follows the card there.
   const saved = page.getByRole("article").first();
-  const edit = saved.getByRole("button", { name: "Edit SIMULAT DVD-RW TOWER 24" });
+  const edit = saved.getByRole("button", { name: "Drive settings for SIMULAT DVD-RW TOWER 24" });
   await expect(edit).toBeFocused();
   await expect(edit).toBeInViewport();
   const before = await places(page);
@@ -61,13 +61,56 @@ test("a card moves only when its drive is first set up", async ({
   expect(await places(page), "connection lost").toEqual(before);
 });
 
+test("no state makes a card bigger, and every state is accessible", async ({
+  signedIn: page,
+  server,
+}) => {
+  await prepare(page, server.url);
+  const drives = await (await page.request.get(`${server.url}/api/drives`)).json();
+  let state = "no_disc";
+  // Simulated drives can always be opened, so these states are made up.
+  await page.route("**/api/events", (route) => {
+    const shown = drives.map((drive: object) => ({ ...drive, state }));
+    const body = `retry: 60000\nevent: drives\ndata: ${JSON.stringify(shown)}\n\n`;
+    return route.fulfill({ contentType: "text/event-stream", body });
+  });
+  await page.reload();
+  await expect(page.getByText("No disc")).toHaveCount(3);
+  const before = await places(page);
+  for (const [next, words] of [
+    ["cant_open", "Can't open"],
+    ["reading", "Reading disc"],
+    ["not_audio", "Not an audio CD"],
+    ["not_connected", "Not connected"],
+  ] as const) {
+    state = next;
+    await page.reload();
+    await expect(page.getByText(words, { exact: true })).toHaveCount(3);
+    expect(await places(page), words).toEqual(before);
+    await expectAccessible(page, words);
+  }
+});
+
+test("identical drives are told apart in words", async ({ signedIn: page }) => {
+  for (const serial of ["SIM0000", "SIM0001"]) {
+    const name = `SIMULAT BD-RE SLIM 10 (${serial})`;
+    await expect(page.getByRole("article", { name })).toHaveCount(1);
+    await page.getByRole("button", { name: `Set up for ${name}` }).click();
+    await expect(page.getByRole("heading", { name: `Set up ${name}` })).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+});
+
 test("the summary leads to the drive that needs someone", async ({ signedIn: page, server }) => {
   await prepare(page, server.url);
   await expect(page.getByText("2 drives need you:")).toBeVisible();
-  await page.getByRole("button", { name: "Drive 2", exact: true }).click();
+  const link = page.getByRole("button", { name: "Drive 2", exact: true });
+  // A short name is never cut to make room for a long one.
+  expect(await link.evaluate((e) => e.scrollWidth <= e.clientWidth && e.clientWidth > 40)).toBe(true);
+  await link.click();
   await expect(page.getByRole("article", { name: "Drive 2" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Edit Drive 2" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Drive settings for Drive 2" })).toBeFocused();
 });
 
 test("appearance is saved for every browser, by keyboard only", async ({

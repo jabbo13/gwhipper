@@ -220,6 +220,12 @@ summary {
   padding-block: 0.5rem;
   font-weight: 600;
 }
+code {
+  font-size: 0.9375em;
+}
+.hint code {
+  white-space: nowrap;
+}
 pre {
   overflow-x: auto;
   padding: 0.75rem 1rem;
@@ -310,12 +316,29 @@ dd {
   font-weight: 700;
   line-height: 1.25;
 }
-.headline .link {
+.names,
+.names > span {
+  display: flex;
   min-width: 0;
+}
+.names {
+  flex: 1;
+  gap: 0.35em;
+}
+/* Room is shared equally, and what a short name leaves over goes to a long one. */
+.names > span {
+  flex: 1 1 0;
+  max-width: max-content;
+}
+.names i {
+  margin-inline-start: 0.35em;
+  font-style: normal;
+}
+.names .link {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.headline .link:focus-visible {
+.names .link:focus-visible {
   outline-offset: -3px;
 }
 .offline {
@@ -389,8 +412,18 @@ dd {
 .card-text > button {
   margin-top: auto;
 }
-.card-text > button:not(.primary) {
-  border-color: var(--ring);
+/* Room for the longest state, so that a card never changes size. */
+.card-state {
+  min-height: 5.125rem;
+}
+button.calm {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: 0.5rem;
+  margin-inline-start: -0.5rem;
+  padding-inline: 0.5rem;
+  border-color: transparent;
 }
 .card-text > :has(+ button) {
   margin-bottom: 0.75rem;
@@ -448,7 +481,7 @@ dd {
 .count-1 .main-words {
   font-size: 2rem;
 }
-.count-1 button {
+.count-1 .primary {
   align-self: start;
   margin-top: 0.5rem;
 }
@@ -514,6 +547,9 @@ dd {
     flex-direction: column;
     align-items: stretch;
   }
+  .count-1 .primary {
+    align-self: stretch;
+  }
 }
 @container page (width < 20rem) {
   .drives .card,
@@ -575,7 +611,18 @@ dd {
   fill: var(--surface);
 }
 .disc-not_audio .icon {
-  color: #fff;
+  color: var(--text);
+}
+/* A loaded disc looks the same everywhere, whatever the highlight color. */
+.needs-you .disc-disc_ready .face,
+.needs-you .disc-reading .face {
+  fill: light-dark(#6b3b9a, #433257);
+}
+.needs-you .disc-not_audio .face {
+  fill: var(--hot-well);
+}
+.needs-you .disc-not_audio .icon {
+  color: var(--on-hot);
 }
 .disc-not_connected .ring {
   stroke-dasharray: 3 2;
@@ -794,24 +841,9 @@ dialog::backdrop {
     padding: 1.125rem 1rem 2rem;
   }
   .headline {
-    flex-wrap: wrap;
-    align-content: start;
+    flex-direction: column;
     min-height: 2.5em;
     font-size: 1.25rem;
-  }
-  .headline > p {
-    flex-basis: 100%;
-  }
-  .headline .link {
-    flex: 0 1 auto;
-    max-width: calc((100% - 1.5rem) / 3);
-  }
-  .headline .link:nth-last-child(1):nth-child(2) {
-    max-width: 100%;
-  }
-  .headline .link:nth-child(2):nth-last-child(2),
-  .headline .link:nth-child(3):nth-last-child(1) {
-    max-width: calc((100% - 0.75rem) / 2);
   }
   .welcome {
     display: block;

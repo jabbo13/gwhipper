@@ -5,7 +5,7 @@ const stateIcons: Partial<Record<DriveState, IconName>> = {
   tray_open: "eject",
   not_connected: "unplugged",
   cant_open: "locked",
-  not_audio: "cross",
+  not_audio: "notMusic",
 };
 const SHINES: DriveState[] = ["disc_ready", "reading"];
 

@@ -3,7 +3,6 @@ import { api, type Drive, type DriveType } from "./api";
 import { Dialog } from "./Dialog";
 import { Field, useFocusOnError } from "./Field";
 import {
-  driveName,
   errorWords,
   modelName,
   offsetListUrl,
@@ -24,13 +23,14 @@ export function parseOffset(text: string): number | null | undefined {
 }
 
 /** What gwhipper knows about the hardware. */
-export function DriveDetails({ drive, withOffset }: { drive: Drive; withOffset?: boolean }) {
+export function DriveDetails({ drive, inCard }: { drive: Drive; inCard?: boolean }) {
   const details = [
     ["Model", modelName(drive)],
     ["Serial number", drive.serial ?? "None reported"],
     ["Device", drive.device ?? "Not connected"],
   ];
-  if (withOffset) {
+  if (inCard) {
+    if (!drive.name) details.shift(); // The card is already titled with the model.
     const offset = drive.read_offset;
     details.push(["Read offset", offset === null ? "Not set" : showOffset(offset)]);
   }
@@ -46,7 +46,15 @@ export function DriveDetails({ drive, withOffset }: { drive: Drive; withOffset?:
   );
 }
 
-export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => void }) {
+export function DriveDialog({
+  drive,
+  name: shownName,
+  onClose,
+}: {
+  drive: Drive;
+  name: string;
+  onClose: () => void;
+}) {
   const [name, setName] = useState(drive.name);
   const [location, setLocation] = useState(drive.location);
   const [type, setType] = useState<DriveType | "">(drive.type ?? "");
@@ -86,7 +94,7 @@ export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => v
   }
 
   return (
-    <Dialog title={`${drive.needs_setup ? "Set up" : "Edit"} ${driveName(drive)}`} onClose={onClose}>
+    <Dialog title={drive.needs_setup ? `Set up ${shownName}` : `Settings for ${shownName}`} onClose={onClose}>
       {stateHelp[drive.state] && <p>{stateHelp[drive.state]}</p>}
       <DriveDetails drive={drive} />
       <form ref={form} onSubmit={submit} noValidate>
@@ -117,7 +125,7 @@ export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => v
         />
         <Field
           label="Location (optional)"
-          hint="Where to find it, such as “Rack 2, top left”."
+          hint="Where it is on the machine, such as “top left”."
           value={location}
           onChange={(e) => setLocation(e.target.value)}
           maxLength={100}

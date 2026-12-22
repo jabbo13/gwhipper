@@ -6,7 +6,7 @@ const paths = {
   eject: "M12 6 5.5 13.5h13L12 6ZM5.5 18h13",
   unplugged: "M9 3v4m6-4v4M7 7h10v4a5 5 0 0 1-10 0V7Zm5 9v5",
   locked: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
-  cross: "m6 6 12 12M18 6 6 18",
+  notMusic: "M9.5 17V6.5l8-2V15M7.5 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM15.5 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM4 4l16 16",
 };
 
 export type IconName = keyof typeof paths;

@@ -6,10 +6,12 @@ import { DriveDetails, DriveDialog } from "./DriveDialog";
 import { PageHeading } from "./Field";
 import { Icon } from "./Icon";
 import {
+  actionWords,
   cardWords,
   connectedWords,
   driveName,
   driveWhere,
+  nameAmong,
   needsYou,
   waitingWords,
 } from "./words";
@@ -38,6 +40,7 @@ export function Dashboard({
             <li key={drive.id}>
               <DriveCard
                 drive={drive}
+                name={nameAmong(drive, drives)}
                 detailed={drives.length === 1}
                 onEdit={() => setEditing(drive)}
               />
@@ -46,7 +49,13 @@ export function Dashboard({
         </ul>
       )}
       {simulated && drives && <Demo drives={drives} />}
-      {editing && <DriveDialog drive={editing} onClose={() => setEditing(null)} />}
+      {editing && drives && (
+        <DriveDialog
+          drive={editing}
+          name={nameAmong(editing, drives)}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </>
   );
 }
@@ -62,16 +71,23 @@ function Summary({ drives, connected }: { drives: Drive[] | null; connected: boo
       {drives && drives.length > 0 && (
         <div className="headline">
           <p>{waitingWords(waiting.length, named.length > 0)}</p>
-          {named.map((drive) => (
-            <button
-              key={drive.id}
-              type="button"
-              className="link"
-              onClick={() => document.getElementById(cardId(drive))?.focus()}
-            >
-              {driveName(drive)}
-            </button>
-          ))}
+          {named.length > 0 && (
+            <div className="names">
+              {named.map((drive, n) => (
+                <span key={drive.id}>
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => document.getElementById(cardId(drive))?.focus()}
+                  >
+                    {nameAmong(drive, drives)}
+                  </button>
+                  {n < named.length - 2 && ","}
+                  {n === named.length - 2 && <i>and</i>}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
       <div role="status">
@@ -105,15 +121,17 @@ function NoDrives() {
 
 function DriveCard({
   drive,
+  name,
   detailed,
   onEdit,
 }: {
   drive: Drive;
+  name: string;
   detailed: boolean;
   onEdit: () => void;
 }) {
-  const name = driveName(drive);
   const { main, state, help } = cardWords(drive);
+  const urgent = drive.needs_setup && drive.state !== "cant_open";
   const look =
     drive.state === "cant_open"
       ? "problem"
@@ -126,15 +144,20 @@ function DriveCard({
     <article id={cardId(drive)} className={`card ${look}`} aria-label={name} tabIndex={-1}>
       <Disc state={drive.state} />
       <div className="card-text">
-        <h2>{name}</h2>
-        <p className="quiet where">{driveWhere(drive)}</p>
-        <p className="main-words">{main}</p>
-        {state && <p>{state}</p>}
-        {help && <p>{help}</p>}
-        {detailed && <DriveDetails drive={drive} withOffset />}
-        <button type="button" className={drive.needs_setup ? "primary" : ""} onClick={onEdit}>
-          {drive.needs_setup ? "Set up" : "Edit"}
-          <span className="visually-hidden"> {name}</span>
+        <h2>{driveName(drive)}</h2>
+        {(!detailed || drive.location) && <p className="quiet where">{driveWhere(drive)}</p>}
+        <div className="card-state">
+          <p className="main-words">{main}</p>
+          {state && <p>{state}</p>}
+          {help && <p>{help}</p>}
+        </div>
+        {detailed && <DriveDetails drive={drive} inCard />}
+        <button type="button" className={urgent ? "primary" : "calm"} onClick={onEdit}>
+          {!urgent && <Icon name="settings" />}
+          <span>
+            {actionWords(drive)}
+            <span className="visually-hidden"> for {name}</span>
+          </span>
         </button>
       </div>
     </article>

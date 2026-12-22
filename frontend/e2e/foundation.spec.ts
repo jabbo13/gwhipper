@@ -76,7 +76,7 @@ test("every drive status is shown in words, live, and announced", async ({ signe
 
 test("setting up one of two identical drives, then unplugging it", async ({ signedIn: page }) => {
   await expect(card(page, "SIMULAT BD-RE SLIM 10")).toHaveCount(2);
-  const opener = page.getByRole("button", { name: "Set up SIMULAT BD-RE SLIM 10" }).first();
+  const opener = page.getByRole("button", { name: "Set up for SIMULAT BD-RE SLIM 10" }).first();
   await opener.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Read offset")).toBeVisible();
@@ -112,7 +112,7 @@ test("setting up one of two identical drives, then unplugging it", async ({ sign
   await pretend(page, "SIM0000", "plug");
   await expect(top.getByText("No disc")).toBeVisible();
 
-  await page.getByRole("button", { name: "Edit Top drive" }).click();
+  await page.getByRole("button", { name: "Drive settings for Top drive" }).click();
   await expect(dialog.getByLabel("Read offset")).toHaveValue("+6");
   await dialog.getByRole("button", { name: "Remove drive…" }).click();
   await expectAccessible(page, "confirming removal");
@@ -125,7 +125,7 @@ test("setting up one of two identical drives, then unplugging it", async ({ sign
 test("Escape closes the settings, keeps the focus and saves nothing", async ({
   signedIn: page,
 }) => {
-  const opener = page.getByRole("button", { name: "Set up SIMULAT DVD-RW TOWER 24" });
+  const opener = page.getByRole("button", { name: "Set up for SIMULAT DVD-RW TOWER 24" });
   await opener.focus();
   await page.keyboard.press("Enter");
   await page.getByLabel("Name (optional)").fill("Oops");
@@ -139,7 +139,7 @@ test("settings and sign-in survive a restart, and the page reconnects", async ({
   signedIn: page,
   server,
 }) => {
-  await page.getByRole("button", { name: "Set up SIMULAT DVD-RW TOWER 24" }).click();
+  await page.getByRole("button", { name: "Set up for SIMULAT DVD-RW TOWER 24" }).click();
   await page.getByLabel("Name (optional)").fill("Tower");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(card(page, "Tower")).toBeVisible();

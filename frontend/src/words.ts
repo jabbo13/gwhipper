@@ -32,7 +32,7 @@ const cardHelp: Partial<Record<DriveState, string>> = {
   tray_open: "Insert an audio CD.",
   not_audio: "Swap it for an audio CD.",
   not_connected: "Check its cable and power.",
-  cant_open: "List it in your Docker configuration, then restart gwhipper.",
+  cant_open: "Add it to your Docker configuration.",
 };
 
 export const themeWords: Record<Theme, string> = {
@@ -71,6 +71,20 @@ export function driveWhere(drive: Drive): string {
   if (drive.location) return drive.location;
   if (!drive.name && drive.serial) return `Serial number ${drive.serial}`;
   return drive.name ? modelName(drive) : (drive.device ?? "");
+}
+
+/** A drive's name, with its serial number if another drive has the same name. */
+export function nameAmong(drive: Drive, drives: Drive[]): string {
+  const name = driveName(drive);
+  const shared = drives.some((other) => other.id !== drive.id && driveName(other) === name);
+  const extra = drive.serial ?? drive.device;
+  return shared && extra ? `${name} (${extra})` : name;
+}
+
+/** What a card's button is called. It always opens the drive's settings. */
+export function actionWords(drive: Drive): string {
+  if (drive.state === "cant_open") return "How to fix this";
+  return drive.needs_setup ? "Set up" : "Drive settings";
 }
 
 /** Is this drive waiting for a person? */
