@@ -27,6 +27,7 @@ class SettingsOut(BaseModel):
     alerts: settings.AlertSwitches
     alert_service: str | None  # only its name. The address stays secret
     hidden_introductions: list[settings.Introduction]
+    dashboard: settings.Dashboard
 
 
 class FoldersOut(BaseModel):
@@ -45,6 +46,7 @@ def add_addresses(
             alerts=settings.load(database, settings.AlertSwitches),
             alert_service=alerts.service_name,
             hidden_introductions=sorted(hidden),
+            dashboard=settings.load(database, settings.Dashboard),
         )
 
     @private.get("/folders")
@@ -66,6 +68,10 @@ def add_addresses(
 
     @private.put("/settings/introductions", status_code=204)
     def introductions(body: settings.Introductions) -> None:
+        settings.save(database, body)
+
+    @private.put("/settings/dashboard", status_code=204)
+    def dashboard(body: settings.Dashboard) -> None:
         settings.save(database, body)
 
     @private.put("/alert-service", status_code=204)

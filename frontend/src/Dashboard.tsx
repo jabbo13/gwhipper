@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { api, type Drive, type Release, type StartRip } from "./api";
+import { type CSSProperties, useState } from "react";
+import { api, type Drive, type Release, type RipOptions, type StartRip } from "./api";
 import { Demo } from "./Demo";
 import { Disc } from "./Disc";
 import { type CardAction, cardId, DriveCard } from "./DriveCard";
@@ -15,6 +15,7 @@ import {
   RetryDialog,
   TracksDialog,
 } from "./RipDialogs";
+import { useSettings } from "./useSettings";
 import { connectedWords, discSize, errorWords, nameAmong, needsYou, waitingWords } from "./words";
 
 /** More names than this no longer fit in the space kept for them. */
@@ -26,11 +27,16 @@ function worthNaming(waiting: Drive[]): boolean {
   return waiting.length <= NAMES_SHOWN && names.size === waiting.length && !names.has("");
 }
 
+/** With one or two wide columns, the words go beside the disc. */
+const chosenLook = (columns: number) => (columns < 3 ? "columns count-2" : "columns");
+
 /** An open dialog. It belongs to the disc or rip that it was opened for. */
 interface Open {
   action: CardAction;
   drive: Drive;
   release?: Release | null;
+  /** Rip options set so far, for someone who goes back to the releases. */
+  options?: RipOptions | undefined;
 }
 
 export function Dashboard({
@@ -44,6 +50,7 @@ export function Dashboard({
 }) {
   const [open, setOpen] = useState<Open | null>(null);
   const [problem, setProblem] = useState("");
+  const { columns } = useSettings().settings.dashboard;
 
   async function attempt(action: () => Promise<void>) {
     try {
@@ -71,13 +78,16 @@ export function Dashboard({
       <Summary drives={drives} connected={connected} />
       {drives?.length === 0 && <NoDrives />}
       {drives && drives.length > 0 && (
-        <ul className={`drives count-${Math.min(drives.length, 7)}`}>
+        <ul
+          className={`drives ${columns ? chosenLook(columns) : `count-${Math.min(drives.length, 7)}`}`}
+          style={columns ? ({ "--columns": columns } as CSSProperties) : undefined}
+        >
           {drives.map((drive) => (
             <li key={drive.id}>
               <DriveCard
                 drive={drive}
                 name={nameAmong(drive, drives)}
-                detailed={drives.length === 1}
+                detailed={drives.length === 1 && (!columns || columns === 1)}
                 onAction={(action) => act(drive, action)}
               />
             </li>
@@ -112,6 +122,7 @@ function CardDialog({
 }) {
   const { action } = open;
   const name = nameAmong(open.drive, drives);
+  const usual = useSettings().settings.ripping.options;
   if (action === "settings") {
     return <DriveDialog drive={open.drive} name={name} onClose={onClose} />;
   }
@@ -132,12 +143,18 @@ function CardDialog({
     const allow_cdr = disc.is_cdr;
     const start = (choice: StartRip) => api.startRip(now.id, { ...choice, allow_cdr });
     if (action === "release") {
+      const { options } = open;
+      const changed = options && JSON.stringify(sorted(options)) !== JSON.stringify(sorted(usual));
       return (
         <ReleaseDialog
           drive={now}
           name={name}
-          onRip={(id) => start(id ? { release_id: id } : { unknown: true })}
-          onOptions={(release) => onChange({ action: "options", drive: open.drive, release })}
+          start={open.release}
+          changedOptions={Boolean(changed)}
+          onRip={(id) =>
+            start({ ...(id ? { release_id: id } : { unknown: true }), ...(options && { options }) })
+          }
+          onOptions={(release) => onChange({ ...open, action: "options", release })}
           onClose={onClose}
         />
       );
@@ -153,7 +170,13 @@ function CardDialog({
             artist: release?.artist ?? "",
             size: discSize(disc.track_count, disc.seconds),
           }}
+          start={open.options}
           action="Rip with these options"
+          onBack={
+            disc.releases.length > 1
+              ? (options) => onChange({ ...open, action: "release", options })
+              : undefined
+          }
           onRip={(options) =>
             start(release ? { release_id: release.id, options } : { unknown: true, options })
           }
@@ -170,6 +193,8 @@ function CardDialog({
     />
   );
 }
+
+const sorted = (options: RipOptions) => Object.entries(options).sort();
 
 /** Says which drives need someone. Always the same height, so nothing below it moves. */
 function Summary({ drives, connected }: { drives: Drive[] | null; connected: boolean }) {

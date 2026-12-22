@@ -88,6 +88,32 @@ test("choosing a release, by keyboard only", async ({ signedIn: page, server }) 
   await expect(card(page).getByText(/doesn't match$/)).toBeVisible();
 });
 
+test("changing your mind about the release keeps the rip options", async ({
+  signedIn: page,
+  server,
+}) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "several");
+  await press(page, "Choose release");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio").nth(0).check();
+  await dialog.getByRole("button", { name: "Rip options" }).click();
+  await dialog.getByText("Never", { exact: true }).click();
+  await expectAccessible(page, "options for a chosen release");
+  await dialog.getByRole("button", { name: "Back to releases" }).click();
+  await expect(dialog.getByRole("radio").nth(0)).toBeChecked();
+  await expect(dialog.getByText("The rip options you changed are kept for this rip.")).toBeVisible();
+  await dialog.getByRole("radio").nth(2).check();
+  await dialog.getByRole("button", { name: "Rip options" }).click();
+  await expect(dialog.getByRole("radio", { name: "Never" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Back to releases" }).click();
+  await dialog.getByRole("button", { name: "Rip this release" }).click();
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 15_000 });
+  const [drive] = await (await page.request.get(`${server.url}/api/drives`)).json();
+  expect(drive.rip.options.eject).toBe("never");
+  expect(drive.rip.release_id).toBe(drive.disc.releases[2].id);
+});
+
 test("options for one rip leave the usual settings alone", async ({ signedIn: page, server }) => {
   await setUp(page, server);
   await pretend(page, server, 1, "one_match");
@@ -212,6 +238,8 @@ test("every settings page is accessible and saves", async ({ signedIn: page, ser
   await expectAccessible(page, "ripping settings");
   await page.getByRole("link", { name: "Files" }).click();
   await expect(page.getByText(/^Ready, \d+(\.\d)? GB free$/).first()).toBeVisible();
+  await page.getByLabel("Mark incomplete rips").check();
+  await expect(saved).toBeVisible();
   await expectAccessible(page, "file settings");
 
   await page.getByRole("link", { name: "Alerts" }).click();
@@ -245,6 +273,7 @@ test("every settings page is accessible and saves", async ({ signedIn: page, ser
   expect(kept.ripping).toMatchObject({
     options: { max_retries: 12, keep_going: true },
     cdr_without_asking: true,
+    mark_incomplete: true,
   });
   expect(kept.alerts.started).toBe(false);
   expect(JSON.stringify(kept)).not.toContain("secret-token");

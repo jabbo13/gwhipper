@@ -87,15 +87,6 @@ export function Shell({
         </div>
       </header>
       <main>
-        {status.login_disabled && (
-          <section aria-label="Security warning" className="notice">
-            <Icon name="warning" />
-            <p>
-              <strong>Sign-in is turned off.</strong> Anyone on your network can use gwhipper and
-              change its settings.
-            </p>
-          </section>
-        )}
         {problem && (
           <p role="alert" className="error">
             {problem}

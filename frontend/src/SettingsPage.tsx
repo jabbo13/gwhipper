@@ -56,6 +56,15 @@ export function SettingsPage({
   return (
     <div className="settings">
       <PageHeading>Settings</PageHeading>
+      {status.login_disabled && (
+        <section aria-label="Security warning" className="notice">
+          <Icon name="warning" />
+          <p>
+            <strong>Sign-in is turned off.</strong> Anyone on your network can use gwhipper and
+            change its settings.
+          </p>
+        </section>
+      )}
       <nav className="tabs" aria-label="Settings">
         {tabs.map(([name, words]) => (
           <a
@@ -145,6 +154,9 @@ function RippingSettings() {
 }
 
 function FileSettings() {
+  const { settings, change } = useSettings();
+  const { ripping } = settings;
+  const { save, saved, problem: notSaved } = useSaving();
   const [folders, setFolders] = useState<{ finished: Folder; failed: Folder } | null>(null);
   const [problem, setProblem] = useState("");
   useEffect(() => {
@@ -169,6 +181,18 @@ function FileSettings() {
         <div className="panel">
           <code>album/Ida Vance - Paper Moons/01. Ida Vance - Paper Moons.flac</code>
         </div>
+        <div className="switches">
+          <Switch
+            label="Mark incomplete rips"
+            hint="Adds “(incomplete)” to the folder's name when you keep a failed rip that has missing tracks."
+            on={ripping.mark_incomplete}
+            onChange={(mark_incomplete) => {
+              const next = { ...ripping, mark_incomplete };
+              void save(() => change({ ripping: next }, () => api.saveRipping(next)));
+            }}
+          />
+        </div>
+        <SaveNote saved={saved} problem={notSaved} />
       </section>
     </>
   );
@@ -336,13 +360,43 @@ function ServiceForm({
   );
 }
 
+/** The letter keeps "Automatic" first: names that are numbers would be sorted before it. */
+const columnWords = {
+  auto: "Automatic",
+  c1: "1",
+  c2: "2",
+  c3: "3",
+  c4: "4",
+  c5: "5",
+  c6: "6",
+};
+type ColumnChoice = keyof typeof columnWords;
+
 function DashboardSettings({ drives }: { drives: Drive[] }) {
   const { settings, change } = useSettings();
   const { save, saved, problem } = useSaving();
   const introductions = useSaving();
+  const forColumns = useSaving();
   const hidden = settings.hidden_introductions.length;
+  function setColumns(choice: ColumnChoice) {
+    const dashboard = { columns: choice === "auto" ? null : Number(choice.slice(1)) };
+    void forColumns.save(() => change({ dashboard }, () => api.saveDashboard(dashboard)));
+  }
+  const { columns } = settings.dashboard;
+
   return (
     <>
+      <section aria-labelledby="layout">
+        <h2 id="layout">Layout</h2>
+        <Choices
+          title="Columns"
+          hint="How many drives are side by side. Windows that are too narrow show fewer. Automatic depends on how many drives you have."
+          words={columnWords}
+          value={columns ? (`c${columns}` as ColumnChoice) : "auto"}
+          onChoose={setColumns}
+        />
+        <SaveNote {...forColumns} />
+      </section>
       <section aria-labelledby="order">
         <h2 id="order">Order of drives</h2>
         <DriveOrder

@@ -35,6 +35,8 @@ class AlertKind(StrEnum):
     INTERRUPTED = "interrupted"
     SEVERAL_MATCH = "several_match"
     NONE_MATCH = "none_match"
+    CDR = "cdr"
+    DISC_PROBLEM = "disc_problem"
 
 
 class BadAddress(Exception):

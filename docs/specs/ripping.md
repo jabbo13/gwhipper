@@ -19,7 +19,8 @@ Decisions from the milestone 4 interview and the approved sketches.
 ## Starting
 
 - One press on **Rip** starts it with the usual settings. **Rip options** changes
-  settings for one rip, marks each change and can put the usual setting back.
+  settings for one rip, marks each change and can put the usual setting back. From
+  there, people can go back to choose another release. Their options are kept.
 - A rip needs the drive's read offset, a finished-rips folder that gwhipper can write
   to, and 2 GB of free space.
 - **CD-R:** gwhipper asks before ripping one. A setting skips the question.
@@ -57,8 +58,8 @@ Decisions from the milestone 4 interview and the approved sketches.
 - **Failed or interrupted:** the files move to the failed folder. The card is
   highlighted until someone decides, or until a different disc goes in.
   - **Retry** (or **Start again** after an interruption) rips it again. It needs the disc in a drive.
-  - **Keep it anyway** moves the files to the finished folder. If tracks
-    are missing, "(incomplete)" is added to the folder's name.
+  - **Keep it anyway** moves the files to the finished folder. A setting,
+    off at first, adds "(incomplete)" to the folder's name when tracks are missing.
   - **Delete** asks first.
 - When a retry succeeds, the earlier failed copy of that CD is deleted. When it fails,
   both stay.
@@ -81,12 +82,17 @@ Decisions from the milestone 4 interview and the approved sketches.
 - One alert service, given as an Apprise address. It is treated as a secret: never
   shown again, sent to the page, or written to the log. Alert types that act on
   the computer itself instead of the network are refused.
-- Six alerts, each with its own switch and all on at first: a rip starts, finishes,
-  fails or is interrupted, several releases match, and no release matches.
+- Nothing may be left waiting without an alert, because people don't watch the screen.
+- Eight alerts, each with its own switch and all on at first: a rip starts, finishes,
+  fails or is interrupted, several releases match, no release matches, a disc is a
+  CD-R, and a disc can't be used (can't be read or looked up, or isn't an audio CD).
 - No alert for a canceled rip or for a disc that is ready.
 - An alert that can't be sent never affects the rip.
 
 ## Dashboard order and introductions
+
+- The number of columns can be set from 1 to 6, for example to match how drives sit in
+  a rack. Narrow windows show fewer. "Automatic" depends on the number of drives.
 
 - The order of the drives that are set up can be changed in Settings, with buttons or
   by dragging. New drives still come last.

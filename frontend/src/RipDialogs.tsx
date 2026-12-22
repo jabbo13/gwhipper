@@ -41,17 +41,22 @@ function useAction(onClose: () => void) {
 export function ReleaseDialog({
   drive,
   name,
+  start = null,
+  changedOptions,
   onRip,
   onOptions,
   onClose,
 }: {
   drive: Drive;
   name: string;
+  /** What was chosen before, for someone who comes back from the rip options. */
+  start?: Release | null | undefined;
+  changedOptions: boolean;
   onRip: (releaseId: string | null) => Promise<void>;
   onOptions: (release: Release | null) => void;
   onClose: () => void;
 }) {
-  const [chosen, setChosen] = useState<Release | null>(null);
+  const [chosen, setChosen] = useState<Release | null>(start);
   const [missing, setMissing] = useState<{ text: string } | null>(null);
   const { run, busy, notice } = useAction(onClose);
   const form = useFocusOnError(missing);
@@ -137,6 +142,7 @@ export function ReleaseDialog({
             </a>
           </p>
         )}
+        {changedOptions && <p>The rip options you changed are kept for this rip.</p>}
         {notice}
         <div className="actions foot">
           <button type="submit" className="primary" disabled={busy}>
@@ -172,13 +178,16 @@ export function OptionsDialog({
   start,
   action,
   onRip,
+  onBack,
   onClose,
 }: {
   title: string;
   album: { releaseId: string | null; title: string; artist: string; size: string };
-  start?: RipOptions;
+  start?: RipOptions | undefined;
   action: string;
   onRip: (options: RipOptions) => Promise<void>;
+  /** Returns to choosing a release, with the options set so far. */
+  onBack?: ((options: RipOptions) => void) | undefined;
   onClose: () => void;
 }) {
   const usual = useSettings().settings.ripping.options;
@@ -209,6 +218,17 @@ export function OptionsDialog({
           <button type="submit" className="primary" disabled={busy}>
             {action}
           </button>
+          {onBack && (
+            <button
+              type="button"
+              onClick={() => {
+                const usable = { ...draft, max_retries: toDraft(usual).max_retries };
+                onBack(fromDraft(draft) ?? fromDraft(usable) ?? usual);
+              }}
+            >
+              Back to releases
+            </button>
+          )}
           <button type="button" onClick={onClose}>
             Cancel
           </button>

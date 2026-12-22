@@ -40,6 +40,8 @@ class RipSettings(_Saved):
 
     options: RipOptions = RipOptions()
     cdr_without_asking: bool = False
+    # Adds "(incomplete)" to the folder of a kept rip that misses tracks.
+    mark_incomplete: bool = False
 
 
 class AlertSwitches(_Saved):
@@ -49,6 +51,8 @@ class AlertSwitches(_Saved):
     interrupted: bool = True
     several_match: bool = True
     none_match: bool = True
+    cdr: bool = True
+    disc_problem: bool = True
 
 
 class Introduction(StrEnum):
@@ -60,10 +64,16 @@ class Introductions(_Saved):
     hidden: frozenset[Introduction] = frozenset()
 
 
+class Dashboard(_Saved):
+    # At most this many drives side by side. None lets the page decide.
+    columns: Annotated[int, Field(ge=1, le=6, strict=True)] | None = None
+
+
 _KEYS: dict[type[_Saved], str] = {
     RipSettings: "ripping",
     AlertSwitches: "alerts",
     Introductions: "introductions",
+    Dashboard: "dashboard",
 }
 
 

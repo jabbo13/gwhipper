@@ -275,6 +275,9 @@ depends on the number of drives and on the space beside the navigation:
 | Under 46rem | 1 | 2 | 2 | 2 | 2 |
 | Under 34rem | 1 | 1 | 1 | 1 | 1 |
 
+Someone can choose 1 to 6 columns instead, in Settings. Windows that are too narrow for cards of
+15rem show fewer.
+
 With one or two drives, the disc grows and the words go beside it when there is room. A
 single drive also shows its details, such as its read offset. That is how the page avoids
 looking empty.

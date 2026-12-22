@@ -186,13 +186,16 @@ test("changing the password signs out other browsers", async ({
   await other.close();
 });
 
-test("sign-in turned off shows a lasting warning", async ({ page }) => {
+test("sign-in turned off shows a lasting warning, in Settings only", async ({ page }) => {
   const server = new Server();
   try {
     await server.start({ GWHIPPER_DISABLE_LOGIN: "true" });
     await page.goto(server.url);
-    await expect(page.getByText("Sign-in is turned off.")).toBeVisible();
+    await expect(page.getByRole("article")).toHaveCount(3);
+    await expect(page.getByText("Sign-in is turned off.")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByText("Sign-in is turned off.")).toBeVisible();
     await expectAccessible(page, "sign-in turned off");
   } finally {
     await server.cleanUp();

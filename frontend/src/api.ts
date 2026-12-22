@@ -122,6 +122,7 @@ export interface StartRip {
 export interface RipSettings {
   options: RipOptions;
   cdr_without_asking: boolean;
+  mark_incomplete: boolean;
 }
 
 export type AlertKind =
@@ -130,15 +131,23 @@ export type AlertKind =
   | "failed"
   | "interrupted"
   | "several_match"
-  | "none_match";
+  | "none_match"
+  | "cdr"
+  | "disc_problem";
 export type AlertSwitches = Record<AlertKind, boolean>;
 export type Introduction = "releases" | "accuraterip";
+
+export interface DashboardLook {
+  /** At most this many drives side by side. null lets the page decide. */
+  columns: number | null;
+}
 
 export interface Settings {
   ripping: RipSettings;
   alerts: AlertSwitches;
   alert_service: string | null;
   hidden_introductions: Introduction[];
+  dashboard: DashboardLook;
 }
 
 export interface Folder {
@@ -234,6 +243,7 @@ export const api = {
   saveAlerts: (alerts: AlertSwitches) => request<void>("PUT", "/settings/alerts", alerts),
   saveIntroductions: (hidden: Introduction[]) =>
     request<void>("PUT", "/settings/introductions", { hidden }),
+  saveDashboard: (look: DashboardLook) => request<void>("PUT", "/settings/dashboard", look),
   connectAlerts: (address: string) => request<void>("PUT", "/alert-service", { address }),
   disconnectAlerts: () => request<void>("DELETE", "/alert-service"),
   testAlert: () => request<void>("POST", "/alert-service/test"),

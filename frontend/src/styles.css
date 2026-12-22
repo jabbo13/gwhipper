@@ -376,6 +376,12 @@ dd {
 .count-6 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+/* A chosen number of columns: at most that many, and fewer when a card would get too
+   narrow for its words. */
+.drives.columns {
+  --share: calc((100% - (var(--columns) - 1) * 1rem) / var(--columns));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(15rem, var(--share))), 1fr));
+}
 .card {
   --surface: var(--card);
   --disc: 9.25rem;
@@ -550,7 +556,8 @@ button.calm {
   }
 }
 @container page (width < 34rem) {
-  .drives:not(.count-1) {
+  .drives:not(.count-1),
+  .drives.columns {
     grid-template-columns: 1fr;
     gap: 0.75rem;
   }
@@ -891,6 +898,9 @@ td:last-child {
 }
 
 /* Settings */
+.settings .notice {
+  margin-block: 0 1rem;
+}
 .settings h1 {
   margin-bottom: 0.75rem;
 }

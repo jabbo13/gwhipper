@@ -131,6 +131,7 @@ class Slot:
 
     def __init__(self) -> None:
         self.has_disc: bool | None = None  # None until the first look
+        self.not_audio: bool | None = None  # the same, for a disc without music
         self.disc: Disc | None = None
         self.rip: Rip | None = None  # the one on the drive's card
         self.identifying: asyncio.Task[None] | None = None
@@ -275,6 +276,7 @@ class RipManager:
             elif slot.busy:
                 continue
             elif drive.state is DriveState.DISC_READY:
+                slot.not_audio = False
                 if not slot.has_disc:
                     new = slot.has_disc is False
                     slot.has_disc = True
@@ -284,6 +286,12 @@ class RipManager:
             elif drive.state in _EMPTY:
                 slot.has_disc = False
                 self._forget_disc(slot)
+                not_audio = drive.state is DriveState.NOT_AUDIO
+                if not_audio and slot.not_audio is False:
+                    self._tell_disc_problem(
+                        drive, "Not an audio CD", "Swap it for an audio CD."
+                    )
+                slot.not_audio = not_audio
                 if drive.state is DriveState.NOT_AUDIO and slot.rip:
                     self._leave_card(slot)
         for drive_id in self._slots.keys() - {drive.id for drive in drives}:
@@ -311,6 +319,10 @@ class RipManager:
             self._leave_card(slot)
             slot.disc = Disc(id="", track_seconds=(), lookup=Lookup.UNREADABLE)
             await self._monitor.announce()
+            if new:
+                self._tell_disc_problem(
+                    drive, "Can't read disc", "Clean it, or try another drive."
+                )
             return
         disc = Disc(
             id=toc.disc_id, track_seconds=toc.track_seconds, lookup=Lookup.LOOKING
@@ -347,6 +359,19 @@ class RipManager:
                 f"MusicBrainz doesn't know the disc in {_drive_name(tell)}. "
                 "You can rip it as an unknown disc.",
             )
+        elif tell and lookup is Lookup.OFFLINE:
+            self._tell_disc_problem(
+                tell,
+                "Can't look up disc",
+                "MusicBrainz can't be reached. Look it up again, or rip it as an "
+                "unknown disc.",
+            )
+
+    def _tell_disc_problem(self, drive: DriveView, title: str, advice: str) -> None:
+        """The disc waits for someone, who may not be watching the page."""
+        self._alerts.tell(
+            AlertKind.DISC_PROBLEM, title, f"The disc in {_drive_name(drive)}. {advice}"
+        )
 
     def look_up_again(self, drive_id: str) -> None:
         slot = self._slots.get(drive_id)
@@ -580,6 +605,13 @@ class RipManager:
                 self._store.save(previous)
             if progress.is_cdr and slot.disc:
                 slot.disc = slot.disc.model_copy(update={"is_cdr": True})
+                if not slot.stopping:
+                    self._alerts.tell(
+                        AlertKind.CDR,
+                        "This is a CD-R",
+                        f"{_album_words(rip)} in {rip.drive_name}. The rip waits until "
+                        "you choose “Rip anyway” or swap the disc.",
+                    )
             return
 
         files = self._folders.prepared(rip.id).files
@@ -675,8 +707,13 @@ class RipManager:
             )
             return
         failed = [t.number for t in rip.tracks if t.state is TrackState.FAILED]
-        why = f"{_tracks_words(failed)} couldn't be read." if failed else ""
-        self._alerts.tell(AlertKind.FAILED, "Rip failed", f"{album} {why}".strip())
+        why = {
+            Reason.CANT_MOVE: "The files couldn't be moved to the finished folder.",
+            Reason.NO_DETAILS: "whipper couldn't get this release from MusicBrainz.",
+        }.get(reason, "whipper stopped with an error.")
+        if failed and reason is not Reason.CANT_MOVE:
+            why = f"{_tracks_words(failed)} couldn't be read."
+        self._alerts.tell(AlertKind.FAILED, "Rip failed", f"{album} {why}")
 
     async def _eject(self, slot: Slot, order: Order) -> None:
         assert slot.rip  # noqa: S101 - called right after a rip
@@ -728,7 +765,9 @@ class RipManager:
         if not self.has_files(rip):
             raise Refused("no_files")
         missing = {TrackState.WAITING, TrackState.FAILED}
-        incomplete = any(track.state in missing for track in rip.tracks)
+        incomplete = load(self._database, RipSettings).mark_incomplete and any(
+            track.state in missing for track in rip.tracks
+        )
         self.undecided.remove(rip)  # so that a second press finds nothing
         try:
             if rip.folder:

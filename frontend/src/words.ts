@@ -160,6 +160,11 @@ export const alertWords: Record<AlertKind, [string, string]> = {
   interrupted: ["A rip is interrupted", "For example, a drive was unplugged."],
   several_match: ["Several releases match", "The rip waits until you choose."],
   none_match: ["No release matches", "You decide whether to rip it as an unknown disc."],
+  cdr: ["A disc is a CD-R", "The rip waits until you choose “Rip anyway”."],
+  disc_problem: [
+    "A disc can't be used",
+    "It can't be read or looked up, or it isn't an audio CD.",
+  ],
 };
 
 export function folderWords(folder: Folder): string {

@@ -133,6 +133,37 @@ test("long names never widen a card or the page", async ({ signedIn: page, serve
   await expectAccessible(page, "long names in failed rips");
 });
 
+test("people choose how many drives are side by side", async ({ page }) => {
+  const server = new Server();
+  try {
+    await server.start({ GWHIPPER_SIMULATED_DRIVES: "8", GWHIPPER_DISABLE_LOGIN: "true" });
+    await page.goto(`${server.url}/#/settings/dashboard`);
+    await page.getByRole("radio", { name: "3", exact: true }).check();
+    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+    await expectAccessible(page, "columns");
+    await page.getByRole("link", { name: "Drives" }).click();
+    const across = () =>
+      page.getByRole("article").evaluateAll((cards) => new Set(cards.map((c) => c.getBoundingClientRect().x)).size);
+    const phone = (page.viewportSize()?.width ?? 0) < 500;
+    await expect(page.getByRole("article")).toHaveCount(8);
+    for (const columns of [3, 1, 2, 4, 6]) {
+      await page.request.put(`${server.url}/api/settings/dashboard`, { data: { columns } });
+      if (!phone) await page.setViewportSize({ width: 1920, height: 1080 });
+      await page.reload();
+      await expect(page.getByRole("article")).toHaveCount(8);
+      expect(await across(), `${columns} columns`).toBe(phone ? 1 : columns);
+      await expectAccessible(page, `${columns} columns`);
+    }
+    // Six don't fit here, so there are fewer. None is too narrow.
+    if (!phone) {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      expect(await across()).toBe(4);
+    }
+  } finally {
+    await server.cleanUp();
+  }
+});
+
 test("identical drives are told apart in words", async ({ signedIn: page }) => {
   for (const serial of ["SIM0000", "SIM0001"]) {
     const name = `SIMULAT BD-RE SLIM 10 (${serial})`;

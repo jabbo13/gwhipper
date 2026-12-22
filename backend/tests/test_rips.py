@@ -166,7 +166,7 @@ def test_a_cdr_is_only_ripped_when_allowed(box, told):
     box.insert("cdr")
     assert box.rip() == 204
     box.until(lambda: box.drive()["disc"]["is_cdr"] and not box.drive()["rip"])
-    assert box.failed == [] and told == []
+    assert box.failed == [] and told == ["This is a CD-R"]
     assert box.rip(allow_cdr=True) == 204
     box.state("finished")
     settings = {"cdr_without_asking": True}
@@ -202,7 +202,7 @@ def test_keep_going_still_counts_as_failed(box):
     assert states.count("failed") == 1 and states.count("accurate") == 8
     assert box.post(f"rips/{rip['id']}/keep") == 204
     assert box.files("failed") == []
-    assert box.files("finished") == ["album/Oren Vale - Glasshouse (incomplete)"]
+    assert box.files("finished") == ["album/Oren Vale - Glasshouse"]
     assert box.failed == [] and box.drive()["rip"] is None
     assert (box.post(f"rips/{rip['id']}/keep"), box.reason) == (409, "already_done")
 
@@ -456,3 +456,41 @@ def test_two_people_pressing_rip_at_once_start_one_rip(box):
     assert codes == [204, 409, 409, 409, 409]
     box.state("finished")
     assert len(box.files("finished")) == 1
+
+
+def test_marking_a_kept_rip_as_incomplete_is_a_choice(box):
+    settings = {"mark_incomplete": True}
+    assert box.client.put("/api/settings/ripping", json=settings).status_code == 204
+    box.insert("scratched")
+    box.rip(options={"max_retries": 1})
+    assert box.post(f"rips/{box.state('failed')['id']}/keep") == 204
+    assert box.files("finished") == ["album/Oren Vale - Glasshouse (incomplete)"]
+
+
+def test_every_disc_that_waits_for_someone_sends_one_alert(box, told, monkeypatch):
+    def swap(kind, words):
+        box.post("simulation/SIM0000/open")
+        box.until(lambda: box.drive()["state"] == "tray_open")
+        told.clear()
+        box.post(f"simulation/SIM0000/{kind}")
+        box.until(lambda: told)
+        time.sleep(0.3)  # several more looks at the drive
+        assert told == [words]
+
+    swap("insert-data", "Not an audio CD")
+    swap("several", "Which release?")
+    swap("unknown", "No release matches")
+    swap("offline", "Can't look up disc")
+
+    def broken(_):
+        raise OSError("scratched")
+
+    monkeypatch.setattr(box.app.state.monitor._detector, "read_toc", broken)
+    swap("one_match", "Can't read disc")
+
+
+def test_the_number_of_columns(box):
+    assert box.get("settings")["dashboard"] == {"columns": None}
+    for columns, code in ((3, 204), (0, 422), (7, 422), (None, 204)):
+        reply = box.client.put("/api/settings/dashboard", json={"columns": columns})
+        assert reply.status_code == code
