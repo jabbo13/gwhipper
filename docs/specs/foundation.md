@@ -50,6 +50,10 @@ Decisions from the milestone 2 interview. In progress.
   is up to the person choosing it.
 - After 5 wrong passwords in a row from one device, it must wait 30 seconds. The
   wait doubles with each further miss, up to 15 minutes.
+- A forgotten password is cleared with a command run in the container. After a
+  restart, the log shows a new setup code. Drives and settings are kept.
+- There is no environment variable for the password: it would sit in readable text
+  in the Docker configuration.
 
 ## Chosen without the maintainer, to be reviewed
 
@@ -65,6 +69,5 @@ Made while building overnight on 22 December 2026. All are easy to change.
 | Mistyped Docker settings | gwhipper refuses to start and names the setting, rather than guessing |
 | Identical serial numbers | If two connected drives report the same one, they are told apart by port |
 | How often drives are checked | Every 2 seconds |
-| Forgotten password | A command run in the container clears it and prints a new setup code |
 | Turning sign-in off | `GWHIPPER_DISABLE_LOGIN=true` in the Docker configuration, with a permanent warning on every page |
 | Changing a saved drive | Location notes up to 100 characters, names up to 60 |
