@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState } from "react";
-import type { Introduction, Settings } from "./api";
+import { api, type Introduction, type Settings } from "./api";
 import { errorWords } from "./words";
 
 export interface SettingsStore {
@@ -21,24 +21,46 @@ export function useSettings(): SettingsStore {
 export const isHidden = (settings: Settings, name: Introduction) =>
   settings.hidden_introductions.includes(name);
 
-/** Saves choices one at a time, and says how that went. */
+let queue: Promise<unknown> = Promise.resolve();
+
+/** Sends requests one after another, so that the last choice is the one that stays. */
+export function inOrder<T>(request: () => Promise<T>): Promise<T> {
+  const result = queue.then(request);
+  queue = result.catch(() => undefined);
+  return result;
+}
+
+let unsaved = 0;
+
+export function saveSettings(save: () => Promise<void>): Promise<void> {
+  unsaved += 1;
+  return inOrder(save).finally(() => {
+    unsaved -= 1;
+  });
+}
+
+/** An answer from before a newer change would hide that change, so it asks again. */
+export async function readSettings(): Promise<Settings> {
+  const found = await inOrder(api.settings);
+  return unsaved > 0 ? readSettings() : found;
+}
+
+/** Says how saving went. "action" starts at once: use inOrder for its requests. */
 export function useSaving() {
   const [saved, setSaved] = useState("");
   const [problem, setProblem] = useState("");
-  const queue = useRef(Promise.resolve());
+  const latest = useRef(0);
 
-  function save(action: () => Promise<void>, done = "Saved.") {
+  async function save(action: () => Promise<void>, done = "Saved.") {
+    const number = ++latest.current;
     setSaved("");
     setProblem("");
-    queue.current = queue.current.then(async () => {
-      try {
-        await action();
-        setSaved(done);
-      } catch (error) {
-        setProblem(errorWords(error));
-      }
-    });
-    return queue.current;
+    try {
+      await action();
+      if (number === latest.current) setSaved(done);
+    } catch (error) {
+      setProblem(errorWords(error));
+    }
   }
   return { save, saved, problem };
 }

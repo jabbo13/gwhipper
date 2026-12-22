@@ -226,6 +226,39 @@ test.describe("slower rips", () => {
   });
 });
 
+test("quick changes to settings all show at once and are all saved", async ({
+  signedIn: page,
+  server,
+}) => {
+  await page.goto(`${server.url}/#/settings/ripping`);
+  await expect(page.getByRole("heading", { name: "Ripping", exact: true })).toBeVisible();
+  await page.route("**/api/settings/ripping", async (route) => {
+    await new Promise((done) => setTimeout(done, 400));
+    await route.continue();
+  });
+  const cdr = page.getByLabel("Rip CD-Rs without asking");
+  await page.getByText("Keep going", { exact: true }).click();
+  await cdr.click();
+  await page.getByText("Never", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Keep going" })).toBeChecked({ timeout: 200 });
+  await expect(cdr).toBeChecked({ timeout: 200 });
+  await expect(page.getByRole("radio", { name: "Never" })).toBeChecked({ timeout: 200 });
+  // Said once, when the last one is saved.
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  const read = async () => (await page.request.get(`${server.url}/api/settings`)).json();
+  expect((await read()).ripping).toMatchObject({
+    options: { keep_going: true, eject: "never" },
+    cdr_without_asking: true,
+  });
+
+  // A change that can't be saved is undone, and says so.
+  await page.unroute("**/api/settings/ripping");
+  await page.route("**/api/settings/ripping", (route) => route.fulfill({ status: 500 }));
+  await cdr.click();
+  await expect(page.getByRole("alert").filter({ hasText: /./ })).toBeVisible();
+  await expect(cdr).toBeChecked();
+});
+
 test("every settings page is accessible and saves", async ({ signedIn: page, server }) => {
   await setUp(page, server);
   await page.getByRole("link", { name: "Settings" }).click();

@@ -15,7 +15,7 @@ import { Icon } from "./Icon";
 import { PasswordDialog } from "./PasswordDialog";
 import { fromDraft, RETRIES_ERROR, type RipDraft, RipFields, toDraft } from "./RipFields";
 import type { SettingsPageName } from "./route";
-import { useSaving, useSettings } from "./useSettings";
+import { inOrder, useSaving, useSettings } from "./useSettings";
 import {
   alertWords,
   errorWords,
@@ -402,7 +402,7 @@ function DashboardSettings({ drives }: { drives: Drive[] }) {
         <DriveOrder
           drives={drives.filter((drive) => drive.saved)}
           nameOf={(drive) => nameAmong(drive, drives)}
-          onOrder={(ids, words) => save(() => api.orderDrives(ids), words)}
+          onOrder={(ids, words) => save(() => inOrder(() => api.orderDrives(ids)), words)}
         />
         <SaveNote saved={saved} problem={problem} />
       </section>
@@ -525,7 +525,7 @@ function AppearanceSettings({
     onAppearance(next);
     void save(async () => {
       try {
-        await api.saveAppearance(next);
+        await inOrder(() => api.saveAppearance(next));
         onServer.current = next;
       } catch (error) {
         onAppearance(onServer.current);

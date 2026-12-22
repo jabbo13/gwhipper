@@ -43,7 +43,7 @@ in_box test -e /var/run/docker.sock && fail "Docker's control socket is visible"
 # each rip its own.
 whipper() { docker exec --env HOME=/tmp/w --workdir /output gwhipper whipper "$@" 2>&1; }
 version=$(whipper --version) || fail "whipper doesn't start: $version"
-grep -q g71251a0b <<<"$version" && pass "has the chosen whipper ($version)" || fail "another whipper: $version"
+grep -q +g71251a0 <<<"$version" && pass "has the chosen whipper ($version)" || fail "another whipper: $version"
 for tool in cd-paranoia cdrdao flac sox eject; do
     in_box sh -c "command -v $tool" >/dev/null || fail "$tool is missing"
 done

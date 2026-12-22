@@ -6,7 +6,7 @@ import { Icon, type IconName } from "./Icon";
 import { useRoute } from "./route";
 import { SettingsPage } from "./SettingsPage";
 import { useDrives } from "./useDrives";
-import { SettingsContext, type SettingsStore } from "./useSettings";
+import { readSettings, saveSettings, SettingsContext, type SettingsStore } from "./useSettings";
 import { errorWords } from "./words";
 
 /** Everything around a page once someone is signed in. */
@@ -23,7 +23,7 @@ export function Shell({
   const { drives, failedRips, connected, announcement } = useDrives(onSignedOut);
   const [problem, setProblem] = useState("");
   const [settings, setSettings] = useState<Settings | null>(null);
-  const reload = useCallback(async () => setSettings(await api.settings()), []);
+  const reload = useCallback(async () => setSettings(await readSettings()), []);
 
   useEffect(() => {
     let retry: ReturnType<typeof setTimeout>;
@@ -43,7 +43,7 @@ export function Shell({
         change: async (next, save) => {
           setSettings((now) => now && { ...now, ...next });
           try {
-            await save();
+            await saveSettings(save);
           } catch (error) {
             await reload().catch(() => setSettings(settings));
             throw error;

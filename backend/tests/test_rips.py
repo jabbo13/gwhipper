@@ -33,6 +33,8 @@ class Box:
         self.app = create_app(config, self.database)
         self.client = TestClient(self.app, base_url="http://localhost")
         self.client.__enter__()
+        # The first look at the drives may take a moment.
+        self.until(lambda: self.get("drives"))
 
     def close(self) -> None:
         self.client.__exit__(None, None, None)
@@ -56,7 +58,7 @@ class Box:
             if found := check():
                 return found
             time.sleep(0.02)
-        raise AssertionError(f"Waited in vain. {self.drive()}")
+        raise AssertionError(f"Waited in vain. {self.get('drives')}")
 
     def insert(self, kind: str, n: int = 0) -> dict:
         assert self.post(f"simulation/SIM{n:04d}/{kind}") == 204
