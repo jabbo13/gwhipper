@@ -38,17 +38,10 @@ Decisions from the milestone 2 interview. In progress.
 
 ## Sharing drives with the container
 
-- **Undecided.** "Any optical drive" (a Docker rule for type 11 devices, plus a
-  read-only view of the host's `/dev`) lets gwhipper use a drive plugged in after
-  it starts. It was agreed on condition that every other device stays blocked.
-  The first test failed that condition: `/dev/net/tun` could be opened, because
-  Docker's built-in rules allow it. See the `spike/drive-hotplug` branch.
-- A second test covered the host's network device folder with an empty one. Then
-  all 358 other devices stayed blocked. Even without the cover, gwhipper's user
-  was refused when it tried to create a network interface. The cover may stop
-  the container starting on a machine that has no `/dev/net` folder. That
-  hasn't been tested.
-- Until that is settled, each drive is listed in the Docker configuration.
+- Each drive is listed in the Docker configuration. gwhipper must be restarted
+  after a drive is added or plugged back in.
+- A drive that isn't listed shows "Can't open", with what to do about it.
+- See `docs/adr/0002-list-each-drive-in-the-docker-configuration.md`.
 
 ## Chosen without the maintainer, to be reviewed
 
