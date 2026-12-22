@@ -1,10 +1,11 @@
 # gwhipper
 
-**Guided Whipper: rip audio CDs accurately from your browser, on several drives at once.**
+**Guided Whipper: an unofficial web interface for the
+[whipper](https://github.com/whipper-team/whipper) CD ripper.**
 
-gwhipper is an unofficial web interface for [whipper](https://github.com/whipper-team/whipper),
-the accurate CD ripper for Linux. Load your drives, press Rip and walk away. gwhipper tells you
-when a disc is done or needs you. It runs as one Docker container on your own machine.
+whipper is a command-line program for Linux that makes accurate rips of audio CDs. gwhipper lets you
+use it from a browser, on several drives at once. Load your drives, press Rip and walk away. gwhipper
+tells you when a disc is done or needs you. It runs as one Docker container on your own machine.
 
 > [!IMPORTANT]
 > **This project was vibe coded by Claude.** Claude, an AI model made by Anthropic, wrote all of
@@ -23,17 +24,31 @@ when a disc is done or needs you. It runs as one Docker container on your own ma
 
 ## What it does
 
-- **Rips on several drives at once**, including identical ones.
-- **Checks every track against [AccurateRip](http://www.accuraterip.com/)**, a database of other
-  people's rips of the same CD.
-- **Finds the album on [MusicBrainz](https://musicbrainz.org/)**, then names and tags the FLAC files
-  and adds the cover. If several releases match, you choose.
-- **Sends alerts** when a rip starts, ends or needs you, through any network service that
+### The ripping is whipper's work
+
+The quality of your rips comes from [whipper](https://github.com/whipper-team/whipper) and the programs
+it uses, not from gwhipper. whipper:
+
+- reads each track twice and compares the results, and tries again if they differ
+- checks tracks against [AccurateRip](http://www.accuraterip.com/), a database of other people's rips of
+  the same CD
+- makes the FLAC files, and names and tags them with details from [MusicBrainz](https://musicbrainz.org/)
+- adds the cover art, and writes a log of every rip
+
+If you're comfortable in a terminal, you can do all of this with whipper alone.
+
+### What gwhipper adds
+
+- **A web page instead of a terminal**, made for computers and phones. It's designed to work with
+  keyboards and screen readers, with WCAG 2.2 AA as the goal.
+- **Several drives at once.** It runs a separate whipper for each drive and keeps their settings apart,
+  even for identical drives.
+- **Choosing the release on the page.** It looks the disc up on MusicBrainz first. If several releases match, you
+  compare them and choose, and gwhipper tells whipper which one to use.
+- **Alerts** when a rip starts, ends or needs you, through any network service that
   [Apprise](https://github.com/caronc/apprise) supports.
-- **Keeps failed rips** until you retry them, keep them anyway or delete them.
-- **Plays ripped tracks** in the browser, so you can check them by ear.
-- **Is built to be accessible:** designed for keyboards, screen readers and phones, with WCAG 2.2 AA
-  as the goal.
+- **Failed rips set aside** until you retry them, keep them anyway or delete them.
+- **A player** for listening to ripped tracks in the browser.
 
 gwhipper isn't a library manager. It never scans, edits or organizes music you already have.
 
@@ -121,7 +136,7 @@ merge, and loaded the discs.
 
 **How it's checked:** automated tests run on every pull request. They cover the server, the page at
 desktop and phone sizes, accessibility, and the container with drives that Linux simulates. Two real CDs
-were also ripped at the same time on two drives. All 31 tracks matched AccurateRip.
+were also ripped at the same time on two drives. whipper reported that all 31 tracks matched AccurateRip.
 
 These tools helped Claude. They aren't part of gwhipper, and you don't need them to use it.
 
@@ -197,8 +212,11 @@ To learn how gwhipper works, start with these:
 
 ## Credits and license
 
-whipper does the ripping. gwhipper is a separate project that isn't made or endorsed by the whipper
-team. The container includes whipper, built without changes from
+gwhipper would be nothing without [whipper](https://github.com/whipper-team/whipper) and the people who
+make it. It also depends on the programs whipper uses, such as cd-paranoia, cdrdao, FLAC and SoX, and on
+the volunteers behind MusicBrainz and the Cover Art Archive.
+
+gwhipper is a separate project that isn't made or endorsed by the whipper team. The container includes whipper, built without changes from
 [this version of its source code](https://github.com/whipper-team/whipper/tree/71251a0b86dcb623301f572689a8e2b0b95643ad)
 and licensed under the GNU General Public License, version 3.
 
