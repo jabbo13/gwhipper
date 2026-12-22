@@ -1,0 +1,12 @@
+# Leave everything out except what the image needs.
+*
+!LICENSE
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/gwhipper
+!frontend
+**/__pycache__
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report

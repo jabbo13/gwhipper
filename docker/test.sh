@@ -1,0 +1,64 @@
+#!/bin/bash
+# Runs gwhipper exactly as compose.example.yaml describes, with two drives that
+# Linux simulates. Only the first is shared with the container.
+# For automated checks only: it needs sudo and adds pretend drives.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+URL=http://127.0.0.1:8080
+JAR=$(mktemp)
+FILE=$(mktemp --suffix=.yaml)
+trap 'docker logs gwhipper 2>&1 | grep -v "setup code" | tail -20; rm -f "$JAR" "$FILE"' EXIT
+
+pass() { echo "PASS: $1"; }
+fail() { echo "FAIL: $1"; exit 1; }
+expect() { [ "$2" = "$3" ] && pass "$1" || fail "$1: expected '$3', got '$2'"; }
+code() { docker logs gwhipper 2>&1 | grep -oP 'setup code: \K[A-Z0-9-]+' | tail -1; }
+compose() { docker compose --project-directory . --file "$FILE" "$@"; }
+
+sudo modprobe sr_mod
+sudo modprobe scsi_debug ptype=5 add_host=2 dev_size_mb=8
+sudo udevadm settle
+mapfile -t drives < <(find /sys/bus/pseudo/drivers/scsi_debug/ -path '*/block/sr*' -maxdepth 7 -name 'sr[0-9]*' -printf '%f\n' 2>/dev/null | sort)
+[ "${#drives[@]}" -ge 2 ] || mapfile -t drives < <(grep -l scsi_debug /sys/class/block/sr*/device/model | cut -d/ -f5)
+echo "Simulated drives: ${drives[*]}"
+shared=${drives[0]}; hidden=${drives[1]}
+
+# The only changes are the ones that the example asks people to make.
+sed -e "s#/dev/sr0:/dev/sr0#/dev/$shared:/dev/$shared#" \
+    -e "s#\"24\"#\"$(stat -c %g "/dev/$shared")\"#" compose.example.yaml > "$FILE"
+compose up --detach --build --wait --wait-timeout 60
+pass "starts and reports that it is healthy"
+
+in_box() { docker exec gwhipper "$@"; }
+expect "runs as a normal user" "$(in_box id -u)" 10001
+status=$(in_box grep -E '^(Uid|CapEff|CapBnd|NoNewPrivs):' /proc/1/status | tr -s '\t' ' ')
+expect "has no special privileges" "$(grep -c 0000000000000000 <<<"$status")" 2
+grep -q 'NoNewPrivs: 1' <<<"$status" && pass "can't gain privileges" || fail "$status"
+in_box touch /opt/gwhipper/x 2>/dev/null && fail "program files can be changed" || pass "program files can't be changed"
+in_box test -e /var/run/docker.sock && fail "Docker's control socket is visible" || pass "no access to Docker"
+
+ask() { curl --silent --show-error --cookie "$JAR" --cookie-jar "$JAR" "$@"; }
+http() { ask --output /dev/null --write-out '%{http_code}' "$@"; }
+expect "drives need sign-in" "$(http $URL/api/drives)" 401
+expect "the page loads" "$(http $URL/)" 200
+expect "setup works with the code from the log" "$(http --json "{\"code\": \"$(code)\", \"password\": \"a test password\"}" $URL/api/setup)" 204
+sleep 3
+ask $URL/api/drives | python3 -m json.tool
+field() { ask $URL/api/drives | python3 -c "import json, sys; print(next(d['$2'] for d in json.load(sys.stdin) if d['device'] == '/dev/$1'))"; }
+[ "$(field "$shared" state)" != cant_open ] && pass "opens the shared drive ($(field "$shared" state))" || fail "the shared drive can't be opened"
+expect "says when a drive isn't shared" "$(field "$hidden" state)" cant_open
+expect "saves a drive" "$(http --request PUT --json '{"name": "Kept", "read_offset": 6}' "$URL/api/drives/$(field "$shared" id)")" 200
+
+compose down --timeout 10
+compose up --detach --wait --wait-timeout 60
+sleep 3
+expect "keeps drives and sign-in when the container is replaced" "$(field "$shared" name)" Kept
+
+in_box gwhipper forget-password
+docker restart --time 10 gwhipper >/dev/null
+for _ in $(seq 30); do [ "$(http $URL/api/health)" = 200 ] && break; sleep 1; done
+expect "a forgotten password signs everyone out" "$(http $URL/api/drives)" 401
+expect "and allows setup again" "$(http --json "{\"code\": \"$(code)\", \"password\": \"another password\"}" $URL/api/setup)" 204
+sleep 3
+expect "without losing the drives" "$(field "$shared" name)" Kept
+echo "RESULT: PASS"

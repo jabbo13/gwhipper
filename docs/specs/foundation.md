@@ -43,6 +43,11 @@ Decisions from the milestone 2 interview. In progress.
   it starts. It was agreed on condition that every other device stays blocked.
   The first test failed that condition: `/dev/net/tun` could be opened, because
   Docker's built-in rules allow it. See the `spike/drive-hotplug` branch.
+- A second test covered the host's network device folder with an empty one. Then
+  all 358 other devices stayed blocked. Even without the cover, gwhipper's user
+  was refused when it tried to create a network interface. The cover may stop
+  the container starting on a machine that has no `/dev/net` folder. That
+  hasn't been tested.
 - Until that is settled, each drive is listed in the Docker configuration.
 
 ## Chosen without the maintainer, to be reviewed
@@ -51,7 +56,12 @@ Made while building overnight on 22 December 2026. All are easy to change.
 
 | Topic | Choice |
 |---|---|
-| Drive status words | No disc, Tray open, Reading disc, Disc ready, Not connected, Can't open |
+| Drive status words | No disc, Tray open, Reading disc, Disc ready, Not an audio CD, Not connected, Can't open |
+| Drives nobody has set up | They leave the dashboard when unplugged, because there are no settings to keep |
+| Read offset | Whole numbers from -5000 to +5000. It can be left empty, and the drive then still needs setup |
+| Changing the password | Signs out every other browser within about 5 seconds |
+| Addresses with sign-in off | Only local names and IP addresses work, unless `GWHIPPER_ALLOWED_HOSTS` lists others. This stops a hostile website from posing as gwhipper |
+| Mistyped Docker settings | gwhipper refuses to start and names the setting, rather than guessing |
 | Identical serial numbers | If two connected drives report the same one, they are told apart by port |
 | How often drives are checked | Every 2 seconds |
 | Password | At least 12 characters, no other rules |

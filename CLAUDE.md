@@ -4,7 +4,8 @@
 Docker container, for anyone with a Linux machine and a drive that
 reads audio CDs.
 
-Status: milestone 1. No application code exists yet.
+Status: milestone 2 (foundation). Sign-in, drive detection and a plain live status
+page exist. Ripping does not.
 
 ## Working with the maintainer
 
