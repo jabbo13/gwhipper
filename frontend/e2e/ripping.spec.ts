@@ -75,11 +75,10 @@ test("a card shows the tray after a rip", async ({ signedIn: page, server }) => 
     // Only a successful rip ejects its disc.
     if (disc === "scratched") {
       await expect(card(page).getByText("Disc still in")).toBeVisible();
-      await expect(card(page).locator(".disc img")).toHaveCount(1);
       await pretend(page, server, 1, "open");
     }
     await expect(card(page).getByText(/^Tray open/)).toBeVisible();
-    await expect(card(page).locator(".disc img")).toHaveCount(0);
+    await expect(card(page).locator(".disc img")).toHaveCount(1);
     await expectAccessible(page, `${ending}, tray open`);
     await expect(card(page).getByText(ending)).toBeVisible();
     await pretend(page, server, 1, "close");
@@ -335,7 +334,8 @@ test("failed rips wait on their own page", async ({ signedIn: page, server }) =>
 test.describe("slower rips", () => {
   test("canceling says what is lost", async ({ signedIn: page, server }) => {
     await server.stop();
-    await server.start({ GWHIPPER_SIMULATED_TRACK_MS: "1500" });
+    // Long enough that a slow computer can't finish the rip before it is canceled.
+    await server.start({ GWHIPPER_SIMULATED_TRACK_MS: "5000" });
     await page.reload();
     await setUp(page, server);
     const before = await places(page);

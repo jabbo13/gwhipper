@@ -124,7 +124,6 @@ export function DriveCard({
         <Disc
           state={drive.state}
           tracks={rip ? shownTracks(rip) : undefined}
-          isOut={tray !== null && !["disc_ready", "reading"].includes(drive.state)}
           releaseId={releaseId}
           icon={asking ? "question" : undefined}
         />

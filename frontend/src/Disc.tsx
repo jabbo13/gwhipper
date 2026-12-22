@@ -27,19 +27,16 @@ const segmentLooks: Record<TrackState, string> = {
 export function Disc({
   state,
   tracks,
-  isOut = false,
   releaseId = null,
   icon: chosenIcon,
 }: {
   state: DriveState;
   tracks?: Track[] | undefined;
-  /** The rip has ended, and its disc isn't in the drive anymore. */
-  isOut?: boolean;
   releaseId?: string | null;
   icon?: IconName | undefined;
 }) {
-  const icon = chosenIcon ?? (tracks && !isOut ? undefined : stateIcons[state]);
-  const look = isOut ? `out disc-${state}` : tracks ? "ripped" : chosenIcon ? "asking" : state;
+  const icon = chosenIcon ?? (tracks ? undefined : stateIcons[state]);
+  const look = tracks ? "ripped" : chosenIcon ? "asking" : state;
   return (
     <div className={`disc disc-${look}`} aria-hidden="true">
       <svg viewBox="0 0 120 120">
@@ -57,7 +54,7 @@ export function Disc({
         )}
         {!icon && <circle className="hub" cx="60" cy="60" r="9" />}
       </svg>
-      {!icon && !isOut && <Cover key={releaseId} releaseId={releaseId} />}
+      {!icon && <Cover key={releaseId} releaseId={releaseId} />}
       {icon && <Icon name={icon} />}
     </div>
   );

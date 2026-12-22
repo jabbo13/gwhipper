@@ -722,16 +722,6 @@ button.calm {
   width: 44%;
   height: 44%;
 }
-/* The tray opens when a rip has ended. It should be seen from across the room. */
-.disc-out.disc-tray_open .face {
-  fill: var(--accent);
-}
-.disc-out.disc-tray_open .icon {
-  width: 46%;
-  height: 46%;
-  color: var(--on-accent);
-  stroke-width: 2;
-}
 .tray-open {
   display: flex;
   gap: 0.375rem;

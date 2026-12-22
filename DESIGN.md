@@ -333,7 +333,7 @@ The drive's name is at the top left, with its location or model below it, whatev
 Then the disc, the status, the album and the buttons. The buttons are always at the bottom: at most one main
 button, with one or two quiet ones below it. Long names end in "…" on the card. "Show
 tracks" has them in full. After a rip, the last line says what the drive is doing now, such as
-"Tray open" or "Disc still in".
+"Tray open" or "Disc still in". "Tray open" is bold, with the eject symbol. The cover stays.
 
 | Look | When | How it differs |
 |---|---|---|
@@ -359,8 +359,6 @@ The picture that makes gwhipper recognizable: a ring, a disc and a hub in the mi
 - **During and after a rip:** the ring has one part for each track, as long as the track. A
   finished track is lilac, and the track being ripped is white (dark in the light theme). On a
   highlighted card, finished tracks are dark and a failed track is red.
-- **Tray open after a rip:** the cover makes way for a large eject symbol on a solid disc, inside the
-  ring of tracks. The picture always shows what is in the drive.
 - **Other states:** an icon replaces the hub.
 
 The disc is decoration. Screen readers skip it, because the words next to it say the same.
