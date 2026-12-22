@@ -6,8 +6,17 @@ echo "user: $(id)"
 for version in whipper-release whipper-dev; do
     echo "== $version"
     "$version" --version
-    "$version" cd rip --help >/dev/null
-    "$version" offset find --help >/dev/null
+    "$version" drive list --help >/dev/null
+    "$version" mblookup --help >/dev/null
+    # whipper looks for a drive even for "cd rip --help". Without one, this
+    # exact message shows that its ripping code loaded and ran.
+    if [ -z "$(ls /dev/sr* 2>/dev/null)" ]; then
+        output=$("$version" cd rip --help 2>&1) || true
+        case $output in
+            *"No CD-DA drives found!"*) ;;
+            *) echo "$output"; exit 1 ;;
+        esac
+    fi
     echo "commands load"
 done
 echo "== libraries"
