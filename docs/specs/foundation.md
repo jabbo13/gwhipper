@@ -61,16 +61,18 @@ Decisions from the milestone 2 interview. In progress.
   restart, the log shows a new setup code. Drives and settings are kept.
 - There is no environment variable for the password: it would sit in readable text
   in the Docker configuration.
+- With sign-in off, only local names and IP addresses work, unless
+  `GWHIPPER_ALLOWED_HOSTS` lists others. This stops a hostile website from posing
+  as gwhipper.
 
-## Chosen without the maintainer, to be reviewed
+## Smaller details chosen while building
 
-Made while building overnight on 22 December 2026. All are easy to change.
+Not discussed with the maintainer one by one. All are easy to change.
 
 | Topic | Choice |
 |---|---|
 | Read offset | Whole numbers from -5000 to +5000. It can be left empty, and the drive then still needs setup |
 | Changing the password | Signs out every other browser within about 5 seconds |
-| Addresses with sign-in off | Only local names and IP addresses work, unless `GWHIPPER_ALLOWED_HOSTS` lists others. This stops a hostile website from posing as gwhipper |
 | Mistyped Docker settings | gwhipper refuses to start and names the setting, rather than guessing |
 | Identical serial numbers | If two connected drives report the same one, they are told apart by port |
 | How often drives are checked | Every 2 seconds |
