@@ -28,7 +28,9 @@ class DriveStore:
         self._database = database
 
     def all(self) -> list[SavedDrive]:
-        rows = self._database.rows("SELECT * FROM drives ORDER BY added_at, rowid")
+        rows = self._database.rows(
+            "SELECT * FROM drives ORDER BY position NULLS LAST, added_at, rowid"
+        )
         return [_saved(row) for row in rows]
 
     def save(self, drive: DriveView, settings: DriveSettings) -> None:
@@ -61,6 +63,15 @@ class DriveStore:
         """Remember where a drive is now, to tell it from one with its serial."""
         with self._database.change() as db:
             db.execute("UPDATE drives SET port = ? WHERE id = ?", (port, drive_id))
+
+    def set_order(self, drive_ids: list[str]) -> None:
+        """Put these drives first, in this order."""
+        with self._database.change() as db:
+            db.execute("UPDATE drives SET position = NULL")
+            db.executemany(
+                "UPDATE drives SET position = ? WHERE id = ?",
+                list(enumerate(drive_ids)),
+            )
 
     def remove(self, drive_id: str) -> bool:
         with self._database.change() as db:

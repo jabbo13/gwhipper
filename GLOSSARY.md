@@ -36,6 +36,26 @@ _Avoid_: CD drive (it may be a DVD or Blu-ray drive), device, burner, reader
 One attempt to copy a **Disc** to music files using one **Drive**.
 _Avoid_: Job, task, import
 
+**Failed rip**:
+A **Rip** that stopped with a problem, or skipped a track. It is set aside until someone decides about it.
+_Avoid_: Needs attention, error
+
+**Interrupted rip**:
+A **Rip** that was cut short from outside, because the **Drive** was unplugged or gwhipper was restarted. Set aside like a **Failed rip**.
+_Avoid_: Paused, aborted
+
+**Unknown disc**:
+A **Disc** that is ripped without a **Release**, so its files get placeholder names.
+_Avoid_: Unidentified disc, untitled
+
+**AccurateRip**:
+A shared database of other people's rips. A track is "accurate" when it is identical to theirs.
+_Avoid_: Verified, perfect
+
+**Max retries**:
+How many times whipper tries a track before giving up on it.
+_Avoid_: Attempts, tries
+
 **Read offset**:
 The fixed timing correction, in samples, that a **Drive** model needs for accurate **Rips**.
 _Avoid_: Drive offset, correction

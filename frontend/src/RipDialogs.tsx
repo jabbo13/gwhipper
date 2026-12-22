@@ -1,0 +1,457 @@
+/** The questions around a rip. */
+
+import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { api, type Drive, type Release, type Rip, type RipOptions, type TrackState } from "./api";
+import { Album, Cover } from "./Cover";
+import { Dialog } from "./Dialog";
+import { useFocusOnError } from "./Field";
+import { Icon, type IconName } from "./Icon";
+import { Introduction } from "./Introduction";
+import { fromDraft, RETRIES_ERROR, RipFields, toDraft } from "./RipFields";
+import { usePlayer } from "./usePlayer";
+import { useSettings } from "./useSettings";
+import {
+  discSize,
+  errorWords,
+  lengthWords,
+  outcomeWords,
+  reasonWords,
+  releaseFacts,
+  shownTracks,
+  trackWords,
+} from "./words";
+
+/** Runs one action, then closes. If it fails, says why. */
+function useAction(onClose: () => void) {
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setProblem("");
+    try {
+      await action();
+      onClose();
+    } catch (error) {
+      setProblem(errorWords(error));
+      setBusy(false);
+    }
+  }
+  const notice = <div role="alert">{problem && <p className="error">{problem}</p>}</div>;
+  return { run, busy, notice };
+}
+
+export function ReleaseDialog({
+  drive,
+  name,
+  start = null,
+  changedOptions,
+  onRip,
+  onOptions,
+  onClose,
+}: {
+  drive: Drive;
+  name: string;
+  /** What was chosen before, for someone who comes back from the rip options. */
+  start?: Release | null | undefined;
+  changedOptions: boolean;
+  onRip: (releaseId: string | null) => Promise<void>;
+  onOptions: (release: Release | null) => void;
+  onClose: () => void;
+}) {
+  const [chosen, setChosen] = useState<Release | null>(start);
+  const [missing, setMissing] = useState<{ text: string } | null>(null);
+  const { run, busy, notice } = useAction(onClose);
+  const form = useFocusOnError(missing);
+  const id = useId();
+  const releases = drive.disc?.releases ?? [];
+
+  function withChoice(action: (release: Release) => void) {
+    if (chosen) action(chosen);
+    else setMissing({ text: "Choose a release first." });
+  }
+
+  return (
+    <Dialog title={`Choose the release in ${name}`} onClose={onClose}>
+      <p id={`${id}-help`}>
+        {releases.length} releases on MusicBrainz match this disc. Compare them with the back of
+        the case. The barcode and catalog number are the surest signs.
+      </p>
+      <Introduction name="releases">
+        <p>
+          <strong>What is a release?</strong> The same album is often issued several times, by
+          country, year or label. MusicBrainz calls each of these a release. The music on this disc
+          is the same whichever you choose, but the names and cover in your files come from it.
+        </p>
+      </Introduction>
+      <form
+        ref={form}
+        noValidate
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          withChoice((release) => run(() => onRip(release.id)));
+        }}
+      >
+        <fieldset
+          role="radiogroup"
+          aria-invalid={missing ? true : undefined}
+          aria-describedby={missing ? `${id}-help ${id}-missing` : `${id}-help`}
+        >
+          <legend className="visually-hidden">Release</legend>
+          <ul className="releases">
+            {releases.map((release) => (
+              <li key={release.id}>
+                <label>
+                  <input
+                    type="radio"
+                    name={id}
+                    checked={chosen?.id === release.id}
+                    onChange={() => {
+                      setChosen(release);
+                      setMissing(null);
+                    }}
+                  />
+                  <span className="sleeve">
+                    <Cover releaseId={release.id} />
+                  </span>
+                  <span className="release">
+                    <span className="album">
+                      {release.title}, {release.artist}
+                    </span>
+                    <span className="quiet">{releaseFacts(release)}</span>
+                    <Fact name="Label" value={release.labels.join(", ")} />
+                    <Fact name="Catalog number" value={release.catalog_numbers.join(", ")} />
+                    <Fact name="Barcode" value={release.barcode} />
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+        {missing && (
+          <p className="error" id={`${id}-missing`}>
+            <Icon name="warning" />
+            <span>{missing.text}</span>
+          </p>
+        )}
+        {drive.disc && (
+          <p>
+            <a
+              href={`https://musicbrainz.org/cdtoc/${encodeURIComponent(drive.disc.id)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Compare them on MusicBrainz (opens in a new tab)
+            </a>
+          </p>
+        )}
+        {changedOptions && <p>The rip options you changed are kept for this rip.</p>}
+        {notice}
+        <div className="actions foot">
+          <button type="submit" className="primary" disabled={busy}>
+            Rip this release
+          </button>
+          <button type="button" onClick={() => withChoice(onOptions)}>
+            Rip options
+          </button>
+          <button type="button" disabled={busy} onClick={() => run(() => onRip(null))}>
+            Rip as unknown disc
+          </button>
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function Fact({ name, value }: { name: string; value: string }) {
+  return (
+    <span className="fact">
+      <span className="quiet">{name}</span> <span>{value || "None listed"}</span>
+    </span>
+  );
+}
+
+/** Settings for one rip. A retry starts from the ones that the failed rip had. */
+export function OptionsDialog({
+  title,
+  album,
+  start,
+  action,
+  onRip,
+  onBack,
+  onClose,
+}: {
+  title: string;
+  album: { releaseId: string | null; title: string; artist: string; size: string };
+  start?: RipOptions | undefined;
+  action: string;
+  onRip: (options: RipOptions) => Promise<void>;
+  /** Returns to choosing a release, with the options set so far. */
+  onBack?: ((options: RipOptions) => void) | undefined;
+  onClose: () => void;
+}) {
+  const usual = useSettings().settings.ripping.options;
+  const [draft, setDraft] = useState(() => toDraft(start ?? usual));
+  const [error, setError] = useState<{ text: string } | null>(null);
+  const { run, busy, notice } = useAction(onClose);
+  const form = useFocusOnError(error);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const options = fromDraft(draft);
+    setError(options ? null : { text: RETRIES_ERROR });
+    if (options) void run(() => onRip(options));
+  }
+
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <Album releaseId={album.releaseId} title={album.title} artist={album.artist}>
+        {album.size}
+      </Album>
+      <p className="after-about">
+        These apply to this rip only. Your usual settings stay the same.
+      </p>
+      <form ref={form} onSubmit={submit} noValidate>
+        <RipFields draft={draft} usual={usual} retriesError={error?.text} onChange={setDraft} />
+        {notice}
+        <div className="actions foot">
+          <button type="submit" className="primary" disabled={busy}>
+            {action}
+          </button>
+          {onBack && (
+            <button
+              type="button"
+              onClick={() => {
+                const usable = { ...draft, max_retries: toDraft(usual).max_retries };
+                onBack(fromDraft(draft) ?? fromDraft(usable) ?? usual);
+              }}
+            >
+              Back to releases
+            </button>
+          )}
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function ConfirmDialog({
+  title,
+  children,
+  action,
+  keep,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  action: string;
+  keep: string;
+  onConfirm: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const { run, busy, notice } = useAction(onClose);
+  return (
+    <Dialog title={title} onClose={onClose}>
+      {children}
+      {notice}
+      <div className="actions foot">
+        <button type="button" className="danger" disabled={busy} onClick={() => run(onConfirm)}>
+          {action}
+        </button>
+        <button type="button" onClick={onClose}>
+          {keep}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function CancelDialog({ rip, onClose }: { rip: Rip; onClose: () => void }) {
+  const done = rip.tracks.filter((track) => track.state === "ripped").length;
+  return (
+    <ConfirmDialog
+      title="Cancel this rip?"
+      action={done ? "Cancel rip and delete tracks" : "Cancel rip"}
+      keep="Keep ripping"
+      onConfirm={() => api.cancelRip(rip.id)}
+      onClose={onClose}
+    >
+      {done ? (
+        <p>
+          {rip.title} in {rip.drive_name}: {done} of {rip.tracks.length} tracks{" "}
+          {done === 1 ? "is" : "are"} done. Canceling{" "}
+          <strong>{done === 1 ? "deletes it" : "deletes all of them"}</strong>, and this can't be
+          undone. To get {done === 1 ? "it" : "them"} back, you'd have to rip the whole CD again.
+        </p>
+      ) : (
+        <p>
+          {rip.title} in {rip.drive_name}: no track is done yet, so nothing you'd want to keep is
+          lost.
+        </p>
+      )}
+    </ConfirmDialog>
+  );
+}
+
+export function DeleteDialog({ rip, onClose }: { rip: Rip; onClose: () => void }) {
+  return (
+    <ConfirmDialog
+      title="Delete this failed rip?"
+      action={rip.has_files ? "Delete files" : "Delete"}
+      keep="Don't delete"
+      onConfirm={() => api.deleteRip(rip.id)}
+      onClose={onClose}
+    >
+      <p>
+        {rip.has_files ? (
+          <>
+            <strong>This deletes every file from this rip of {rip.title}</strong>, and it can't be
+            undone.
+          </>
+        ) : (
+          <>This rip of {rip.title} left no files. It will be taken off the list.</>
+        )}
+      </p>
+    </ConfirmDialog>
+  );
+}
+
+const trackIcons: Partial<Record<TrackState, IconName>> = {
+  ripping: "drives",
+  ripped: "done",
+  accurate: "done",
+  no_match: "question",
+  failed: "failed",
+};
+
+/** Without an icon, its space stays, so that the words line up. */
+function TrackIcon({ state }: { state: TrackState }) {
+  const name = trackIcons[state];
+  return name ? <Icon name={name} /> : <span className="icon" />;
+}
+
+export function TracksDialog({
+  rip,
+  name,
+  onClose,
+}: {
+  rip: Rip;
+  name: string;
+  onClose: () => void;
+}) {
+  const finished = rip.state === "finished";
+  const { available, button, player } = usePlayer(rip);
+  const summary =
+    rip.state === "ripping"
+      ? "Whether tracks are accurate is checked at the end."
+      : finished
+        ? `Rip finished. ${outcomeWords(rip.tracks)}.`
+        : `${reasonWords(rip)}.`;
+  return (
+    <Dialog title={`Tracks in ${name}`} wide onClose={onClose}>
+      <Album releaseId={rip.release_id} title={rip.title} artist={rip.artist}>
+        {summary}
+      </Album>
+      {finished && (
+        <Introduction name="accuraterip">
+          <p>
+            <strong>What is AccurateRip?</strong> A database of other people's rips. “Accurate”
+            means that yours is identical to theirs. “Doesn't match” can mean a reading error, or
+            just a release that nobody has added yet. “Not in the database” means that there is
+            nothing to compare with.
+          </p>
+        </Introduction>
+      )}
+      <div className={player ? "with-player" : undefined}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Track</th>
+              <th scope="col">{finished ? "AccurateRip" : "Status"}</th>
+              <th scope="col">Length</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shownTracks(rip).map((track) => (
+              <tr key={track.number} className={`track-${track.state}`}>
+                <td>
+                  <span className="track-name">
+                    {available && button(track)}
+                    <span>
+                      {track.number}. {track.title}
+                    </span>
+                  </span>
+                </td>
+                <td>
+                  <span className="track-state">
+                    <TrackIcon state={track.state} />
+                    <span>
+                      {trackWords[track.state]}
+                      {track.state === "ripping" && rip.attempt > 1 && `, try ${rip.attempt}`}
+                    </span>
+                  </span>
+                </td>
+                <td>{lengthWords(track.seconds)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {player}
+      <div className="actions foot">
+        <button type="button" className="primary" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Says why something that was pressed didn't happen. */
+export function ProblemDialog({ text, onClose }: { text: string; onClose: () => void }) {
+  return (
+    <Dialog title="That didn't work" onClose={onClose}>
+      <p>{text}</p>
+      <div className="actions foot">
+        <button type="button" className="primary" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+export const ripSize = (rip: Rip) =>
+  discSize(
+    rip.tracks.length,
+    rip.tracks.reduce((sum, track) => sum + track.seconds, 0),
+  );
+
+/** Tries a failed or interrupted rip again. */
+export function RetryDialog({ rip, onClose }: { rip: Rip; onClose: () => void }) {
+  const action = retryWords(rip);
+  return (
+    <OptionsDialog
+      title={`${action}: ${rip.title}`}
+      album={{
+        releaseId: rip.release_id,
+        title: rip.title,
+        artist: rip.artist,
+        size: `${reasonWords(rip)}.`,
+      }}
+      start={rip.options}
+      action={action}
+      onRip={(options) => api.retryRip(rip.id, options)}
+      onClose={onClose}
+    />
+  );
+}
+
+/** An interrupted rip did nothing wrong, so it isn't a retry. */
+export const retryWords = (rip: Rip) => (rip.state === "interrupted" ? "Start again" : "Retry");

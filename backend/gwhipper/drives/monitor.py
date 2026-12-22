@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import re
+from collections.abc import Callable
 
 from gwhipper.drives.detector import Detector
 from gwhipper.drives.model import (
@@ -34,6 +35,8 @@ class DriveMonitor:
         self._refreshing = asyncio.Lock()
         self.drives: list[DriveView] = []
         self.version = 0
+        # Called with every look at the drives, whether or not anything changed.
+        self.on_look: Callable[[list[DriveView]], None] = lambda _: None
 
     async def run(self) -> None:
         while True:
@@ -46,12 +49,17 @@ class DriveMonitor:
     async def refresh(self) -> None:
         async with self._refreshing:
             drives = await asyncio.to_thread(self._look)
-            if drives == self.drives and self.version:
-                return
-            async with self._changed:
-                self.drives = drives
-                self.version += 1
-                self._changed.notify_all()
+            changed = drives != self.drives or not self.version
+            self.drives = drives
+            self.on_look(drives)
+            if changed:
+                await self.announce()
+
+    async def announce(self) -> None:
+        """Tell everyone who is waiting that there is something new."""
+        async with self._changed:
+            self.version += 1
+            self._changed.notify_all()
 
     async def wait_for_change(self, seen: int, timeout: float) -> bool:
         """Wait until there is something newer than `seen`, or time runs out."""

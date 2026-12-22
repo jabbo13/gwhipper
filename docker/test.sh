@@ -24,18 +24,37 @@ echo "Simulated drives: ${drives[*]}"
 shared=${drives[0]}; hidden=${drives[1]}
 
 # The only changes are the ones that the example asks people to make.
-sed -e "s#/dev/sr0:/dev/sr0#/dev/$shared:/dev/$shared#" \
+mkdir -p rips
+sed -e "s#1000:1000#$(id -u):$(id -g)#" \
+    -e "s#/dev/sr0:/dev/sr0#/dev/$shared:/dev/$shared#" \
     -e "s#\"24\"#\"$(stat -c %g "/dev/$shared")\"#" compose.example.yaml > "$FILE"
 compose up --detach --build --wait --wait-timeout 60
 pass "starts and reports that it is healthy"
 
 in_box() { docker exec gwhipper "$@"; }
-expect "runs as a normal user" "$(in_box id -u)" 10001
+expect "runs as a normal user" "$(in_box id -u)" "$(id -u)"
 status=$(in_box grep -E '^(Uid|CapEff|CapBnd|NoNewPrivs):' /proc/1/status | tr -s '\t' ' ')
 expect "has no special privileges" "$(grep -c 0000000000000000 <<<"$status")" 2
 grep -q 'NoNewPrivs: 1' <<<"$status" && pass "can't gain privileges" || fail "$status"
 in_box touch /opt/gwhipper/x 2>/dev/null && fail "program files can be changed" || pass "program files can't be changed"
 in_box test -e /var/run/docker.sock && fail "Docker's control socket is visible" || pass "no access to Docker"
+
+# whipper needs a folder for its settings, even to say its version. gwhipper gives
+# each rip its own.
+whipper() { docker exec --env HOME=/tmp/w --workdir /output gwhipper whipper "$@" 2>&1; }
+version=$(whipper --version) || fail "whipper doesn't start: $version"
+grep -q +g71251a0 <<<"$version" && pass "has the chosen whipper ($version)" || fail "another whipper: $version"
+for tool in cd-paranoia cdrdao flac sox eject; do
+    in_box sh -c "command -v $tool" >/dev/null || fail "$tool is missing"
+done
+pass "has every program that whipper needs"
+# Every option that gwhipper uses must exist. whipper stops at an unknown one with
+# a "usage" message, and otherwise only finds out that there is no audio CD.
+output=$(whipper --eject=never \
+    --drive-auto-close=no cd "--device=/dev/$shared" rip --offset=6 --max-retries=5 \
+    --release-id=none --unknown --cover-art=complete --keep-going --cdr) || true
+grep -qiE 'usage:|unrecognized|invalid|ModuleNotFound|ImportError' <<<"$output" && fail "whipper's options: $output"
+pass "whipper accepts gwhipper's options ($(tail -1 <<<"$output"))"
 
 ask() { curl --silent --show-error --cookie "$JAR" --cookie-jar "$JAR" "$@"; }
 http() { ask --output /dev/null --write-out '%{http_code}' "$@"; }
@@ -47,6 +66,9 @@ ask $URL/api/drives | python3 -m json.tool
 field() { ask $URL/api/drives | python3 -c "import json, sys; print(next(d['$2'] for d in json.load(sys.stdin) if d['device'] == '/dev/$1'))"; }
 [ "$(field "$shared" state)" != cant_open ] && pass "opens the shared drive ($(field "$shared" state))" || fail "the shared drive can't be opened"
 expect "says when a drive isn't shared" "$(field "$hidden" state)" cant_open
+folders=$(ask $URL/api/folders)
+expect "rips can be saved" "$(python3 -c 'import json, sys; print([f["problem"] for f in json.load(sys.stdin).values()])' <<<"$folders")" "[None, None]"
+expect "the database is private" "$(in_box stat -c %a /config/gwhipper.db)" 600
 expect "saves a drive" "$(http --request PUT --json '{"name": "Kept", "read_offset": 6}' "$URL/api/drives/$(field "$shared" id)")" 200
 
 compose down --timeout 10

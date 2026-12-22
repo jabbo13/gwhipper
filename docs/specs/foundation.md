@@ -98,5 +98,5 @@ Not discussed with the maintainer one by one. All are easy to change.
 | Mistyped Docker settings | gwhipper refuses to start and names the setting, rather than guessing |
 | Identical serial numbers | If two connected drives report the same one, they are told apart by port |
 | How often drives are checked | Every 2 seconds |
-| Turning sign-in off | `GWHIPPER_DISABLE_LOGIN=true` in the Docker configuration, with a permanent warning on every page |
+| Turning sign-in off | `GWHIPPER_DISABLE_LOGIN=true` in the Docker configuration, with a permanent warning in Settings |
 | Changing a saved drive | Location notes up to 100 characters, names up to 60 |

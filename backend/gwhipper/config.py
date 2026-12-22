@@ -32,10 +32,13 @@ def _number(env: Mapping[str, str], name: str, default: int, top: int) -> int:
 @dataclass(frozen=True)
 class Config:
     data_dir: Path = Path("/config")
+    output_dir: Path = Path("/output")
     web_dir: Path | None = None
     sys_dir: Path = Path("/sys")
     device_dir: Path = Path("/dev")
+    whipper: str = "whipper"
     simulated_drives: int = 0
+    simulated_track_seconds: float = 5.0
     disable_login: bool = False
     allowed_hosts: frozenset[str] = field(default_factory=frozenset)
     host: str = "0.0.0.0"  # noqa: S104 - a container must listen on its network
@@ -48,9 +51,14 @@ class Config:
         hosts = env.get("GWHIPPER_ALLOWED_HOSTS", "").replace(",", " ").split()
         return cls(
             data_dir=Path(env.get("GWHIPPER_DATA_DIR") or "/config"),
+            output_dir=Path(env.get("GWHIPPER_OUTPUT_DIR") or "/output"),
             web_dir=Path(web) if web else None,
             device_dir=Path(env.get("GWHIPPER_DEVICE_DIR") or "/dev"),
             simulated_drives=_number(env, "GWHIPPER_SIMULATED_DRIVES", 0, 16),
+            simulated_track_seconds=_number(
+                env, "GWHIPPER_SIMULATED_TRACK_MS", 5000, 600_000
+            )
+            / 1000,
             disable_login=_switch(env, "GWHIPPER_DISABLE_LOGIN"),
             allowed_hosts=frozenset(h.lower() for h in hosts),
             host=env.get("GWHIPPER_HOST") or "0.0.0.0",  # noqa: S104

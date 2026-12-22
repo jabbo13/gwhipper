@@ -15,6 +15,30 @@ RUN apt-get update \
     && apt-get install --no-install-recommends -y python3 \
     && rm -rf /var/lib/apt/lists/*
 
+# Debian's whipper package is only installed for the programs that whipper needs,
+# such as cd-paranoia and flac. The whipper that runs is the one built below.
+# See docs/adr/0001-use-a-pinned-unreleased-whipper.md.
+FROM base AS ripping
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y \
+        ca-certificates eject python3-packaging whipper \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM ripping AS whipper
+ARG WHIPPER_COMMIT=71251a0b86dcb623301f572689a8e2b0b95643ad
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y \
+        gcc git libc6-dev libsndfile1-dev python3-dev python3-pip \
+        python3-setuptools python3-setuptools-scm python3-venv python3-wheel \
+    && rm -rf /var/lib/apt/lists/*
+RUN python3 -m venv --system-site-packages /opt/whipper
+RUN echo "discid==1.4.2 --hash=sha256:0d4f854ce31ecef2bc978d6fbca624998a081c068cac8389a3656fff1a56ca32" > /tmp/requirements.txt \
+    && /opt/whipper/bin/pip install --no-cache-dir --no-deps --require-hashes -r /tmp/requirements.txt
+# The full history is needed because whipper works out its version from it.
+RUN git clone --quiet https://github.com/whipper-team/whipper.git /src \
+    && git -C /src checkout --quiet "$WHIPPER_COMMIT" \
+    && /opt/whipper/bin/pip install --no-cache-dir --no-deps --no-build-isolation /src
+
 FROM base AS server
 COPY --from=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /usr/local/bin/uv
 ENV UV_PYTHON=/usr/bin/python3 UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy \
@@ -25,16 +49,21 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY backend/gwhipper ./gwhipper
 RUN uv sync --locked --no-dev --no-editable
 
-FROM base
-RUN useradd --uid 10001 --user-group --create-home gwhipper \
-    && install -d -o gwhipper -g gwhipper -m 0700 /config
+FROM ripping
+# Anyone may write to /config, because people choose which user gwhipper runs as.
+# Its database can only be read by that user.
+RUN useradd --uid 1000 --user-group --create-home gwhipper \
+    && install -d -o gwhipper -g gwhipper /output \
+    && install -d -m 1777 /config
+COPY --from=whipper /opt/whipper /opt/whipper
+RUN ln -s /opt/whipper/bin/whipper /usr/local/bin/whipper
 COPY --from=server /opt/gwhipper /opt/gwhipper
 COPY --from=web /web/dist /opt/gwhipper/web
 COPY LICENSE /usr/share/doc/gwhipper/LICENSE
 ENV PATH=/opt/gwhipper/bin:/usr/local/bin:/usr/bin:/bin \
     LANG=C.UTF-8 PYTHONUNBUFFERED=1 GWHIPPER_WEB_DIR=/opt/gwhipper/web
 USER gwhipper
-VOLUME /config
+VOLUME /config /output
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --start-interval=1s \
     CMD ["python3", "-c", "import os, urllib.request as r; r.urlopen('http://127.0.0.1:' + (os.environ.get('GWHIPPER_PORT') or '8080') + '/api/health', timeout=4)"]

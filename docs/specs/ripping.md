@@ -1,0 +1,121 @@
+# Ripping: agreed behavior
+
+Decisions from the milestone 4 interview and the approved sketches.
+
+## Identifying a disc
+
+- When an audio CD goes in, gwhipper reads its table of contents and looks up its
+  disc ID on MusicBrainz. No button is needed.
+- **One release matches:** the card shows "Disc ready" with the album.
+- **Several match:** the card is highlighted and asks "Which release?". Nothing is
+  selected at first. The list shows label, catalog number, barcode, date, country
+  and packaging, to compare with the case.
+- **None matches:** it can be ripped as an unknown disc.
+- **MusicBrainz is busy:** gwhipper keeps trying for about a minute.
+- **MusicBrainz can't be reached:** the card says so, and offers to look it up again
+  or to rip it as an unknown disc.
+- The guide for adding a disc to MusicBrainz, typing details by hand, Discogs and
+  automatic ripping come in milestone 5.
+
+## Starting
+
+- One press on **Rip** starts it with the usual settings. **Rip options** changes
+  settings for one rip, marks each change and can put the usual setting back. From
+  there, people can go back to choose another release. Their options are kept.
+- A rip needs the drive's read offset, a finished-rips folder that gwhipper can write
+  to, and 2 GB of free space.
+- **CD-R:** gwhipper asks before ripping one. A setting skips the question.
+
+## Settings
+
+| Setting | Usual | Choices |
+|---|---|---|
+| Max retries | 5 | 0 to 100. 0 means no limit |
+| If a track can't be read | Stop | Stop, Keep going |
+| Eject the disc | Success | Success, Failure, Always, Never |
+| Cover art | Complete | Complete, File, Embed, Off |
+| Rip CD-Rs without asking | Off | On, Off |
+
+- Missing cover art is not a failure.
+- With "Keep going", a rip that skipped a track still counts as failed.
+- gwhipper ejects the disc itself. whipper's own "failure" choice doesn't eject
+  after an unreadable track.
+
+## During a rip
+
+- The card shows the time left, the album and the track being ripped. The ring has
+  one part for each track.
+- A finished track is called "Ripped". "Accurate" is only used once the whole
+  rip is done, because that is when whipper checks AccurateRip.
+- **Cancel** asks first, says plainly that every track ripped so far is deleted, and
+  leaves the disc ready to rip again. A canceled rip isn't listed as failed.
+
+## Afterwards
+
+- **Finished:** the files move to the finished folder. The card says how the
+  tracks compare with AccurateRip: Accurate, Doesn't match, or Not in the
+  database. All three count as finished. gwhipper doesn't suggest changing the read
+  offset. The card stays until the next disc goes in, or until "Clear".
+- **Failed or interrupted:** the files move to the failed folder. The card is
+  highlighted until someone decides, or until a different disc goes in.
+  - **Retry** (or **Start again** after an interruption) rips it again. It needs the disc in a drive.
+  - **Keep it anyway** moves the files to the finished folder. A setting,
+    off at first, adds "(incomplete)" to the folder's name when tracks are missing.
+  - **Delete** asks first.
+- When a retry succeeds, the earlier failed copy of that CD is deleted. When it fails,
+  both stay.
+- **Failed rips** is a page in the menu that lists every one of these. The menu has no
+  count or highlight. The dashboard never lists rips whose drives have moved on.
+- A rip is interrupted when gwhipper restarts or the drive is unplugged. It never
+  starts again by itself.
+
+## Files
+
+- One folder is shared with the container, with three folders inside it: `working`,
+  `finished` and `failed`. Any of them can be given its own place in the Docker
+  configuration.
+- Names are whipper's standard ones. The naming editor comes in milestone 6.
+- Nothing is ever overwritten. A name that is taken gets a number, such as
+  "Artist - Album (2)".
+
+## Alerts
+
+- One alert service, given as an Apprise address. It is treated as a secret: never
+  shown again, sent to the page, or written to the log. Alert types that act on
+  the computer itself instead of the network are refused.
+- Nothing may be left waiting without an alert, because people don't watch the screen.
+- Eight alerts, each with its own switch and all on at first: a rip starts, finishes,
+  fails or is interrupted, several releases match, no release matches, a disc is a
+  CD-R, and a disc can't be used (can't be read or looked up, or isn't an audio CD).
+- No alert for a canceled rip or for a disc that is ready.
+- An alert that can't be sent never affects the rip.
+
+## Listening
+
+- "Show tracks" can play the ripped tracks of a finished rip on a card, and of a failed or
+  interrupted rip that waits for a decision. The browser plays whipper's FLAC files as they are.
+- The browser only sends the rip and the track number. gwhipper finds the file itself, inside that
+  rip's own folder.
+- Once files are moved or renamed outside gwhipper, they can't be played.
+
+## Dashboard order and introductions
+
+- The number of columns can be set from 1 to 6, for example to match how drives sit in
+  a rack. Narrow windows show fewer. "Automatic" depends on the number of drives.
+
+- The order of the drives that are set up can be changed in Settings, with buttons or
+  by dragging. New drives still come last.
+- Short introductions explain releases and AccurateRip to newcomers. Each can be hidden
+  for good with "Don't show this again", and Settings can bring them back.
+
+## Smaller details chosen while building
+
+Not discussed with the maintainer one by one. All are easy to change.
+
+| Topic | Choice |
+|---|---|
+| Time left | Shown once enough has been read to estimate it. Based on this disc's speed so far |
+| MusicBrainz limit | whipper also asks MusicBrainz, so gwhipper starts one rip at a time and waits until whipper's questions are done |
+| Drive checks during a rip | gwhipper doesn't ask a drive for its state while whipper is using it. It only checks that it's still connected |
+| Covers on screen | Fetched by gwhipper from the Cover Art Archive and kept, so that browsers contact only gwhipper |
+| Demo mode | A pretend whipper prints the same messages and writes the same kind of log, so the real code is used |

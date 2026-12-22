@@ -2,8 +2,9 @@
 #
 # 1. Copy this file to compose.yaml.
 # 2. Change the lines marked CHANGE to match your machine.
-# 3. Run: docker compose up -d
-# 4. Run: docker logs gwhipper
+# 3. Make the folder for your rips: mkdir rips
+# 4. Run: docker compose up -d
+# 5. Run: docker logs gwhipper
 #    It shows the setup code that you need the first time.
 
 services:
@@ -29,8 +30,15 @@ services:
     group_add:
       - "24"
 
-    # gwhipper's settings are kept here.
+    # CHANGE if needed: who your rips belong to, as user:group.
+    # To see your own numbers, run: id
+    user: "1000:1000"
+
     volumes:
+      # CHANGE if needed: where your rips go. Change the part before the colon.
+      # The folder must exist, and belong to the user above.
+      - ./rips:/output
+      # gwhipper's settings are kept here.
       - config:/config
 
     # environment:
@@ -48,7 +56,7 @@ services:
     security_opt:
       - no-new-privileges:true
     pids_limit: 512
-    mem_limit: 1g
+    mem_limit: 2g
 
 volumes:
   config:

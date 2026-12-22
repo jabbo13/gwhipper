@@ -26,7 +26,9 @@ def main() -> int:
     try:
         config = Config.from_environment()
         config.data_dir.mkdir(parents=True, exist_ok=True)
-        database = Database(config.data_dir / "gwhipper.db")
+        file = config.data_dir / "gwhipper.db"
+        file.touch(mode=0o600)  # it holds secrets, such as the alert service
+        database = Database(file)
     except (BadSetting, DatabaseTooNew) as error:
         print(f"gwhipper can't start. {error}", file=sys.stderr)
         return 1

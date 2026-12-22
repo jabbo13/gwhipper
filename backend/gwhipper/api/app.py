@@ -6,13 +6,18 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from typing import Annotated, Literal
 
+import httpx
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
-from gwhipper import appearance
+from gwhipper import appearance, simulation
+from gwhipper.api import rips
+from gwhipper.api import settings as settings_api
 from gwhipper.api.protection import Protection
+from gwhipper.api.views import Body, DriveOut, RipOut
 from gwhipper.auth.service import (
     MIN_PASSWORD,
     SESSION_SECONDS,
@@ -25,10 +30,15 @@ from gwhipper.auth.service import (
 from gwhipper.config import Config
 from gwhipper.database import Database
 from gwhipper.drives.detector import Detector, LinuxDetector
-from gwhipper.drives.model import DriveSettings, DriveState, DriveType, DriveView
+from gwhipper.drives.model import DriveSettings, DriveState, DriveType
 from gwhipper.drives.monitor import DriveMonitor
 from gwhipper.drives.simulated import SimulatedDetector
 from gwhipper.drives.store import DriveStore
+from gwhipper.metadata.covers import Covers
+from gwhipper.metadata.musicbrainz import USER_AGENT, MusicBrainz
+from gwhipper.notify import Alerts
+from gwhipper.rips.folders import Folders
+from gwhipper.rips.manager import MusicBrainzLike, Refused, RipManager, Whipper
 
 log = logging.getLogger(__name__)
 COOKIE = "gwhipper_session"
@@ -36,10 +46,6 @@ COOKIE = "gwhipper_session"
 _SESSION_CHECK_SECONDS = 5.0
 
 Secret = Annotated[str, Field(max_length=1024)]
-
-
-class Body(BaseModel):
-    model_config = ConfigDict(extra="forbid")
 
 
 class SetUp(Body):
@@ -66,6 +72,10 @@ class DriveChanges(Body):
     read_offset: Annotated[int, Field(ge=-5000, le=5000, strict=True)] | None = None
 
 
+class DriveOrder(Body):
+    drives: Annotated[list[Annotated[str, Field(max_length=64)]], Field(max_length=100)]
+
+
 class Status(BaseModel):
     setup_needed: bool
     signed_in: bool
@@ -73,42 +83,6 @@ class Status(BaseModel):
     simulated: bool
     appearance: appearance.Appearance
     min_password: int = MIN_PASSWORD
-
-
-class DriveOut(BaseModel):
-    id: str
-    device: str | None
-    vendor: str
-    model: str
-    revision: str
-    serial: str | None
-    port: str
-    state: DriveState
-    saved: bool
-    needs_setup: bool
-    name: str
-    location: str
-    type: DriveType | None
-    read_offset: int | None
-
-    @classmethod
-    def of(cls, drive: DriveView) -> "DriveOut":
-        return cls(
-            id=drive.id,
-            device=drive.device,
-            vendor=drive.vendor,
-            model=drive.model,
-            revision=drive.revision,
-            serial=drive.serial,
-            port=drive.port,
-            state=drive.state,
-            saved=drive.saved,
-            needs_setup=drive.needs_setup,
-            name=drive.settings.name,
-            location=drive.settings.location,
-            type=drive.settings.type,
-            read_offset=drive.settings.read_offset,
-        )
 
 
 def create_app(config: Config, database: Database) -> FastAPI:
@@ -119,6 +93,28 @@ def create_app(config: Config, database: Database) -> FastAPI:
     )
     detector: Detector = simulated or LinuxDetector(config.sys_dir, config.device_dir)
     monitor = DriveMonitor(detector, store, config.check_interval)
+    web = httpx.AsyncClient(headers={"User-Agent": USER_AGENT}, timeout=15)
+    musicbrainz: MusicBrainzLike = MusicBrainz(web)
+    whipper = Whipper((config.whipper,))
+    if simulated:
+        musicbrainz = simulation.SimulatedMusicBrainz()
+        whipper = Whipper(
+            tuple(simulation.pretend_command()),
+            lambda device: simulated.disc(device).for_whipper(
+                config.simulated_track_seconds
+            ),
+        )
+    folders = Folders(config.output_dir)
+    alerts = Alerts(database)
+    manager = RipManager(
+        database, monitor, detector, folders, musicbrainz, whipper, alerts
+    )
+    covers = Covers(web, config.data_dir / "covers")
+
+    async def cover(release_id: str) -> bytes | None:
+        if simulated:
+            return simulation.draw_cover(release_id)
+        return await covers.get(release_id)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -126,11 +122,15 @@ def create_app(config: Config, database: Database) -> FastAPI:
             log.warning("Sign-in is turned off. Anyone on your network can use this.")
         elif auth.setup_code:
             log.warning("First-time setup code: %s", auth.setup_code)
+        await manager.recover()
         watching = asyncio.create_task(monitor.run())
         yield
         watching.cancel()
         with suppress(asyncio.CancelledError):
             await watching
+        await manager.close()
+        await alerts.finish()
+        await web.aclose()
 
     app = FastAPI(
         title="gwhipper",
@@ -142,6 +142,8 @@ def create_app(config: Config, database: Database) -> FastAPI:
     app.state.auth = auth
     app.state.database = database
     app.state.monitor = monitor
+    app.state.manager = manager
+    app.state.folders = folders
     app.add_middleware(
         Protection,
         login_disabled=config.disable_login,
@@ -188,6 +190,11 @@ def create_app(config: Config, database: Database) -> FastAPI:
         return Response(
             '{"detail": "password_too_short"}', 422, media_type="application/json"
         )
+
+    @app.exception_handler(Refused)
+    def refused(_: Request, error: Exception) -> Response:
+        reason = error.reason if isinstance(error, Refused) else "invalid"
+        return JSONResponse({"detail": reason}, 409)
 
     # --- Open to anyone
 
@@ -239,7 +246,7 @@ def create_app(config: Config, database: Database) -> FastAPI:
 
     @private.get("/drives")
     def drives() -> list[DriveOut]:
-        return [DriveOut.of(d) for d in monitor.drives]
+        return [DriveOut.of(d, manager) for d in monitor.drives]
 
     @private.put("/drives/{drive_id}")
     async def save_drive(drive_id: str, body: DriveChanges) -> DriveOut:
@@ -252,13 +259,24 @@ def create_app(config: Config, database: Database) -> FastAPI:
         saved = monitor.get(drive_id)
         if saved is None:
             raise HTTPException(404, "drive_not_found")
-        return DriveOut.of(saved)
+        return DriveOut.of(saved, manager)
 
     @private.delete("/drives/{drive_id}", status_code=204)
     async def remove_drive(drive_id: str) -> None:
+        slot = manager.slot(drive_id)
+        if slot and slot.busy:
+            raise Refused("already_ripping")
         if not await asyncio.to_thread(store.remove, drive_id):
             raise HTTPException(404, "drive_not_found")
         await monitor.refresh()
+
+    @private.put("/drive-order", status_code=204)
+    async def order_drives(body: DriveOrder) -> None:
+        await asyncio.to_thread(store.set_order, body.drives)
+        await monitor.refresh()
+
+    rips.add_addresses(private, manager, cover)
+    settings_api.add_addresses(private, database, folders, alerts)
 
     @private.get("/events", response_class=EventSourceResponse)
     async def events(request: Request) -> AsyncIterator[ServerSentEvent]:
@@ -266,8 +284,17 @@ def create_app(config: Config, database: Database) -> FastAPI:
         while await asyncio.to_thread(allowed, request):
             if monitor.version != seen:
                 seen = monitor.version
-                current = [DriveOut.of(d).model_dump() for d in monitor.drives]
-                yield ServerSentEvent(event="drives", data=current)
+                current = {
+                    "drives": [
+                        DriveOut.of(d, manager).model_dump(mode="json")
+                        for d in monitor.drives
+                    ],
+                    "failed_rips": [
+                        RipOut.of(rip, manager).model_dump(mode="json")
+                        for rip in manager.undecided
+                    ],
+                }
+                yield ServerSentEvent(event="update", data=current)
             await monitor.wait_for_change(seen, _SESSION_CHECK_SECONDS)
         yield ServerSentEvent(event="signed-out", data=None)
 
@@ -276,10 +303,10 @@ def create_app(config: Config, database: Database) -> FastAPI:
         @private.post("/simulation/{serial}/{action}", status_code=204)
         async def simulate(
             serial: str,
-            action: Literal["insert", "insert-data", "open", "close", "unplug", "plug"],
+            action: Literal["insert-data", "open", "close", "unplug", "plug"]
+            | simulation.DiscKind,
         ) -> None:
             states = {
-                "insert": DriveState.DISC_READY,
                 "insert-data": DriveState.NOT_AUDIO,
                 "open": DriveState.TRAY_OPEN,
                 "close": DriveState.NO_DISC,
@@ -289,6 +316,11 @@ def create_app(config: Config, database: Database) -> FastAPI:
                     simulated.unplug(serial)
                 elif action == "plug":
                     simulated.plug_in(serial)
+                elif isinstance(action, simulation.DiscKind):
+                    # The tray opens to swap a disc, as on a real drive.
+                    simulated.set_state(serial, DriveState.TRAY_OPEN)
+                    await monitor.refresh()
+                    simulated.insert(serial, action)
                 else:
                     simulated.set_state(serial, states[action])
             except KeyError:

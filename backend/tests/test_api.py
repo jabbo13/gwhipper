@@ -49,6 +49,7 @@ def test_everything_private_needs_sign_in(make):
         ("DELETE", "/api/drives/x"),
         ("GET", "/api/events"),
         ("POST", "/api/password"),
+        ("GET", "/api/rips/1/tracks/1"),
         ("PUT", "/api/appearance"),
         ("POST", "/api/sign-out"),
         ("POST", "/api/simulation/SIM0000/open"),
@@ -291,12 +292,12 @@ def test_live_updates_arrive_and_stop_after_signing_out(monkeypatch):
         token = auth.set_up(auth.setup_code, GOOD, "a")
         await monitor.refresh()
         events = live(app, f"{app_module.COOKIE}={token}")
-        name, drives = await anext(events)
-        assert name == "drives" and len(drives) == 2
+        name, update = await anext(events)
+        assert name == "update" and len(update["drives"]) == 2
         monitor._detector.unplug("SIM0001")
         await monitor.refresh()
-        name, drives = await anext(events)
-        assert name == "drives" and len(drives) == 1
+        name, update = await anext(events)
+        assert name == "update" and len(update["drives"]) == 1
         auth.sign_out(token)
         assert (await anext(events))[0] == "signed-out"
         assert [e async for e in events] == []

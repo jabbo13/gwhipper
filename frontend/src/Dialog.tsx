@@ -4,10 +4,13 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
  * returns the focus afterwards. */
 export function Dialog({
   title,
+  wide = false,
   onClose,
   children,
 }: {
   title: string;
+  /** For tables, which need the room. */
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -16,17 +19,21 @@ export function Dialog({
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
+    const home = opener?.closest("article")?.id;
     const element = dialog.current;
     element?.showModal();
     return () => {
       element?.close();
-      opener?.focus();
+      // What opened it may be gone by now. Its card then takes the focus.
+      if (opener?.isConnected) opener.focus();
+      else if (home) document.getElementById(home)?.focus();
     };
   }, []);
 
   return (
     <dialog
       ref={dialog}
+      className={wide ? "wide" : undefined}
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault();

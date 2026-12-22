@@ -1,10 +1,12 @@
-import { type ReactNode, useState } from "react";
-import { api, type Appearance, type Status } from "./api";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { api, type Appearance, type Settings, type Status } from "./api";
 import { Dashboard } from "./Dashboard";
+import { FailedRips } from "./FailedRips";
 import { Icon, type IconName } from "./Icon";
-import { type Route, useRoute } from "./route";
+import { useRoute } from "./route";
 import { SettingsPage } from "./SettingsPage";
 import { useDrives } from "./useDrives";
+import { readSettings, saveSettings, SettingsContext, type SettingsStore } from "./useSettings";
 import { errorWords } from "./words";
 
 /** Everything around a page once someone is signed in. */
@@ -18,8 +20,40 @@ export function Shell({
   onSignedOut: () => void;
 }) {
   const route = useRoute();
-  const { drives, connected, announcement } = useDrives(onSignedOut);
+  const { drives, failedRips, connected, announcement } = useDrives(onSignedOut);
+  // Seen from every page. Without a connection, nobody knows.
+  const ripping = connected && drives?.some((drive) => drive.rip?.state === "ripping");
   const [problem, setProblem] = useState("");
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const reload = useCallback(async () => setSettings(await readSettings()), []);
+
+  useEffect(() => {
+    let retry: ReturnType<typeof setTimeout>;
+    const load = () =>
+      reload().catch(() => {
+        retry = setTimeout(load, 3000);
+      });
+    void load();
+    return () => clearTimeout(retry);
+  }, [reload]);
+
+  const store = useMemo<SettingsStore | null>(
+    () =>
+      settings && {
+        settings,
+        reload,
+        change: async (next, save) => {
+          setSettings((now) => now && { ...now, ...next });
+          try {
+            await saveSettings(save);
+          } catch (error) {
+            await reload().catch(() => setSettings(settings));
+            throw error;
+          }
+        },
+      },
+    [settings, reload],
+  );
 
   async function signOut() {
     try {
@@ -36,10 +70,15 @@ export function Shell({
         <div className="rail-inside">
         <span className="brand">gwhipper</span>
         <nav aria-label="Main">
-          <NavLink to="drives" current={route} icon="drives">
-            Drives
+          <NavLink to="drives" current={route.page} icon={ripping ? "ripping" : "drives"}>
+            <span>
+              Drives{ripping && <span className="visually-hidden"> (ripping)</span>}
+            </span>
           </NavLink>
-          <NavLink to="settings" current={route} icon="settings">
+          <NavLink to="failed" current={route.page} icon="failed">
+            Failed rips
+          </NavLink>
+          <NavLink to="settings" current={route.page} icon="settings">
             Settings
           </NavLink>
         </nav>
@@ -52,24 +91,26 @@ export function Shell({
         </div>
       </header>
       <main>
-        {status.login_disabled && (
-          <section aria-label="Security warning" className="notice">
-            <Icon name="warning" />
-            <p>
-              <strong>Sign-in is turned off.</strong> Anyone on your network can use gwhipper and
-              change its settings.
-            </p>
-          </section>
-        )}
         {problem && (
           <p role="alert" className="error">
             {problem}
           </p>
         )}
-        {route === "settings" ? (
-          <SettingsPage status={status} onAppearance={onAppearance} />
-        ) : (
-          <Dashboard drives={drives} connected={connected} simulated={status.simulated} />
+        {store && (
+          <SettingsContext value={store}>
+            {route.page === "settings" ? (
+              <SettingsPage
+                section={route.section}
+                status={status}
+                drives={drives}
+                onAppearance={onAppearance}
+              />
+            ) : route.page === "failed" ? (
+              <FailedRips rips={failedRips} drives={drives} />
+            ) : (
+              <Dashboard drives={drives} connected={connected} simulated={status.simulated} />
+            )}
+          </SettingsContext>
         )}
       </main>
       <div className="visually-hidden" role="status" data-testid="announcements">
@@ -85,13 +126,13 @@ function NavLink({
   icon,
   children,
 }: {
-  to: Route;
-  current: Route;
+  to: string;
+  current: string;
   icon: IconName;
   children: ReactNode;
 }) {
   return (
-    <a className="rail-item" href={`#/${to}`} aria-current={to === current ? "page" : undefined}>
+    <a className={`rail-item icon-${icon}`} href={`#/${to}`} aria-current={to === current ? "page" : undefined}>
       <Icon name={icon} />
       {children}
     </a>

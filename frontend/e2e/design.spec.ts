@@ -4,7 +4,7 @@ import { expect, expectAccessible, Server, test } from "./fixtures";
 /** Puts drives in every state, over the same address the page uses. */
 async function prepare(page: Page, url: string): Promise<void> {
   const drives = await (await page.request.get(`${url}/api/drives`)).json();
-  for (const [n, action] of ["insert", "insert-data", "open"].entries()) {
+  for (const [n, action] of ["one_match", "insert-data", "open"].entries()) {
     await page.request.post(`${url}/api/simulation/SIM000${n}/${action}`);
     if (n === 2) break;
     const settings = { name: `Drive ${n + 1}`, location: "", type: null, read_offset: 6 };
@@ -33,7 +33,7 @@ test("a card moves only when its drive is first set up", async ({
   // Drives that are set up come first. The page follows the card there.
   const saved = page.getByRole("article").first();
   const edit = saved.getByRole("button", { name: "Drive settings for SIMULAT DVD-RW TOWER 24" });
-  await expect(edit).toBeFocused();
+  await expect(saved).toBeFocused();
   await expect(edit).toBeInViewport();
   const before = await places(page);
   const spots = (cards: string[]) => cards.map((card) => card.slice(card.indexOf(" ")));
@@ -46,7 +46,7 @@ test("a card moves only when its drive is first set up", async ({
   expect(await places(page), "saved again").toEqual(before);
 
   for (const [action, words] of [
-    ["insert", "Disc ready"],
+    ["one_match", "Disc ready"],
     ["insert-data", "Not an audio CD"],
     ["open", "Tray open"],
     ["unplug", "Not connected"],
@@ -71,7 +71,7 @@ test("no state makes a card bigger, and every state is accessible", async ({
   // Simulated drives can always be opened, so these states are made up.
   await page.route("**/api/events", (route) => {
     const shown = drives.map((drive: object) => ({ ...drive, state }));
-    const body = `retry: 60000\nevent: drives\ndata: ${JSON.stringify(shown)}\n\n`;
+    const body = `retry: 60000\nevent: update\ndata: ${JSON.stringify({ drives: shown, failed_rips: [] })}\n\n`;
     return route.fulfill({ contentType: "text/event-stream", body });
   });
   await page.reload();
@@ -91,6 +91,79 @@ test("no state makes a card bigger, and every state is accessible", async ({
   }
 });
 
+test("long names never widen a card or the page", async ({ signedIn: page, server }) => {
+  const drives = await (await page.request.get(`${server.url}/api/drives`)).json();
+  const title = "The Complete Recordings of a Remarkably Longwinded Orchestra, Volume 12";
+  const tracks = Array.from({ length: 99 }, (_, n) => {
+    return { number: n + 1, title, artist: title, seconds: 45, state: n % 3 ? "ripped" : "failed" };
+  });
+  const rip = {
+    id: 1, disc_id: "x", release_id: null, title, artist: title, drive_name: "One", tracks,
+    options: { max_retries: 5, keep_going: false, eject: "success", cover_art: "complete" },
+    reason: "tracks_unreadable", messages: [], has_files: true, disc_in: drives[0].id,
+    current_track: null, attempt: 1, minutes_left: null,
+  };
+  const states = ["failed", "ripping", "finished"];
+  const shown = drives.map((drive: object, n: number) => {
+    return { ...drive, needs_setup: false, state: "disc_ready", rip: { ...rip, state: states[n] } };
+  });
+  let sent = { drives, failed_rips: [] as object[] };
+  await page.route("**/api/events", (route) => {
+    const body = `retry: 60000\nevent: update\ndata: ${JSON.stringify(sent)}\n\n`;
+    return route.fulfill({ contentType: "text/event-stream", body });
+  });
+  await page.reload();
+  await expect(page.getByText("Needs setup")).toHaveCount(3);
+  const before = await places(page);
+  sent = { drives: shown, failed_rips: [{ ...rip, state: "failed" }] };
+  await page.reload();
+  await expect(page.getByText("Rip failed")).toBeVisible();
+  expect(await places(page)).toEqual(before);
+  await expectAccessible(page, "long names");
+  const outside = await page.getByRole("article").evaluateAll((cards) =>
+    cards.flatMap((card) =>
+      [...card.querySelectorAll("p, button")]
+        .filter((e) => e.getBoundingClientRect().right > card.getBoundingClientRect().right)
+        .map((e) => e.textContent),
+    ),
+  );
+  expect(outside).toEqual([]);
+  await page.getByRole("link", { name: "Failed rips" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expectAccessible(page, "long names in failed rips");
+});
+
+test("people choose how many drives are side by side", async ({ page }) => {
+  const server = new Server();
+  try {
+    await server.start({ GWHIPPER_SIMULATED_DRIVES: "8", GWHIPPER_DISABLE_LOGIN: "true" });
+    await page.goto(`${server.url}/#/settings/dashboard`);
+    await page.getByRole("radio", { name: "3", exact: true }).check();
+    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+    await expectAccessible(page, "columns");
+    await page.getByRole("link", { name: "Drives" }).click();
+    const across = () =>
+      page.getByRole("article").evaluateAll((cards) => new Set(cards.map((c) => c.getBoundingClientRect().x)).size);
+    const phone = (page.viewportSize()?.width ?? 0) < 500;
+    await expect(page.getByRole("article")).toHaveCount(8);
+    for (const columns of [3, 1, 2, 4, 6]) {
+      await page.request.put(`${server.url}/api/settings/dashboard`, { data: { columns } });
+      if (!phone) await page.setViewportSize({ width: 1920, height: 1080 });
+      await page.reload();
+      await expect(page.getByRole("article")).toHaveCount(8);
+      expect(await across(), `${columns} columns`).toBe(phone ? 1 : columns);
+      await expectAccessible(page, `${columns} columns`);
+    }
+    // Six don't fit here, so there are fewer. None is too narrow.
+    if (!phone) {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      expect(await across()).toBe(4);
+    }
+  } finally {
+    await server.cleanUp();
+  }
+});
+
 test("identical drives are told apart in words", async ({ signedIn: page }) => {
   for (const serial of ["SIM0000", "SIM0001"]) {
     const name = `SIMULAT BD-RE SLIM 10 (${serial})`;
@@ -105,7 +178,9 @@ test("the summary leads to the drive that needs someone", async ({ signedIn: pag
   await prepare(page, server.url);
   await expect(page.getByText("2 drives need you")).toBeVisible();
   // One of them has no name of its own, so the names aren't listed.
-  await page.getByRole("button", { name: "Show the first one" }).click();
+  // Only for keyboards and screen readers, so it appears once it has the focus.
+  await page.getByRole("button", { name: "Show the first one" }).focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("article", { name: "Drive 2" })).toBeFocused();
 
   const drives = await (await page.request.get(`${server.url}/api/drives`)).json();
@@ -132,11 +207,13 @@ test("appearance is saved for every browser, by keyboard only", async ({
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
   await expect(page).toHaveTitle("Settings - gwhipper");
+  await page.getByRole("link", { name: "Appearance" }).focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Yellow" })).toBeChecked();
   await expectAccessible(page, "settings");
 
-  await page.keyboard.press("Tab");
+  await page.getByRole("radio", { name: "Dark" }).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowRight");
@@ -153,11 +230,14 @@ test("appearance is saved for every browser, by keyboard only", async ({
   await other.close();
 
   await page.goBack();
+  await page.goBack();
   await expect(page.getByRole("heading", { name: "Drives", level: 1 })).toBeFocused();
 });
 
 test("a choice that can't be saved is undone and explained", async ({ signedIn: page, server }) => {
   await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Appearance" }).click();
+  await expect(page.getByRole("radio", { name: "Yellow" })).toBeChecked();
   await server.stop();
   await page.getByText("Pink", { exact: true }).click();
   await expect(page.getByText("Can't reach gwhipper.")).toBeVisible();

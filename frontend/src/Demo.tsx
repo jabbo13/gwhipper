@@ -3,7 +3,12 @@ import { api, type Drive, type SimulatedAction } from "./api";
 import { driveName, driveWhere } from "./words";
 
 const actions: [SimulatedAction, string][] = [
-  ["insert", "Insert an audio CD"],
+  ["one_match", "Insert a CD with one match"],
+  ["several", "Insert a CD with several matches"],
+  ["unknown", "Insert a CD with no match"],
+  ["cdr", "Insert a CD-R"],
+  ["scratched", "Insert a scratched CD"],
+  ["offline", "Insert a CD while MusicBrainz is unreachable"],
   ["insert-data", "Insert a data disc"],
   ["open", "Open the tray"],
   ["close", "Close the empty tray"],
