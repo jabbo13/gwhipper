@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from gwhipper import settings
 from gwhipper.api.views import Body
 from gwhipper.database import Database
+from gwhipper.library import names
 from gwhipper.notify import Alerts, BadAddress
 from gwhipper.rips.folders import FolderProblem, Folders
 
@@ -28,11 +29,23 @@ class SettingsOut(BaseModel):
     alert_service: str | None  # only its name. The address stays secret
     hidden_introductions: list[settings.Introduction]
     dashboard: settings.Dashboard
+    naming: settings.NamingSettings
 
 
 class FoldersOut(BaseModel):
-    finished: Folder
+    library: Folder
     failed: Folder
+    unknown: Folder
+
+
+class PatternProblem(BaseModel):
+    field: str
+    problem: names.Problem
+
+
+class NamesPreview(BaseModel):
+    problem: PatternProblem | None = None
+    examples: dict[str, str] = {}
 
 
 def add_addresses(
@@ -47,12 +60,13 @@ def add_addresses(
             alert_service=alerts.service_name,
             hidden_introductions=sorted(hidden),
             dashboard=settings.load(database, settings.Dashboard),
+            naming=settings.load(database, settings.NamingSettings),
         )
 
     @private.get("/folders")
     def folder_states() -> FoldersOut:
         found = {}
-        for name in ("finished", "failed"):
+        for name in ("library", "failed", "unknown"):
             path = getattr(folders, name)
             problem, free = folders.check(path)
             found[name] = Folder(path=path.as_posix(), problem=problem, free_bytes=free)
@@ -61,6 +75,19 @@ def add_addresses(
     @private.put("/settings/ripping", status_code=204)
     def ripping(body: settings.RipSettings) -> None:
         settings.save(database, body)
+
+    @private.put("/settings/naming", status_code=204)
+    def naming(body: settings.NamingSettings) -> None:
+        if names.problem_with(body):
+            raise HTTPException(422, "bad_pattern")
+        settings.save(database, body)
+
+    @private.post("/names/preview")
+    def preview(body: settings.NamingSettings) -> NamesPreview:
+        if found := names.problem_with(body):
+            field, problem = found
+            return NamesPreview(problem=PatternProblem(field=field, problem=problem))
+        return NamesPreview(examples=names.examples(body))
 
     @private.put("/settings/alerts", status_code=204)
     def alert_switches(body: settings.AlertSwitches) -> None:

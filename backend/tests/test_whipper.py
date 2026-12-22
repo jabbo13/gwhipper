@@ -1,6 +1,6 @@
 from gwhipper.rips.model import TrackState
 from gwhipper.settings import CoverArt, RipOptions
-from gwhipper.whipper.command import Order, arguments
+from gwhipper.whipper.command import Order, arguments, write_settings
 from gwhipper.whipper.log import read_log
 from gwhipper.whipper.output import Progress
 
@@ -28,6 +28,8 @@ def test_the_usual_options():
         "--offset=-102",
         "--max-retries=5",
         "--release-id=abc",
+        "--track-template=album/%t. %n",
+        "--disc-template=album/%A - %d",
         "--cover-art=complete",
     ]
 
@@ -45,6 +47,13 @@ def test_an_unknown_disc_never_gets_a_release():
     assert not any("cover-art" in word for word in words)
 
 
+def test_whippers_settings_file(tmp_path):
+    for choice in (True, False):
+        write_settings(tmp_path, order(windows_names=choice))
+        text = (tmp_path / "whipper" / "whipper.conf").read_text()
+        assert text == f"[main]\npath_filter_vfat = {choice}\n"
+
+
 # Messages in the exact form that whipper prints them.
 LOG = "INFO:whipper.command.cd:"
 
@@ -57,6 +66,7 @@ def test_progress_through_a_track():
     assert progress.looked_up and progress.current is None
     progress.feed("log", f"{LOG}ripping track 3 of 12: 03. A 50 % song.flac\n")
     assert progress.current == 3 and progress.fraction == 0
+    assert progress.files == {3: "03. A 50 % song.flac"}
     progress.feed("out", "Reading track 3 of 12 (1 of 9) ...  50 %      \r")
     assert progress.fraction == 0.24
     progress.feed("out", "Verifying track 3 of 12 (3 of 9) ...  50 %\r")

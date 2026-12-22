@@ -7,13 +7,13 @@ from sqlite3 import Row
 from gwhipper.database import Database
 from gwhipper.rips.model import Rip, RipState
 
-_JSON = ("tracks", "options", "messages")
+_JSON = ("tracks", "options", "messages", "names")
 
 
 def _rip(row: Row) -> Rip:
     values = dict(row)
     for name in _JSON:
-        values[name] = json.loads(values[name])
+        values[name] = json.loads(values[name] or "null")
     return Rip.model_validate(values)
 
 
@@ -52,6 +52,17 @@ class RipStore:
             wanted,
         )
         return [_rip(row) for row in rows]
+
+    def folders_of(self, disc_id: str) -> list[str]:
+        """Where earlier rips of this disc went, if it had a release. Newest first."""
+        rows = self._database.rows(
+            "SELECT folder FROM rips WHERE disc_id = ? AND state IN (?, ?) "
+            "AND release_id IS NOT NULL AND folder IS NOT NULL ORDER BY id DESC",
+            disc_id,
+            RipState.FINISHED,
+            RipState.KEPT,
+        )
+        return [row["folder"] for row in rows]
 
     def on_cards(self) -> list[Rip]:
         rows = self._database.rows("SELECT * FROM rips WHERE on_card = 1 ORDER BY id")

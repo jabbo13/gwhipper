@@ -53,7 +53,8 @@ gwhipper warns when either is true, whatever the edition or year:
   warns.
 - The warning comes once the release is known. If several releases match, people choose
   first.
-- The card is highlighted and shows the album and the folder that was found. The main
+- The card is highlighted and shows the album. "Show folder", right below the warning, opens the folder's name,
+  which would make the cards too tall. The main
   button is **Rip anyway**, which needs no further confirmation. Nothing is replaced.
 - An alert is sent, with its own switch, on at first.
 - Automatic ripping, once it exists, stops here and waits.
@@ -62,8 +63,8 @@ gwhipper warns when either is true, whatever the edition or year:
 
 ## Unknown discs
 
-- They go to `unknown`, not to the library. The card says "Rip finished", "Needs names"
-  and where the files are.
+- They go to `unknown`, not to the library. The card says "Rip finished" and "Needs
+  names". "Show tracks" says where the files are.
 - Typing in the details comes with the MusicBrainz guide. gwhipper can then name and tag
   the files and move them to the library without ripping the disc again.
 
@@ -73,8 +74,10 @@ Not discussed with the maintainer one by one. All are easy to change.
 
 | Topic | Choice |
 |---|---|
-| No release date | The year is left out, instead of whipper's `(0000)` |
+| No release date | The year is left out, together with the brackets or dash around it, in custom patterns too. whipper would write `0000` |
 | Discs in a custom pattern | gwhipper adds the disc folder, unless the pattern already uses whipper's code for the disc number |
 | Large libraries | Folder names are read in the background and remembered. If they aren't ready yet, the card says "Checking your library" and Rip still works |
 | Library can't be read | The disc can still be ripped, without the warning. Settings, Files says what is wrong |
 | Retry | Retrying a failed rip doesn't warn again |
+| A CD-R of an album that is already there | The card says both. "Rip anyway" answers both |
+| Demo mode | Pretend rips never go to the real library |

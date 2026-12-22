@@ -17,14 +17,16 @@ from gwhipper.discs.toc import Toc
 from gwhipper.drives.detector import Detector
 from gwhipper.drives.model import DriveState, DriveView
 from gwhipper.drives.monitor import DriveMonitor
+from gwhipper.library.index import LibraryIndex, read_library
+from gwhipper.library.names import Names, folder_name, name_rip, name_unknown
 from gwhipper.metadata.model import Release
 from gwhipper.metadata.musicbrainz import LookupFailed
 from gwhipper.notify import AlertKind, Alerts
 from gwhipper.rips.folders import Folders
 from gwhipper.rips.model import UNDECIDED, Reason, Rip, RipState, Track, TrackState
 from gwhipper.rips.store import RipStore
-from gwhipper.settings import Eject, RipOptions, RipSettings, load
-from gwhipper.whipper.command import Order, arguments
+from gwhipper.settings import Eject, NamingSettings, RipOptions, RipSettings, load
+from gwhipper.whipper.command import Order, arguments, write_settings
 from gwhipper.whipper.log import read_log
 from gwhipper.whipper.output import Progress
 from gwhipper.whipper.process import run_whipper
@@ -43,6 +45,10 @@ _ENOUGH_TO_ESTIMATE = 0.02
 # whipper is certainly done with MusicBrainz by then.
 _LONGEST_TURN = 60.0
 _SECONDS_TO_CANCEL = 20.0
+# How long the names of the library's folders are remembered.
+_LIBRARY_SECONDS = 600.0
+# Only say that the library is being checked if it takes this long.
+_LIBRARY_PATIENCE = 0.5
 
 
 class Refused(Exception):
@@ -69,6 +75,8 @@ class Disc(BaseModel):
     lookup: Lookup
     releases: tuple[Release, ...] = ()
     is_cdr: bool = False  # known once whipper has refused it
+    already_have: dict[str, str] = {}  # release ID: folder in the library
+    checking_library: bool = False
 
 
 class MusicBrainzLike(Protocol):
@@ -93,6 +101,7 @@ class Album:
     title: str
     artist: str
     tracks: tuple[Track, ...]
+    names: Names
 
 
 def _unknown_album(disc: Disc) -> Album:
@@ -100,10 +109,10 @@ def _unknown_album(disc: Disc) -> Album:
         Track(number=n, title=f"Unknown Track {n}", artist="", seconds=seconds)
         for n, seconds in enumerate(disc.track_seconds, start=1)
     )
-    return Album(None, "Unknown disc", "", tracks)
+    return Album(None, "Unknown disc", "", tracks, name_unknown(disc.id))
 
 
-def _known_album(disc: Disc, release: Release) -> Album:
+def _known_album(disc: Disc, release: Release, settings: NamingSettings) -> Album:
     named = list(release.tracks) + [None] * len(disc.track_seconds)
     tracks = tuple(
         Track(
@@ -119,7 +128,18 @@ def _known_album(disc: Disc, release: Release) -> Album:
     title = release.title
     if release.disc_total > 1:
         title += f" (Disc {release.disc_number} of {release.disc_total})"
-    return Album(release.id, title, release.artist, tracks)
+    names = name_rip(release, disc.id, settings)
+    return Album(release.id, title, release.artist, tracks, names)
+
+
+def _names(rip: Rip) -> Names:
+    """What a rip should be called. The oldest ones were saved without it."""
+    if rip.names:
+        return rip.names
+    if rip.release_id is None:
+        return name_unknown(rip.disc_id)
+    folder = rip.folder or folder_name(f"{rip.artist} - {rip.title}", windows=True)
+    return Names(folder=folder, files="%t. %n")
 
 
 class Stopping(StrEnum):
@@ -203,6 +223,9 @@ class RipManager:
         self._background: set[asyncio.Task[None]] = set()
         self.undecided: list[Rip] = []  # the "Failed rips" page, newest first
         self._with_files: set[int] = set()
+        self._library: LibraryIndex | None = None
+        self._library_read_at = 0.0
+        self._reading: asyncio.Task[LibraryIndex | None] | None = None
         monitor.on_look = self._drives_seen
 
     # --- Starting and stopping gwhipper
@@ -220,6 +243,7 @@ class RipManager:
             if known and known.state is not RipState.RIPPING and not unmoved:
                 await asyncio.to_thread(self._folders.clean_up, rip_id)
         await self._reload()
+        self._later(self._warm_up())
 
     async def close(self) -> None:
         """Stop every rip. The next start marks them as interrupted."""
@@ -253,10 +277,15 @@ class RipManager:
         shown = [slot.rip for slot in self._slots.values() if slot.rip]
         for rip in shown + self.undecided:
             if rip.id == rip_id and rip.state is not RipState.RIPPING:
-                failed = rip.state in UNDECIDED
+                place = self._folders.library
+                if rip.state in UNDECIDED:
+                    place = self._folders.failed
+                elif rip.release_id is None:
+                    place = self._folders.unknown
+                name = next((t.file for t in rip.tracks if t.number == number), None)
                 try:
                     return await asyncio.to_thread(
-                        self._folders.track, rip.id, rip.folder, failed, number
+                        self._folders.track, rip.id, rip.folder, place, number, name
                     )
                 except (OSError, ValueError) as error:
                     log.warning("Track %d can't be played: %s", number, error)
@@ -364,8 +393,33 @@ class RipManager:
             log.warning("MusicBrainz couldn't be reached: %s", error)
             lookup = Lookup.OFFLINE
         found = {"lookup": lookup, "releases": tuple(releases)}
-        slot.disc = disc.model_copy(update=found)
+        disc = disc.model_copy(update=found)
+        checking = asyncio.create_task(self._already_have(disc))
+        try:
+            await asyncio.wait({checking}, timeout=_LIBRARY_PATIENCE)
+            if not checking.done():
+                slot.disc = disc.model_copy(update={"checking_library": True})
+                await self._monitor.announce()
+            self._tell_lookup(disc, tell)
+            have = await checking
+        finally:
+            checking.cancel()
+        # It may have turned out to be a CD-R in the meantime.
+        is_cdr = slot.disc.is_cdr if slot.disc else False
+        more = {"already_have": have, "is_cdr": is_cdr}
+        slot.disc = disc.model_copy(update=more)
         await self._monitor.announce()
+        if tell and have and len(releases) == 1 and not slot.busy:
+            album = f"{releases[0].title} by {releases[0].artist}"
+            self._alerts.tell(
+                AlertKind.ALREADY_HAVE,
+                "You may already have this",
+                f"{album} in {_drive_name(tell)}. Your library has "
+                f"{have[releases[0].id]}. Swap the disc, or choose “Rip anyway”.",
+            )
+
+    def _tell_lookup(self, disc: Disc, tell: DriveView | None) -> None:
+        releases, lookup = disc.releases, disc.lookup
         if tell and len(releases) > 1:
             self._alerts.tell(
                 AlertKind.SEVERAL_MATCH,
@@ -387,6 +441,63 @@ class RipManager:
                 "MusicBrainz can't be reached. Look it up again, or rip it as an "
                 "unknown disc.",
             )
+
+    # --- The music library
+
+    async def _warm_up(self) -> None:
+        await self._start_reading()
+
+    async def _start_reading(self) -> LibraryIndex | None:
+        """The names of the library's folders. Read once for everyone who asks."""
+        age = time.monotonic() - self._library_read_at
+        if self._library and age < _LIBRARY_SECONDS:
+            return self._library
+        if not self._reading:
+            self._reading = asyncio.create_task(self._read_library())
+        return await asyncio.shield(self._reading)
+
+    async def _read_library(self) -> LibraryIndex | None:
+        try:
+            self._library = await asyncio.to_thread(read_library, self._folders.library)
+            self._library_read_at = time.monotonic()
+        except FileNotFoundError:
+            self._library = None  # gwhipper makes it when it's first needed
+        except OSError as error:
+            log.warning("The music library can't be read: %s", error)
+            self._library = None
+        finally:
+            self._reading = None
+        return self._library
+
+    async def _already_have(self, disc: Disc) -> dict[str, str]:
+        """The folder that may already hold each release."""
+        if not disc.releases:
+            return {}
+        for folder in self._store.folders_of(disc.id):
+            if await asyncio.to_thread(self._folders.in_library, folder):
+                return dict.fromkeys((r.id for r in disc.releases), folder)
+        library = await self._start_reading()
+        if not library:
+            return {}
+
+        def find() -> dict[str, str]:
+            found = {r.id: library.find(r) for r in disc.releases}
+            return {release: folder for release, folder in found.items() if folder}
+
+        try:
+            return await asyncio.to_thread(find)
+        except OSError as error:  # its disk may have just gone away
+            log.warning("The music library can't be read: %s", error)
+            return {}
+
+    async def _check_library_again(self) -> None:
+        """After a rip, which may be what the disc in a drive would be compared to."""
+        for slot in self._slots.values():
+            disc = slot.disc
+            if disc and disc.lookup is Lookup.FOUND and not disc.checking_library:
+                have = await self._already_have(disc)
+                if slot.disc is disc:
+                    slot.disc = disc.model_copy(update={"already_have": have})
 
     def _tell_disc_problem(self, drive: DriveView, title: str, advice: str) -> None:
         """The disc waits for someone, who may not be watching the page."""
@@ -412,6 +523,7 @@ class RipManager:
         unknown: bool,
         options: RipOptions | None,
         allow_cdr: bool,
+        already_have: bool = False,
     ) -> None:
         slot = self._slots.get(drive_id)
         disc = slot.disc if slot else None
@@ -419,13 +531,16 @@ class RipManager:
             raise Refused("no_disc")
         if unknown:
             album = _unknown_album(disc)
-        elif release_id is None and len(disc.releases) == 1:
-            album = _known_album(disc, disc.releases[0])
         else:
             chosen = [r for r in disc.releases if r.id == release_id]
+            if release_id is None and len(disc.releases) == 1:
+                chosen = list(disc.releases)
             if not chosen:
                 raise Refused("choose_release")
-            album = _known_album(disc, chosen[0])
+            if chosen[0].id in disc.already_have and not already_have:
+                raise Refused("already_have")
+            naming = load(self._database, NamingSettings)
+            album = _known_album(disc, chosen[0], naming)
         await self._begin(drive_id, disc, album, options, allow_cdr)
 
     async def retry(self, rip_id: int, options: RipOptions | None) -> None:
@@ -437,7 +552,12 @@ class RipManager:
         tracks = tuple(
             t.model_copy(update={"state": TrackState.WAITING}) for t in rip.tracks
         )
-        album = Album(rip.release_id, rip.title, rip.artist, tracks)
+        names = _names(rip)
+        for release in disc.releases:
+            if release.id == rip.release_id:  # the settings may have changed since
+                naming = load(self._database, NamingSettings)
+                names = name_rip(release, disc.id, naming)
+        album = Album(rip.release_id, rip.title, rip.artist, tracks, names)
         await self._begin(drive_id, disc, album, options, rip.cdr)
 
     async def _begin(
@@ -460,7 +580,7 @@ class RipManager:
             problem = await asyncio.to_thread(self._folders.problem)
             if problem:
                 raise Refused(f"folder_{problem}")
-            if slot.disc is not disc:
+            if not slot.disc or slot.disc.id != disc.id:
                 raise Refused("no_disc")
             usual = load(self._database, RipSettings)
             order = Order(
@@ -469,6 +589,8 @@ class RipManager:
                 release_id=album.release_id,
                 options=options or usual.options,
                 allow_cdr=allow_cdr or usual.cdr_without_asking,
+                files=album.names.files,
+                windows_names=load(self._database, NamingSettings).windows_names,
             )
             previous = slot.rip
             self._leave_card(slot)
@@ -483,6 +605,7 @@ class RipManager:
                     tracks=album.tracks,
                     options=order.options,
                     cdr=order.allow_cdr,
+                    names=album.names,
                 )
             )
             slot.progress = Progress()
@@ -513,6 +636,7 @@ class RipManager:
         too_long = asyncio.get_running_loop().call_later(_LONGEST_TURN, end_turn)
         try:
             place = await asyncio.to_thread(self._folders.prepare, rip.id)
+            await asyncio.to_thread(write_settings, place.settings, order)
             return await run_whipper(
                 [*self._whipper.command, *arguments(order)],
                 place,
@@ -536,7 +660,10 @@ class RipManager:
                 "Rip started",
                 f"{_album_words(rip)} in {rip.drive_name}.",
             )
-        tracks = self._with_states(rip, progress.tracks)
+        tracks = tuple(
+            t.model_copy(update={"file": progress.files.get(t.number, t.file)})
+            for t in self._with_states(rip, progress.tracks)
+        )
         minutes = self._estimate(slot, tracks)
         shown = (minutes, progress.current, progress.attempt)
         if tracks != rip.tracks:
@@ -607,6 +734,7 @@ class RipManager:
                 self._later(self._after_rip())
 
     async def _after_rip(self) -> None:
+        await self._check_library_again()
         await self._reload()
         await self._monitor.refresh()
 
@@ -653,8 +781,11 @@ class RipManager:
         await self._eject(slot, order)
 
     async def _finish(self, slot: Slot, rip: Rip) -> Reason | None:
+        known = rip.release_id is not None
         try:
-            folder = await asyncio.to_thread(self._folders.finish, rip.id)
+            folder = await asyncio.to_thread(
+                self._folders.finish, rip.id, _names(rip).folder, known
+            )
         except OSError as error:
             log.error("A finished rip couldn't be moved: %s", error)
             return Reason.CANT_MOVE
@@ -663,10 +794,13 @@ class RipManager:
         done = {"state": RipState.FINISHED, "folder": folder}
         slot.rip = rip.model_copy(update=done)
         self._store.save(slot.rip)
+        self._added(folder, known)
+        needs_names = "" if known else " It needs names, so it isn't in your library."
         self._alerts.tell(
             AlertKind.FINISHED,
             "Rip finished",
-            f"{_album_words(rip)} in {rip.drive_name}. {outcome_words(rip.tracks)}",
+            f"{_album_words(rip)} in {rip.drive_name}. {outcome_words(rip.tracks)}"
+            f"{needs_names}",
         )
         for earlier in self._store.in_states(UNDECIDED):
             if earlier.disc_id == rip.disc_id:
@@ -675,6 +809,10 @@ class RipManager:
                 except (OSError, ValueError) as error:
                     log.error("An earlier failed copy wasn't deleted: %s", error)
         return None
+
+    def _added(self, folder: str | None, known: bool) -> None:
+        if folder and known and self._library:
+            self._library.add(tuple(folder.split("/")))
 
     async def _is_gone(self, drive_id: str, device: str) -> bool:
         await self._monitor.refresh()
@@ -696,7 +834,9 @@ class RipManager:
         folder = None
         if reason is not Reason.CANT_MOVE:
             try:
-                folder = await asyncio.to_thread(self._folders.set_aside, rip.id)
+                folder = await asyncio.to_thread(
+                    self._folders.set_aside, rip.id, _names(rip).folder
+                )
             except OSError as error:
                 # The files stay in the working folder, and can still be kept.
                 log.error("A failed rip couldn't be moved: %s", error)
@@ -714,6 +854,10 @@ class RipManager:
             }
         )
         self._store.save(rip)
+        # Before anyone sees the result, so that "Keep it anyway" is there at once.
+        unmoved = await asyncio.to_thread(self._folders.has_work, rip.id)
+        if folder or unmoved:
+            self._with_files.add(rip.id)
         return rip
 
     def _tell_problem(self, rip: Rip, reason: Reason) -> None:
@@ -729,7 +873,7 @@ class RipManager:
             return
         failed = [t.number for t in rip.tracks if t.state is TrackState.FAILED]
         why = {
-            Reason.CANT_MOVE: "The files couldn't be moved to the finished folder.",
+            Reason.CANT_MOVE: "The files couldn't be moved out of the working folder.",
             Reason.NO_DETAILS: "whipper couldn't get this release from MusicBrainz.",
         }.get(reason, "whipper stopped with an error.")
         if failed and reason is not Reason.CANT_MOVE:
@@ -790,18 +934,24 @@ class RipManager:
             track.state in missing for track in rip.tracks
         )
         self.undecided.remove(rip)  # so that a second press finds nothing
+        wanted, known = _names(rip).folder, rip.release_id is not None
+        folder: str | None
         try:
             if rip.folder:
-                folder: str | None = await asyncio.to_thread(
-                    self._folders.keep, rip.folder, incomplete
+                folder = await asyncio.to_thread(
+                    self._folders.keep, rip.folder, wanted, known, incomplete
                 )
             else:
-                folder = await asyncio.to_thread(self._folders.finish, rip.id)
+                folder = await asyncio.to_thread(
+                    self._folders.finish, rip.id, wanted, known, incomplete
+                )
         except (OSError, ValueError) as error:
             log.error("A failed rip couldn't be kept: %s", error)
             await self._reload()
             raise Refused("cant_move") from error
         self._decided(rip.model_copy(update={"state": RipState.KEPT, "folder": folder}))
+        self._added(folder, known)
+        await self._check_library_again()
         await self._reload()
 
     async def delete(self, rip_id: int) -> None:

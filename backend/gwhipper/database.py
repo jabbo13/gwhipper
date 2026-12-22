@@ -51,6 +51,10 @@ MIGRATIONS = [
     ) STRICT;
     CREATE INDEX rips_by_state ON rips (state);
     """,
+    """
+    ALTER TABLE rips ADD COLUMN names TEXT;
+    CREATE INDEX rips_by_disc ON rips (disc_id);
+    """,
 ]
 
 

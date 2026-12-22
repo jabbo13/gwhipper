@@ -22,7 +22,7 @@ Decisions from the milestone 4 interview and the approved sketches.
 - One press on **Rip** starts it with the usual settings. **Rip options** changes
   settings for one rip, marks each change and can put the usual setting back. From
   there, people can go back to choose another release. Their options are kept.
-- A rip needs the drive's read offset, a finished-rips folder that gwhipper can write
+- A rip needs the drive's read offset, folders that gwhipper can write
   to, and 2 GB of free space.
 - **CD-R:** gwhipper asks before ripping one. A setting skips the question.
 
@@ -52,14 +52,15 @@ Decisions from the milestone 4 interview and the approved sketches.
 
 ## Afterwards
 
-- **Finished:** the files move to the finished folder. The card says how the
+- **Finished:** the files move to the music library, or to the unknown
+  folder if the disc has no release. The card says how the
   tracks compare with AccurateRip: Accurate, Doesn't match, or Not in the
   database. All three count as finished. gwhipper doesn't suggest changing the read
   offset. The card stays until the next disc goes in, or until "Clear".
 - **Failed or interrupted:** the files move to the failed folder. The card is
   highlighted until someone decides, or until a different disc goes in.
   - **Retry** (or **Start again** after an interruption) rips it again. It needs the disc in a drive.
-  - **Keep it anyway** moves the files to the finished folder. A setting,
+  - **Keep it anyway** moves the files to where a finished rip would go. A setting,
     off at first, adds "(incomplete)" to the folder's name when tracks are missing.
   - **Delete** asks first.
 - When a retry succeeds, the earlier failed copy of that CD is deleted. When it fails,
@@ -71,12 +72,11 @@ Decisions from the milestone 4 interview and the approved sketches.
 
 ## Files
 
-- One folder is shared with the container, with three folders inside it: `working`,
-  `finished` and `failed`. Any of them can be given its own place in the Docker
-  configuration.
+- Two folders are shared with the container: the music library, and one for everything
+  else, with `working`, `failed` and `unknown` inside it.
 - Names, the music library and unknown discs: see [library.md](library.md).
 - Nothing is ever overwritten. A name that is taken gets a number, such as
-  "Artist - Album (2)".
+  "Album (2004) (2)".
 
 ## Alerts
 
@@ -84,9 +84,9 @@ Decisions from the milestone 4 interview and the approved sketches.
   shown again, sent to the page, or written to the log. Alert types that act on
   the computer itself instead of the network are refused.
 - Nothing may be left waiting without an alert, because people don't watch the screen.
-- Eight alerts, each with its own switch and all on at first: a rip starts, finishes,
+- Nine alerts, each with its own switch and all on at first: a rip starts, finishes,
   fails or is interrupted, several releases match, no release matches, a disc is a
-  CD-R, and a disc can't be used (can't be read or looked up, or isn't an audio CD).
+  CD-R, the library may already have the album, and a disc can't be used (can't be read or looked up, or isn't an audio CD).
 - No alert for a canceled rip or for a disc that is ready.
 - An alert that can't be sent never affects the rip.
 

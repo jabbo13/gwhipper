@@ -9,6 +9,7 @@ const actions: [SimulatedAction, string][] = [
   ["cdr", "Insert a CD-R"],
   ["scratched", "Insert a scratched CD"],
   ["offline", "Insert a CD while MusicBrainz is unreachable"],
+  ["insert-again", "Insert the last CD again"],
   ["insert-data", "Insert a data disc"],
   ["open", "Open the tray"],
   ["close", "Close the empty tray"],

@@ -458,3 +458,93 @@ test("every settings page is accessible and saves", async ({ signedIn: page, ser
   expect(kept.alerts.started).toBe(false);
   expect(JSON.stringify(kept)).not.toContain("secret-token");
 });
+
+test("a disc that may already be in the library", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  const swap = async (action: string) => {
+    await pretend(page, server, 1, "open");
+    await expect(card(page).getByText("Tray open")).toBeVisible();
+    if (await card(page).getByRole("button", { name: /^Clear/ }).isVisible()) await press(page, "Clear");
+    await pretend(page, server, 1, action);
+  };
+  await pretend(page, server, 1, "one_match");
+  await expect(card(page).getByText("Disc ready")).toBeVisible();
+  const before = await places(page);
+  await press(page, "Rip");
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 20_000 });
+  await swap("insert-again");
+  await expect(card(page).getByText("You may already have this")).toBeVisible();
+  expect(await places(page)).toEqual(before);
+  await expectAccessible(page, "already have");
+  await press(page, "Rip options");
+  await expect(page.getByRole("dialog").getByText("You may already have this.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await press(page, "Show folder");
+  const found = page.getByRole("dialog", { name: "You may already have this" });
+  await expect(found.getByText("Ida Vance/Paper Moons (2004)")).toBeVisible();
+  await expectAccessible(page, "the folder that was found");
+  await found.getByRole("button", { name: "Rip anyway" }).click();
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 20_000 });
+
+  // With several releases, choosing comes first.
+  await swap("several");
+  await press(page, "Choose release");
+  await page.getByRole("radio").first().check();
+  await page.getByRole("button", { name: "Rip this release" }).click();
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 20_000 });
+  await swap("several");
+  await expect(card(page).getByText("Which release?")).toBeVisible();
+  await press(page, "Choose release");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("You may already have this.")).toHaveCount(0);
+  await dialog.getByRole("radio").nth(1).check();
+  await expect(dialog.getByRole("status").getByText(/Tomas Reyes Quartet\/Night Ferry/)).toBeVisible();
+  await expectAccessible(page, "already have, several releases");
+  await dialog.getByRole("button", { name: "Rip anyway" }).click();
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 20_000 });
+});
+
+test("an unknown disc says that it needs names", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "unknown");
+  await press(page, "Rip as unknown disc");
+  await expect(card(page).getByText("Needs names")).toBeVisible({ timeout: 20_000 });
+  await press(page, "Show tracks");
+  await expect(page.getByRole("dialog").getByText(/it's in the unknown folder/)).toBeVisible();
+});
+
+test("choosing how albums are named", async ({ signedIn: page }) => {
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Files" }).click();
+  const preview = page.locator(".preview");
+  await expect(preview.getByText("Ida Vance/Paper Moons (2014)/01. First Light.flac")).toBeVisible();
+  // Every box ends at the same edges.
+  await page.getByRole("radio", { name: "Custom" }).check();
+  await expect(page.getByLabel("Album folder")).toBeVisible();
+  const edges = await page
+    .locator(".settings .panel, .settings .choices, .settings .field input")
+    .evaluateAll((boxes) =>
+      boxes.map((box) => {
+        const { left, right } = box.getBoundingClientRect();
+        return `${Math.round(left)} ${Math.round(right)}`;
+      }),
+    );
+  expect(edges.length).toBeGreaterThan(5);
+  expect(new Set(edges).size).toBe(1);
+
+  await page.getByLabel("Album folder").fill("%A");
+  await page.getByRole("button", { name: "Save pattern" }).click();
+  await expect(page.getByLabel("Album folder")).toBeFocused();
+  await expect(page.getByLabel("Album folder")).toHaveAccessibleDescription(/^Add %D/);
+  await expectAccessible(page, "a pattern that can't be used");
+  await page.getByLabel("Album folder").fill("%A/%y - %D");
+  await expect(preview.getByText("Ida Vance/2014 - Paper Moons/01. First Light.flac")).toBeVisible();
+  await page.getByText("whipper's codes", { exact: true }).click();
+  await expectAccessible(page, "whipper's codes");
+  const sent = page.waitForResponse("**/api/settings/naming");
+  await page.getByRole("button", { name: "Save pattern" }).click();
+  expect((await sent).status()).toBe(204);
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Album folder")).toHaveValue("%A/%y - %D");
+});

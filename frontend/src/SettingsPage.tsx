@@ -5,6 +5,9 @@ import {
   type Appearance,
   type Drive,
   type Folder,
+  type Folders,
+  type Naming,
+  type NamesPreview,
   type RipSettings,
   type Status,
 } from "./api";
@@ -17,12 +20,18 @@ import { fromDraft, RETRIES_ERROR, type RipDraft, RipFields, toDraft } from "./R
 import type { SettingsPageName } from "./route";
 import { inOrder, useSaving, useSettings } from "./useSettings";
 import {
+  albumCodes,
   alertWords,
+  arrangementExamples,
+  arrangementWords,
   errorWords,
   folderWords,
   highlightWords,
   nameAmong,
+  patternWords,
+  previewWords,
   themeWords,
+  trackCodes,
 } from "./words";
 
 const tabs: [SettingsPageName, string][] = [
@@ -155,13 +164,15 @@ function RippingSettings() {
 
 function FileSettings() {
   const { settings, change } = useSettings();
-  const { ripping } = settings;
+  const { ripping, naming } = settings;
   const { save, saved, problem: notSaved } = useSaving();
-  const [folders, setFolders] = useState<{ finished: Folder; failed: Folder } | null>(null);
+  const [folders, setFolders] = useState<Folders | null>(null);
   const [problem, setProblem] = useState("");
   useEffect(() => {
     api.folders().then(setFolders, (error) => setProblem(errorWords(error)));
   }, []);
+  const store = (next: Naming) =>
+    save(() => change({ naming: next }, () => api.saveNaming(next)));
   return (
     <>
       <section aria-labelledby="folders">
@@ -169,19 +180,31 @@ function FileSettings() {
         <p className="quiet">Chosen in your Docker configuration.</p>
         {folders && (
           <>
-            <FolderBox title="Finished rips" folder={folders.finished} />
-            <FolderBox title="Failed rips" folder={folders.failed} />
+            <FolderBox title="Music library" folder={folders.library}>
+              Finished rips go here. gwhipper only adds albums. It never changes what's already
+              there.
+            </FolderBox>
+            <FolderBox title="Failed rips" folder={folders.failed}>
+              Rips that wait for you to decide, on the Failed rips page.
+            </FolderBox>
+            <FolderBox title="Unknown discs" folder={folders.unknown}>
+              Rips of discs that MusicBrainz doesn't have. They stay out of your library until they
+              have names.
+            </FolderBox>
           </>
         )}
         <div role="alert">{problem && <p className="error">{problem}</p>}</div>
       </section>
       <section aria-labelledby="names">
         <h2 id="names">Names</h2>
-        <p className="quiet">whipper's standard naming. For example:</p>
-        <div className="panel">
-          <code>album/Ida Vance - Paper Moons/01. Ida Vance - Paper Moons.flac</code>
-        </div>
+        <NamePatterns naming={naming} onSave={store} />
         <div className="switches">
+          <Switch
+            label="Use names that Windows allows"
+            hint="Replaces characters such as ? and : with _. Keep this on if you open your library from a Windows PC."
+            on={naming.windows_names}
+            onChange={(windows_names) => void store({ ...naming, windows_names })}
+          />
           <Switch
             label="Mark incomplete rips"
             hint="Adds “(incomplete)” to the folder's name when you keep a failed rip that has missing tracks."
@@ -198,10 +221,152 @@ function FileSettings() {
   );
 }
 
-function FolderBox({ title, folder }: { title: string; folder: Folder }) {
+/** How albums are arranged, with a preview of what is chosen or being typed. */
+function NamePatterns({
+  naming,
+  onSave,
+}: {
+  naming: Naming;
+  onSave: (naming: Naming) => Promise<void>;
+}) {
+  const [typed, setTyped] = useState<Partial<Naming>>({});
+  const [preview, setPreview] = useState<NamesPreview | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const form = useFocusOnError(attempt);
+  const custom = naming.arrangement === "custom";
+  const draft = JSON.stringify(custom ? { ...naming, ...typed } : naming);
+
+  useEffect(() => {
+    let current = true;
+    // Waits for a pause in the typing.
+    const timer = setTimeout(() => {
+      api.previewNames(JSON.parse(draft)).then(
+        (found) => current && setPreview(found),
+        () => current && setPreview(null),
+      );
+    }, 200);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [draft]);
+
+  const error = (field: "folder" | "files") =>
+    custom && preview?.problem?.field === field
+      ? { error: patternWords[preview.problem.problem] }
+      : {};
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const next: Naming = JSON.parse(draft);
+    // If gwhipper can't be reached, saving says so.
+    const found = await api.previewNames(next).catch(() => null);
+    if (found) setPreview(found);
+    if (found?.problem) setAttempt((n) => n + 1);
+    else await onSave(next);
+  }
+
+  const example = (path: string) => <code>{path}</code>;
+  return (
+    <form ref={form} onSubmit={submit} noValidate>
+      <Choices
+        title="How albums are arranged"
+        hint="Only affects new rips. Albums already in your library stay as they are."
+        words={arrangementWords}
+        help={{
+          artist_album_year: example(arrangementExamples.artist_album_year),
+          artist_album: example(arrangementExamples.artist_album),
+          whipper: example(arrangementExamples.whipper),
+          custom: "Write your own pattern with whipper's codes.",
+        }}
+        value={naming.arrangement}
+        onChoose={(arrangement) => void onSave({ ...naming, arrangement })}
+      />
+      {custom && (
+        <>
+          <Field
+            label="Album folder"
+            value={typed.folder ?? naming.folder}
+            onChange={(e) => setTyped({ ...typed, folder: e.target.value })}
+            autoComplete="off"
+            spellCheck={false}
+            {...error("folder")}
+          />
+          <Field
+            label="Track file"
+            value={typed.files ?? naming.files}
+            onChange={(e) => setTyped({ ...typed, files: e.target.value })}
+            autoComplete="off"
+            spellCheck={false}
+            {...error("files")}
+          />
+          <details>
+            <summary>whipper's codes</summary>
+            <h3>For folders and files</h3>
+            <Codes codes={albumCodes} />
+            <h3>For files only</h3>
+            <Codes codes={trackCodes} />
+          </details>
+        </>
+      )}
+      <div className="panel preview">
+        <h3>Preview</h3>
+        {preview?.problem ? (
+          <p>This pattern can't be used yet.</p>
+        ) : (
+          <dl>
+            {(Object.entries(previewWords) as [keyof typeof previewWords, string][]).map(
+              ([kind, words]) => (
+                <div key={kind}>
+                  <dt>{words}</dt>
+                  <dd>
+                    <code>{preview?.examples[kind]}</code>
+                  </dd>
+                </div>
+              ),
+            )}
+          </dl>
+        )}
+      </div>
+      {custom && (
+        <div className="actions">
+          <button type="submit" className="primary">
+            Save pattern
+          </button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+function Codes({ codes }: { codes: [string, string][] }) {
+  return (
+    <dl className="codes">
+      {codes.map(([code, words]) => (
+        <div key={code}>
+          <dt>
+            <code>{code}</code>
+          </dt>
+          <dd>{words}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function FolderBox({
+  title,
+  folder,
+  children,
+}: {
+  title: string;
+  folder: Folder;
+  children: ReactNode;
+}) {
   return (
     <div className="panel">
       <h3>{title}</h3>
+      <p className="quiet">{children}</p>
       <p>
         <code>{folder.path}</code>
       </p>

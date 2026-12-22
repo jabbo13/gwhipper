@@ -1,5 +1,7 @@
 """Whole rips, using the pretend whipper."""
 
+import asyncio
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -132,7 +134,7 @@ def test_one_press_rips_a_known_disc(box, told):
     assert box.rip() == 204
     rip = box.state("finished")
     assert {t["state"] for t in rip["tracks"]} == {"accurate"}
-    assert box.files("finished") == ["album/Ida Vance - Paper Moons"]
+    assert box.files("finished") == ["Ida Vance/Paper Moons (2004)"]
     assert not list((box.folder / "output" / "working").iterdir())
     assert told == ["Rip started", "Rip finished"]
     # The disc is ejected, but the card keeps the result until the next disc.
@@ -158,7 +160,11 @@ def test_unknown_and_unreachable_discs(box, told):
     assert box.rip() == 409
     assert box.rip(unknown=True) == 204
     assert box.state("finished")["title"] == "Unknown disc"
-    assert box.files("finished")[0].startswith("unknown/")
+    assert box.files("finished") == []
+    (name,) = [p.name for p in (box.folder / "output" / "unknown").iterdir()]
+    assert name == f"Unknown Artist - {box.drive()['rip']['disc_id']}"
+    rip = box.drive()["rip"]["id"]
+    assert box.client.get(f"/api/rips/{rip}/tracks/1").status_code == 200
     assert box.insert("offline")["lookup"] == "offline"
     assert box.post(f"drives/{box.drive()['id']}/look-up") == 204
     box.until(lambda: box.drive()["disc"]["lookup"] == "found")
@@ -174,8 +180,23 @@ def test_a_cdr_is_only_ripped_when_allowed(box, told):
     settings = {"cdr_without_asking": True}
     assert box.client.put("/api/settings/ripping", json=settings).status_code == 204
     box.insert("cdr")
-    assert box.rip() == 204
+    assert box.rip(already_have=True) == 204
     box.state("finished")
+
+
+def test_a_failed_rip_has_its_files_at_once(box, monkeypatch):
+    """Even if what comes after a rip takes a while."""
+    manager = box.app.state.manager
+    usual = manager._check_library_again
+
+    async def slow():
+        await asyncio.sleep(1)
+        await usual()
+
+    monkeypatch.setattr(manager, "_check_library_again", slow)
+    box.insert("scratched")
+    box.rip(options={"max_retries": 1})
+    assert box.state("failed")["has_files"]
 
 
 def test_an_unreadable_track_stops_the_rip(box, told):
@@ -186,7 +207,7 @@ def test_an_unreadable_track_stops_the_rip(box, told):
     assert rip["reason"] == "tracks_unreadable" and rip["has_files"]
     states = [t["state"] for t in rip["tracks"]]
     assert states == ["ripped"] * 3 + ["failed"] + ["waiting"] * 5
-    assert box.files("failed") == ["album/Oren Vale - Glasshouse"]
+    assert box.files("failed") == ["Oren Vale/Glasshouse (2004)"]
     assert not list((box.folder / "output" / "failed").rglob("*.part"))
     assert told[-1] == "Rip failed"
     assert box.drive()["state"] == "disc_ready"  # a failed disc stays in
@@ -204,7 +225,7 @@ def test_keep_going_still_counts_as_failed(box):
     assert states.count("failed") == 1 and states.count("accurate") == 8
     assert box.post(f"rips/{rip['id']}/keep") == 204
     assert box.files("failed") == []
-    assert box.files("finished") == ["album/Oren Vale - Glasshouse"]
+    assert box.files("finished") == ["Oren Vale/Glasshouse (2004)"]
     assert box.failed == [] and box.drive()["rip"] is None
     assert (box.post(f"rips/{rip['id']}/keep"), box.reason) == (409, "already_done")
 
@@ -323,7 +344,7 @@ def test_stopping_gwhipper_interrupts_rips(quick_toc, slow, make, told):
     (rip,) = again.failed
     assert (rip.state, rip.reason) == (RipState.INTERRUPTED, "restarted")
     assert rip.tracks[0].state is TrackState.RIPPED and rip.folder
-    assert again.files("failed") == ["album/Ida Vance - Paper Moons"]
+    assert again.files("failed") == ["Ida Vance/Paper Moons (2004)"]
     assert not list((again.folder / "output" / "working").iterdir())
     assert again.drive()["rip"]["state"] == "interrupted"
     assert told[-1] == "Rip interrupted"
@@ -343,9 +364,10 @@ def test_the_same_album_twice_keeps_both(box):
     box.set_up(1)
     for n in (0, 1):
         box.insert("several", n)
-        box.rip(n, release_id=box.drive(n)["disc"]["releases"][0]["id"])
+        release = box.drive(n)["disc"]["releases"][0]["id"]
+        assert box.rip(n, release_id=release, already_have=n == 1) == 204
         box.state("finished", n)
-    names = ["album/Tomas Reyes Quartet - Night Ferry"]
+    names = ["Tomas Reyes Quartet/Night Ferry (2004)"]
     assert box.files("finished") == [names[0], f"{names[0]} (2)"]
 
 
@@ -466,7 +488,7 @@ def test_marking_a_kept_rip_as_incomplete_is_a_choice(box):
     box.insert("scratched")
     box.rip(options={"max_retries": 1})
     assert box.post(f"rips/{box.state('failed')['id']}/keep") == 204
-    assert box.files("finished") == ["album/Oren Vale - Glasshouse (incomplete)"]
+    assert box.files("finished") == ["Oren Vale/Glasshouse (2004) (incomplete)"]
 
 
 def test_every_disc_that_waits_for_someone_sends_one_alert(box, told, monkeypatch):
@@ -515,7 +537,7 @@ def test_listening_to_ripped_tracks(box):
     assert listen(rip, -1).status_code == 422
     assert listen(rip + 1, 1).status_code == 404
     # Moved outside gwhipper.
-    album = next((box.folder / "output" / "finished" / "album").iterdir())
+    album = next((box.folder / "output" / "finished" / "Ida Vance").iterdir())
     album.rename(album.with_name("Moved"))
     assert listen(rip, 1).status_code == 404
 
@@ -564,3 +586,161 @@ def test_a_busy_file_does_not_make_a_finished_rip_fail(box, monkeypatch):
     box.rip()
     box.state("finished")
     assert len(box.files("finished")) == 1
+
+
+# --- The music library
+
+
+def own(box, *folders):
+    for folder in folders:
+        (box.folder / "output" / "finished" / folder).mkdir(parents=True)
+    box.app.state.manager._library = None  # as if gwhipper had just started
+
+
+HAVE = "You may already have this"
+
+
+def test_an_album_from_before_gwhipper(box, told):
+    own(box, "ida vance - paper moons [FLAC]")
+    disc = box.insert("one_match")
+    (release,) = disc["releases"]
+    assert disc["already_have"] == {release["id"]: "ida vance - paper moons [FLAC]"}
+    assert told == [HAVE]
+    assert (box.rip(), box.reason) == (409, "already_have")
+    assert box.rip(already_have=True) == 204
+    box.state("finished")
+    assert box.files("finished") == ["Ida Vance/Paper Moons (2004)"]
+
+
+def test_a_disc_that_was_ripped_before(box, told):
+    def again():
+        box.post("simulation/SIM0000/open")
+        box.until(lambda: not box.drive()["disc"])
+        told.clear()
+        return box.insert("scratched")
+
+    assert box.insert("scratched")["already_have"] == {}
+    box.rip(options={"max_retries": 1})
+    failed = box.state("failed")["id"]
+    assert box.post(f"rips/{failed}/keep") == 204
+    # The disc is still in, and the library now has it. Nobody needs an alert.
+    box.until(lambda: box.drive()["disc"]["already_have"])
+    assert HAVE not in told
+    folder = box.folder / "output" / "finished" / "Oren Vale" / "Glasshouse (2004)"
+    assert list(again()["already_have"].values()) == ["Oren Vale/Glasshouse (2004)"]
+    assert told == [HAVE]
+    folder.rename(folder.with_name("Something else"))
+    assert again()["already_have"] == {} and told == []
+
+
+def test_choosing_comes_before_the_warning(box, told):
+    own(box, "Tomas Reyes Quartet/Night Ferry")
+    disc = box.insert("several")
+    assert len(disc["already_have"]) == 3 and told == ["Which release?"]
+    release = {"release_id": disc["releases"][2]["id"]}
+    assert (box.rip(**release), box.reason) == (409, "already_have")
+    assert box.rip(**release, already_have=True) == 204
+
+
+def test_retrying_does_not_warn_again(box):
+    own(box, "Oren Vale/Glasshouse")
+    box.insert("scratched")
+    box.rip(options={"max_retries": 1}, already_have=True)
+    rip = box.state("failed")["id"]
+    assert box.post(f"rips/{rip}/retry", {"options": {"max_retries": 1}}) == 204
+
+
+def test_a_slow_library_does_not_hold_up_a_rip(box, told, monkeypatch):
+    read, ready = manager_module.read_library, threading.Event()
+
+    def slow(top):
+        ready.wait(10)
+        return read(top)
+
+    own(box, "Ida Vance/Paper Moons")
+    monkeypatch.setattr(manager_module, "read_library", slow)
+    disc = box.insert("one_match")
+    assert disc["checking_library"] and disc["already_have"] == {}
+    ready.set()
+    box.until(lambda: box.drive()["disc"]["already_have"])
+    assert not box.drive()["disc"]["checking_library"] and told == [HAVE]
+
+    ready.clear()
+    box.app.state.manager._library = None
+    box.post("simulation/SIM0000/open")
+    box.until(lambda: not box.drive()["disc"])
+    told.clear()
+    assert box.insert("one_match")["checking_library"]
+    assert box.rip() == 204
+    ready.set()
+    assert box.state("finished")
+    assert HAVE not in told
+
+
+def test_a_library_that_cant_be_read_only_costs_the_warning(box, told, monkeypatch):
+    def broken(_):
+        raise PermissionError("no")
+
+    own(box, "Ida Vance/Paper Moons")
+    monkeypatch.setattr(manager_module, "read_library", broken)
+    assert box.insert("one_match")["already_have"] == {} and told == []
+    assert box.rip() == 204
+
+
+def test_a_library_that_fails_later_only_costs_the_warning(box, told, monkeypatch):
+    def broken(*_):
+        raise OSError("the disk is gone")
+
+    own(box, "Ida Vance/Paper Moons")
+    monkeypatch.setattr(manager_module.LibraryIndex, "find", broken)
+    disc = box.insert("one_match")
+    assert len(disc["releases"]) == 1 and disc["already_have"] == {}
+    assert box.rip() == 204
+
+
+def test_choosing_names(box):
+    def save(**changes):
+        reply = box.client.put("/api/settings/naming", json=changes)
+        return reply.status_code
+
+    assert box.get("settings")["naming"]["arrangement"] == "artist_album_year"
+    assert save(arrangement="custom", folder="%A") == 422
+    assert save(arrangement="nope") == 422
+    pattern = {"folder": "%A - %D", "files": "%n %t"}
+    assert save(arrangement="custom", **pattern) == 204
+    box.insert("one_match")
+    box.rip()
+    rip = box.state("finished")
+    assert box.files("finished")[0] == "Ida Vance - Paper Moons/First Boat Out 06.flac"
+    # Playing still finds the right file, whatever it's called.
+    found = box.client.get(f"/api/rips/{rip['id']}/tracks/2")
+    assert found.status_code == 200
+
+    def preview(**changes):
+        return box.client.post("/api/names/preview", json=changes).json()
+
+    good = preview(arrangement="artist_album")
+    assert good["problem"] is None
+    assert good["examples"]["album"] == "Ida Vance/Paper Moons/01. First Light.flac"
+    bad = preview(arrangement="custom", files="%n")
+    assert bad["problem"] == {"field": "files", "problem": "needs_track"}
+
+
+def test_demo_mode_never_uses_the_real_library(tmp_path):
+    config = Config(simulated_drives=1, library_dir=tmp_path / "music")
+    app = create_app(config, Database(tmp_path / "gwhipper.db"))
+    assert app.state.folders.library != tmp_path / "music"
+
+
+def test_rips_from_before_names_were_saved(box):
+    box.insert("scratched")
+    box.rip(options={"max_retries": 1})
+    rip = box.state("failed")["id"]
+    root = box.folder / "output" / "failed"
+    (root / "album").mkdir()
+    (root / "Oren Vale" / "Glasshouse (2004)").rename(root / "album" / "Old name")
+    with box.database.change() as db:
+        db.execute("UPDATE rips SET names = NULL, folder = 'album/Old name'")
+    box.client.portal.call(box.app.state.manager._reload)
+    assert box.post(f"rips/{rip}/keep") == 204
+    assert box.files("finished") == ["album/Old name"]

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 _YES = {"1", "true", "yes", "on"}
+_LIBRARY = Path("/library")
 _NO = {"", "0", "false", "no", "off"}
 
 
@@ -33,6 +34,7 @@ def _number(env: Mapping[str, str], name: str, default: int, top: int) -> int:
 class Config:
     data_dir: Path = Path("/config")
     output_dir: Path = Path("/output")
+    library_dir: Path | None = None  # None means a folder inside the output folder
     web_dir: Path | None = None
     sys_dir: Path = Path("/sys")
     device_dir: Path = Path("/dev")
@@ -48,10 +50,14 @@ class Config:
     @classmethod
     def from_environment(cls, env: Mapping[str, str] = os.environ) -> "Config":
         web = env.get("GWHIPPER_WEB_DIR", "")
+        library = env.get("GWHIPPER_LIBRARY_DIR", "")
+        if not library and _LIBRARY.is_dir():  # it is there if someone shared it
+            library = str(_LIBRARY)
         hosts = env.get("GWHIPPER_ALLOWED_HOSTS", "").replace(",", " ").split()
         return cls(
             data_dir=Path(env.get("GWHIPPER_DATA_DIR") or "/config"),
             output_dir=Path(env.get("GWHIPPER_OUTPUT_DIR") or "/output"),
+            library_dir=Path(library) if library else None,
             web_dir=Path(web) if web else None,
             device_dir=Path(env.get("GWHIPPER_DEVICE_DIR") or "/dev"),
             simulated_drives=_number(env, "GWHIPPER_SIMULATED_DRIVES", 0, 16),

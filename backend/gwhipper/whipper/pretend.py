@@ -13,6 +13,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from gwhipper.library.names import fill_in
+
 log = logging.getLogger("whipper.command.cd")
 _TONE = Path(__file__).with_name("pretend.flac")  # four quiet seconds
 _STEPS = 10
@@ -47,6 +49,8 @@ def _options() -> argparse.Namespace:
     parser.add_argument("--max-retries", type=int)
     parser.add_argument("--release-id")
     parser.add_argument("--cover-art")
+    parser.add_argument("--track-template", required=True)
+    parser.add_argument("--disc-template", required=True)
     for name in ("--unknown", "--keep-going", "--cdr"):
         parser.add_argument(name, action="store_true")
     return parser.parse_args()
@@ -66,9 +70,9 @@ def main() -> int:
         if not options.unknown:
             log.critical("unable to retrieve disc metadata, --unknown not passed")
             return 255
-        artist, unknown = "Unknown Artist", disc["id"]
+        values = {"A": "Unknown Artist", "d": disc["id"]}
         titles = [f"Unknown Track {n}" for n in range(1, disc["tracks"] + 1)]
-        release = {"artist": artist, "title": unknown, "tracks": titles}
+        release = {"values": values, "tracks": titles}
     if disc["cdr"] and not options.cdr:
         log.critical("inserted disc seems to be a CD-R, --cdr not passed")
         return 255
@@ -76,15 +80,18 @@ def main() -> int:
         _show(f"Reading TOC {step * 10:3d} %")
         time.sleep(seconds / 2 / _STEPS)
 
-    name = f"{release['artist']} - {release['title']}".replace("/", "_")
-    album = Path("album" if options.release_id != "none" else "unknown", name)
+    values = release["values"]
+    disc_path = Path(fill_in(options.disc_template, values, windows=True))
+    album = disc_path.parent
     album.mkdir(parents=True)
     if options.cover_art in ("file", "complete"):
         (album / "cover.jpg").write_text("A pretend cover.")
     count = disc["tracks"]
     skipped = []
     for number, title in enumerate(release["tracks"], start=1):
-        file = f"{number:02d}. {release['artist']} - {title}.flac".replace("/", "_")
+        track = values | {"t": f"{number:02d}", "n": title, "a": values["A"]}
+        file = fill_in(options.track_template, track, windows=True) + ".flac"
+        file = Path(file).name
         attempt = 1
         while True:
             extra = f" (try {attempt})" if attempt > 1 else ""
@@ -113,7 +120,8 @@ def main() -> int:
         for version in ("v1", "v2"):
             lines += [f"    AccurateRip {version}:", f"      Result: {result}"]
         lines += [f"    Status: {status}", ""]
-    (album / f"{name}.log").write_text("\n".join(lines), encoding="utf-8")
+    log_file = album / f"{disc_path.name}.log"
+    log_file.write_text("\n".join(lines), encoding="utf-8")
     return 5 if skipped else 0
 
 

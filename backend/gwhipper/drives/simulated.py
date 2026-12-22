@@ -45,11 +45,14 @@ class SimulatedDetector:
     def release(self, device: str) -> None:
         return
 
-    def insert(self, serial: str, kind: DiscKind) -> None:
+    def insert(self, serial: str, kind: DiscKind | None) -> None:
+        """None means the last disc again. A drive that had none gets a new one."""
         with self._lock:
             drive = self._drives[serial]
-            self._discs[drive.device] = make_disc(kind, self._inserted)
-            self._inserted += 1
+            if kind or drive.device not in self._discs:
+                new = make_disc(kind or DiscKind.ONE_MATCH, self._inserted)
+                self._discs[drive.device] = new
+                self._inserted += 1
             self._drives[serial] = replace(drive, state=DriveState.DISC_READY)
 
     def disc(self, device: str) -> SimulatedDisc:

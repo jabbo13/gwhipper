@@ -36,6 +36,7 @@ class AlertKind(StrEnum):
     SEVERAL_MATCH = "several_match"
     NONE_MATCH = "none_match"
     CDR = "cdr"
+    ALREADY_HAVE = "already_have"
     DISC_PROBLEM = "disc_problem"
 
 

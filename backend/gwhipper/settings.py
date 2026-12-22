@@ -44,6 +44,23 @@ class RipSettings(_Saved):
     mark_incomplete: bool = False
 
 
+class Arrangement(StrEnum):
+    """Which folders an album goes in."""
+
+    ARTIST_ALBUM_YEAR = "artist_album_year"
+    ARTIST_ALBUM = "artist_album"
+    WHIPPER = "whipper"
+    CUSTOM = "custom"
+
+
+class NamingSettings(_Saved):
+    arrangement: Arrangement = Arrangement.ARTIST_ALBUM_YEAR
+    # Only used by the custom arrangement, but kept when another one is chosen.
+    folder: Annotated[str, Field(max_length=200)] = "%A/%D (%y)"
+    files: Annotated[str, Field(max_length=200)] = "%t. %n"
+    windows_names: bool = True
+
+
 class AlertSwitches(_Saved):
     started: bool = True
     finished: bool = True
@@ -52,6 +69,7 @@ class AlertSwitches(_Saved):
     several_match: bool = True
     none_match: bool = True
     cdr: bool = True
+    already_have: bool = True
     disc_problem: bool = True
 
 
@@ -71,6 +89,7 @@ class Dashboard(_Saved):
 
 _KEYS: dict[type[_Saved], str] = {
     RipSettings: "ripping",
+    NamingSettings: "naming",
     AlertSwitches: "alerts",
     Introductions: "introductions",
     Dashboard: "dashboard",

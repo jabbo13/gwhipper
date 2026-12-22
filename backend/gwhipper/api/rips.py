@@ -18,6 +18,7 @@ class StartRip(Body):
     release_id: Annotated[str, Field(max_length=64)] | None = None
     unknown: bool = False
     allow_cdr: bool = False
+    already_have: bool = False  # they know that they may have it
     options: RipOptions | None = None  # None means the usual ones
 
 
@@ -33,7 +34,12 @@ def add_addresses(
     @private.post("/drives/{drive_id}/rip", status_code=204)
     async def start(drive_id: str, body: StartRip) -> None:
         await manager.start(
-            drive_id, body.release_id, body.unknown, body.options, body.allow_cdr
+            drive_id,
+            body.release_id,
+            body.unknown,
+            body.options,
+            body.allow_cdr,
+            body.already_have,
         )
 
     @private.post("/drives/{drive_id}/look-up", status_code=204)

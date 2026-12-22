@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from gwhipper.discs.toc import SECTORS_PER_SECOND, Toc, TocTrack
+from gwhipper.library.names import album_values
 from gwhipper.metadata.model import Release, ReleaseTrack
 from gwhipper.metadata.musicbrainz import LookupFailed
 
@@ -79,8 +80,7 @@ class SimulatedDisc:
         """Tells the pretend whipper what is in the drive."""
         found = {
             r.id: {
-                "title": r.title,
-                "artist": r.artist,
+                "values": album_values(r, self.toc.disc_id),
                 "tracks": [t.title for t in r.tracks],
             }
             for r in self.releases

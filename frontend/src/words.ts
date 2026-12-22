@@ -3,6 +3,7 @@
 import {
   ApiError,
   type AlertKind,
+  type Arrangement,
   type CoverArt,
   type Disc,
   type Drive,
@@ -11,6 +12,7 @@ import {
   type Eject,
   type Folder,
   type Highlight,
+  type PatternProblem,
   type Reason,
   type Release,
   type Rip,
@@ -116,12 +118,20 @@ export const isUndecided = (rip: Rip) => rip.state === "failed" || rip.state ===
 /** What there is to say about a disc that isn't being ripped. */
 export function discStatus(disc: Disc) {
   if (disc.lookup !== "found") return disc.lookup;
-  return disc.releases.length > 1 ? "several" : "ready";
+  if (disc.releases.length > 1) return "several";
+  return alreadyHave(disc) ? "have" : "ready";
+}
+
+/** The library's folder for the only release that matches, if there is one. */
+export function alreadyHave(disc: Disc): string | undefined {
+  const only = disc.releases.length === 1 ? disc.releases[0] : undefined;
+  return only && disc.already_have[only.id];
 }
 
 const discWords: Record<ReturnType<typeof discStatus>, string> = {
   looking: "Disc ready",
   ready: "Disc ready",
+  have: "You may already have this",
   several: "Which release?",
   none: "No release matches",
   offline: "Can't look up disc",
@@ -189,10 +199,70 @@ export const alertWords: Record<AlertKind, [string, string]> = {
   several_match: ["Several releases match", "The rip waits until you choose."],
   none_match: ["No release matches", "You decide whether to rip it as an unknown disc."],
   cdr: ["A disc is a CD-R", "The rip waits until you choose “Rip anyway”."],
+  already_have: [
+    "You may already have the album",
+    "You can see the folder it found, rip it anyway or swap the disc.",
+  ],
   disc_problem: [
     "A disc can't be used",
     "It can't be read or looked up, or it isn't an audio CD.",
   ],
+};
+
+export const arrangementWords: Record<Arrangement, string> = {
+  artist_album_year: "Artist, then album and year",
+  artist_album: "Artist, then album",
+  whipper: "whipper's own",
+  custom: "Custom",
+};
+
+/** The same album in each arrangement. */
+export const arrangementExamples: Record<Exclude<Arrangement, "custom">, string> = {
+  artist_album_year: "Ida Vance/Paper Moons (2014)/01. First Light.flac",
+  artist_album: "Ida Vance/Paper Moons/01. First Light.flac",
+  whipper: "album/Ida Vance - Paper Moons/01. Ida Vance - First Light.flac",
+};
+
+export const previewWords = {
+  album: "An album",
+  several_discs: "One disc of several",
+  compilation: "A compilation",
+};
+
+/** whipper's codes, in the words of its own documentation. */
+export const albumCodes: [string, string][] = [
+  ["%A", "release artist"],
+  ["%S", "release artist, for sorting"],
+  ["%D", "release title"],
+  ["%d", "release title with disambiguation"],
+  ["%c", "release disambiguation"],
+  ["%y", "release year"],
+  ["%N", "disc number"],
+  ["%M", "number of discs"],
+  ["%T", "disc title"],
+  ["%C", "catalog number"],
+  ["%B", "barcode"],
+  ["%I", "MusicBrainz disc ID"],
+  ["%R", "release type"],
+  ["%r", "release type, in lowercase"],
+  ["%x", "file extension, in lowercase"],
+  ["%X", "file extension, in uppercase"],
+];
+export const trackCodes: [string, string][] = [
+  ["%t", "track number"],
+  ["%a", "track artist"],
+  ["%s", "track artist, for sorting"],
+  ["%n", "track title"],
+];
+
+export const patternWords: Record<PatternProblem, string> = {
+  empty: "Enter a pattern.",
+  unknown_code: "This has a code that can't be used here. Compare it with whipper's codes below.",
+  bad_character: "This has a character that file names can't have.",
+  bad_folder: "Every folder needs a name, and it can't start with a dot.",
+  no_folders: "Folders belong in the pattern for the album folder.",
+  needs_album: "Add %D, the release title. Otherwise different albums would share a folder.",
+  needs_track: "Add %t, the track number. Otherwise tracks could get the same name.",
 };
 
 export function folderWords(folder: Folder): string {
@@ -339,6 +409,9 @@ export function cardWords(drive: Drive): CardWords {
   if (rip) {
     const album = { album: rip.title, artist: rip.artist };
     if (rip.state === "ripping") return { ...album, ...progressWords(rip) };
+    if (rip.state === "finished" && !rip.release_id) {
+      return { main: ripWords.finished, album: "Needs names", say: outcomeWords(rip.tracks) };
+    }
     const say = rip.state === "finished" ? outcomeWords(rip.tracks) : reasonWords(rip);
     return { ...album, main: ripWords[rip.state], say };
   }
@@ -348,13 +421,19 @@ export function cardWords(drive: Drive): CardWords {
   const album = only && { album: only.title, artist: only.artist };
   if (drive.needs_setup && working) return { ...album, main: "Needs setup", say: state };
   if (drive.state !== "disc_ready" || !disc) return { main: state, say: cardHelp[drive.state] };
+  const have = alreadyHave(disc);
   if (disc.is_cdr) {
-    return { ...album, main: "This is a CD-R", say: "Often can't be verified" };
+    const say = have ? "You may already have it, too" : "Often can't be verified";
+    return { ...album, main: "This is a CD-R", say };
   }
+  if (have) return { ...album, main: discWords.have };
   const status = discStatus(disc);
   const say = {
     looking: "Looking it up on MusicBrainz",
-    ready: discSize(disc.track_count, disc.seconds),
+    ready: disc.checking_library
+      ? "Checking your library"
+      : discSize(disc.track_count, disc.seconds),
+    have: "",
     several: `${disc.releases.length} releases match`,
     none: discSize(disc.track_count, disc.seconds),
     offline: "Can't reach MusicBrainz",
@@ -397,10 +476,14 @@ export function errorWords(error: unknown, wrong = "That isn't right. Try again.
       return "Set the drive's read offset first. Accurate rips need it.";
     case "choose_release":
       return "Several releases match this disc. Choose one first.";
+    case "already_have":
+      return "You may already have this album. “Show folder” on the drive's card says where.";
+    case "bad_pattern":
+      return "That pattern can't be used.";
     case "no_files":
       return "There are no files to keep, because no track was finished.";
     case "cant_move":
-      return "The files couldn't be moved to the finished folder. Check the folders under Settings, Files.";
+      return "The files couldn't be moved. Check the folders under Settings, Files.";
     case "cant_delete":
       return "The files couldn't be deleted. Check the folders under Settings, Files.";
     case "folder_missing":
