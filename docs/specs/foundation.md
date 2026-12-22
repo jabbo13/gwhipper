@@ -35,3 +35,28 @@ Decisions from the milestone 2 interview. In progress.
   check existing tracks against, so it rips them again.
 - Unfinished files stay in the holding folder until the rip is started again or
   dismissed, and are then deleted. They never reach the music folder.
+
+## Sharing drives with the container
+
+- **Undecided.** "Any optical drive" (a Docker rule for type 11 devices, plus a
+  read-only view of the host's `/dev`) lets gwhipper use a drive plugged in after
+  it starts. It was agreed on condition that every other device stays blocked.
+  The first test failed that condition: `/dev/net/tun` could be opened, because
+  Docker's built-in rules allow it. See the `spike/drive-hotplug` branch.
+- Until that is settled, each drive is listed in the Docker configuration.
+
+## Chosen without the maintainer, to be reviewed
+
+Made while building overnight on 22 December 2026. All are easy to change.
+
+| Topic | Choice |
+|---|---|
+| Drive status words | No disc, Tray open, Reading disc, Disc ready, Not connected, Can't open |
+| Identical serial numbers | If two connected drives report the same one, they are told apart by port |
+| How often drives are checked | Every 2 seconds |
+| Password | At least 12 characters, no other rules |
+| Staying signed in | 30 days, or until signing out |
+| Wrong passwords | After 5 in a row, wait 30 seconds, doubling up to 15 minutes |
+| Forgotten password | A command run in the container clears it and prints a new setup code |
+| Turning sign-in off | `GWHIPPER_DISABLE_LOGIN=true` in the Docker configuration, with a permanent warning on every page |
+| Changing a saved drive | Location notes up to 100 characters, names up to 60 |
