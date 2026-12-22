@@ -17,6 +17,11 @@ Decisions from the milestone 2 interview. In progress.
   offset may be wrong.
 - Name, location and type are optional and can be added later.
 
+## Drive status words
+
+- No disc, Tray open, Reading disc, Disc ready, Not an audio CD, Not connected,
+  Can't open. Ripping adds its own in milestone 4.
+
 ## Drives that aren't connected
 
 - A drive that has been set up keeps its card and its place on the dashboard,
@@ -61,7 +66,6 @@ Made while building overnight on 22 December 2026. All are easy to change.
 
 | Topic | Choice |
 |---|---|
-| Drive status words | No disc, Tray open, Reading disc, Disc ready, Not an audio CD, Not connected, Can't open |
 | Drives nobody has set up | They leave the dashboard when unplugged, because there are no settings to keep |
 | Read offset | Whole numbers from -5000 to +5000. It can be left empty, and the drive then still needs setup |
 | Changing the password | Signs out every other browser within about 5 seconds |
