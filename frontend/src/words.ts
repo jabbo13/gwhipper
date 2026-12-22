@@ -153,6 +153,28 @@ export const coverArtWords: Record<CoverArt, string> = {
   off: "Off",
 };
 
+export const goingWords = { stop: "Stop", go: "Keep going" };
+
+/** What each choice does. */
+export const goingHelp: Record<keyof typeof goingWords, string> = {
+  stop: "Ends the rip there, so that you can clean the disc and try again.",
+  go: "Skips that track and rips the rest.",
+};
+
+export const ejectHelp: Record<Eject, string> = {
+  success: "Only after a successful rip. If a rip fails, the disc stays in.",
+  failure: "Only after a failed rip.",
+  always: "After every rip, successful or failed.",
+  never: "The disc stays in until you take it out.",
+};
+
+export const coverArtHelp: Record<CoverArt, string> = {
+  complete: "Saves an image file with the album, and puts the cover inside every track.",
+  file: "Only saves an image file with the album.",
+  embed: "Only puts the cover inside every track.",
+  off: "Rips without a cover.",
+};
+
 export const alertWords: Record<AlertKind, [string, string]> = {
   started: ["A rip starts", "So that it shows on your phone while it runs."],
   finished: ["A rip finishes", "The drive is free for the next CD."],
@@ -230,12 +252,24 @@ export function reasonWords(rip: Rip): string {
   return words[rip.reason ?? "whipper"];
 }
 
+/** whipper pauses between tracks. The next one counts as current, so that there always is one. */
+function currentTrack(rip: Rip): number | undefined {
+  const begun = rip.current_track !== null || rip.tracks.some((t) => t.state !== "waiting");
+  if (rip.state !== "ripping" || !begun) return undefined;
+  return rip.current_track ?? rip.tracks.find((t) => t.state === "waiting")?.number;
+}
+
+export function shownTracks(rip: Rip): Track[] {
+  const current = currentTrack(rip);
+  return rip.tracks.map((t) => (t.number === current ? { ...t, state: "ripping" } : t));
+}
+
 /** How far a rip is, for its card. */
 function progressWords(rip: Rip): { main: string; say: string } {
   const count = rip.tracks.length;
   const begun = rip.current_track !== null || rip.tracks.some((t) => t.state !== "waiting");
   if (!begun) return { main: "Starting", say: "Reading the disc" };
-  const next = rip.current_track ?? rip.tracks.find((t) => t.state === "waiting")?.number;
+  const next = currentTrack(rip);
   if (next === undefined) return { main: "Almost done", say: "Checking AccurateRip" };
   const main = rip.minutes_left === null ? "Ripping" : `${rip.minutes_left} min left`;
   if (next === 0) return { main, say: "Ripping the hidden track" };

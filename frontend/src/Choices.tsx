@@ -6,6 +6,7 @@ export function Choices<T extends string>({
   title,
   hint,
   words,
+  help,
   value,
   onChoose,
   swatches,
@@ -14,6 +15,8 @@ export function Choices<T extends string>({
   title: string;
   hint?: string;
   words: Record<T, string>;
+  /** What each choice does, shown inside it. */
+  help?: Record<T, string>;
   value: T;
   onChoose: (value: T) => void;
   swatches?: boolean;
@@ -28,17 +31,26 @@ export function Choices<T extends string>({
           {hint}
         </p>
       )}
-      <div className="choices">
+      <div className={help ? "choices explained" : "choices"}>
         {(Object.entries(words) as [T, string][]).map(([option, label]) => (
           <label key={option}>
             <input
               type="radio"
               name={id}
+              aria-labelledby={`${id}-${option}`}
+              aria-describedby={help && `${id}-${option}-help`}
               checked={option === value}
               onChange={() => onChoose(option)}
             />
             {swatches && <span className="swatch" data-highlight={option} />}
-            {label}
+            <span>
+              <span id={`${id}-${option}`}>{label}</span>
+              {help && (
+                <span className="quiet" id={`${id}-${option}-help`}>
+                  {help[option]}
+                </span>
+              )}
+            </span>
           </label>
         ))}
       </div>

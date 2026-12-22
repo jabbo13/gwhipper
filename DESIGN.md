@@ -367,11 +367,18 @@ The disc is decoration. Screen readers skip it, because the words next to it say
 The label is above the box, then a hint if one is needed. A mistake shows a 2px red border, a
 warning icon and a sentence that says how to fix it.
 
+### Track lists
+
+Each status has a word, and its own look. The track being ripped has the well color behind it, bold
+text and a disc icon. Finished tracks have a lilac check mark, waiting ones quiet text and no icon,
+and failed ones a red cross. Between two tracks, the next one counts as being ripped.
+
 ### Options
 
 Used wherever there is one choice out of a few. All of them are visible. Each option is a small card with a round button and a
 name. The chosen one has a 2px outline and a filled button. Color samples always have
-their name beside them.
+their name beside them. When a choice needs explaining, one sentence below its name says what it does.
+It is always visible, never only on hover.
 
 A **switch** is a square box with a check mark, for something that is on or off. In "Rip
 options", a choice that differs from the usual one says so, and offers to undo it.
@@ -386,9 +393,13 @@ helps. "Don't show this again" is permanent. Settings can bring introductions ba
 An icon and a word for each page. The current page has a lighter plum background and bolder
 text. On a phone, the icon is above the word.
 
+While a drive is ripping, the icon for Drives is a lilac disc that turns once every 2.4 seconds, on every
+page. It stays still for people who have asked their device for less motion. Its changed shape and
+color remain, and screen readers hear "Drives (ripping)".
+
 ### Pop-up windows
 
-The plum card color, a 1px border, at most 38rem wide. Used for one drive's settings,
+The plum card color, a 1px border, at most 38rem wide, or 52rem for the track list. Used for one drive's settings,
 choosing a release, rip options, tracks, questions before something is lost, and changing the
 password. Before a drive is removed, the question appears in the same
 window, inside a red outline.

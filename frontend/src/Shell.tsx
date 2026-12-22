@@ -21,6 +21,8 @@ export function Shell({
 }) {
   const route = useRoute();
   const { drives, failedRips, connected, announcement } = useDrives(onSignedOut);
+  // Seen from every page. Without a connection, nobody knows.
+  const ripping = connected && drives?.some((drive) => drive.rip?.state === "ripping");
   const [problem, setProblem] = useState("");
   const [settings, setSettings] = useState<Settings | null>(null);
   const reload = useCallback(async () => setSettings(await readSettings()), []);
@@ -68,8 +70,10 @@ export function Shell({
         <div className="rail-inside">
         <span className="brand">gwhipper</span>
         <nav aria-label="Main">
-          <NavLink to="drives" current={route.page} icon="drives">
-            Drives
+          <NavLink to="drives" current={route.page} icon={ripping ? "ripping" : "drives"}>
+            <span>
+              Drives{ripping && <span className="visually-hidden"> (ripping)</span>}
+            </span>
           </NavLink>
           <NavLink to="failed" current={route.page} icon="failed">
             Failed rips
@@ -128,7 +132,7 @@ function NavLink({
   children: ReactNode;
 }) {
   return (
-    <a className="rail-item" href={`#/${to}`} aria-current={to === current ? "page" : undefined}>
+    <a className={`rail-item icon-${icon}`} href={`#/${to}`} aria-current={to === current ? "page" : undefined}>
       <Icon name={icon} />
       {children}
     </a>

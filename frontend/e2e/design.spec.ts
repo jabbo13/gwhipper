@@ -178,7 +178,9 @@ test("the summary leads to the drive that needs someone", async ({ signedIn: pag
   await prepare(page, server.url);
   await expect(page.getByText("2 drives need you")).toBeVisible();
   // One of them has no name of its own, so the names aren't listed.
-  await page.getByRole("button", { name: "Show the first one" }).click();
+  // Only for keyboards and screen readers, so it appears once it has the focus.
+  await page.getByRole("button", { name: "Show the first one" }).focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("article", { name: "Drive 2" })).toBeFocused();
 
   const drives = await (await page.request.get(`${server.url}/api/drives`)).json();

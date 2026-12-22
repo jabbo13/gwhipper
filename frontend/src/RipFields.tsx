@@ -2,10 +2,16 @@ import type { ReactNode } from "react";
 import type { RipOptions } from "./api";
 import { Choices } from "./Choices";
 import { Field } from "./Field";
-import { coverArtWords, ejectWords } from "./words";
+import {
+  coverArtHelp,
+  coverArtWords,
+  ejectHelp,
+  ejectWords,
+  goingHelp,
+  goingWords,
+} from "./words";
 
 const MOST_RETRIES = 100;
-const goingWords = { stop: "Stop", go: "Keep going" };
 
 /** What is typed, which may not be a number yet. */
 export type RipDraft = Omit<RipOptions, "max_retries"> & { max_retries: string };
@@ -58,7 +64,7 @@ export function RipFields({
       <div className="retries">
         <Field
           label="Max retries"
-          hint="How many times whipper tries a track before giving up on it. 0 means no limit."
+          hint="How many times whipper tries to read a track before giving up. More tries can rescue a scratched disc, but take longer. 0 means no limit: whipper keeps trying until you cancel."
           inputMode="numeric"
           autoComplete="off"
           maxLength={3}
@@ -71,8 +77,9 @@ export function RipFields({
       </div>
       <Choices
         title="If a track can't be read"
-        hint="Keep going skips that track and rips the rest. Either way, the rip counts as failed."
+        hint="What happens once every try has failed. Either way, the rip counts as failed."
         words={goingWords}
+        help={goingHelp}
         value={draft.keep_going ? "go" : "stop"}
         onChoose={(choice) => onChange({ ...draft, keep_going: choice === "go" })}
       >
@@ -80,8 +87,9 @@ export function RipFields({
       </Choices>
       <Choices
         title="Eject the disc"
-        hint="Success ejects it only after a successful rip."
+        hint="When gwhipper ejects the disc by itself."
         words={ejectWords}
+        help={ejectHelp}
         value={draft.eject}
         onChoose={(eject) => onChange({ ...draft, eject })}
       >
@@ -89,8 +97,9 @@ export function RipFields({
       </Choices>
       <Choices
         title="Cover art"
-        hint="Complete saves an image file and puts the cover inside every track."
+        hint="The front cover of the release, if there is one online."
         words={coverArtWords}
+        help={coverArtHelp}
         value={draft.cover_art}
         onChoose={(cover_art) => onChange({ ...draft, cover_art })}
       >

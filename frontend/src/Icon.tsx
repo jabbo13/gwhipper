@@ -1,5 +1,7 @@
 const paths = {
   drives: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 6.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z",
+  // The gaps in its ring make it visible that it turns.
+  ripping: "M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9M12 7.5a4.5 4.5 0 0 1 4.5 4.5M12 16.5a4.5 4.5 0 0 1-4.5-4.5M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z",
   settings: "M4 7h9m4 0h3M4 17h3m4 0h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z",
   signOut: "M14 4H6v16h8M10 12h10m-4-4 4 4-4 4",
   warning: "M12 4 2.8 20h18.4L12 4Zm0 6v4.5m0 2.7v.1",

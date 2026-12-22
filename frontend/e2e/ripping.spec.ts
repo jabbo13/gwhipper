@@ -63,6 +63,78 @@ test("one press rips a disc, and nothing moves", async ({ signedIn: page, server
   await expect(card(page).getByText("Rip finished")).toHaveCount(0);
 });
 
+test("the track list always shows which track is being ripped", async ({
+  signedIn: page,
+  server,
+}) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "one_match");
+  await press(page, "Rip");
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 15_000 });
+  const drives = await (await page.request.get(`${server.url}/api/drives`)).json();
+  const { rip } = drives[0];
+  const show = async (states: string[], current_track: number | null, attempt = 1) => {
+    const tracks = rip.tracks.map((t: object, n: number) => ({ ...t, state: states[n] ?? "waiting" }));
+    const now = { ...rip, state: "ripping", tracks, current_track, attempt, minutes_left: 5 };
+    // A connection that stays open and says the same thing.
+    await page.addInitScript(
+      (update) => {
+        window.EventSource = class extends EventTarget {
+          constructor() {
+            super();
+            setTimeout(() => {
+              this.dispatchEvent(new Event("open"));
+              this.dispatchEvent(new MessageEvent("update", { data: update }));
+            });
+          }
+          close() {}
+        } as unknown as typeof EventSource;
+      },
+      JSON.stringify({ drives: [{ ...drives[0], rip: now }, drives[1]], failed_rips: [] }),
+    );
+    await page.reload();
+    await press(page, "Show tracks");
+  };
+  // Every page shows that a rip is running.
+  await show(["ripping"], 1);
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Settings" }).click();
+  const menu = page.getByRole("navigation", { name: "Main" });
+  await expect(menu.getByRole("link", { name: "Drives (ripping)" })).toBeVisible();
+  const motion = () =>
+    menu.locator(".icon-ripping .icon").evaluate((icon) => getComputedStyle(icon).animationName);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  expect(await motion()).toBe("turn");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await motion()).toBe("none");
+  await page.goto(`${server.url}/#/drives`);
+
+  const row = (n: number) => page.getByRole("dialog").getByRole("row").nth(n);
+
+  await show(["ripped", "failed", "ripping"], 3, 2);
+  await expect(row(1)).toContainText("Ripped");
+  await expect(row(2)).toContainText("Couldn't be read");
+  await expect(row(3)).toContainText("Ripping, try 2");
+  await expect(row(4)).toContainText("Waiting");
+  await expectAccessible(page, "tracks during a rip");
+  // Long names take the room, but never break up a status.
+  rip.tracks[2].title = "A Very Long Name for One Song (From the Motion Picture With an Equally Long Name)";
+  await show(["ripped", "failed", "ripping"], 3);
+  const lines = await row(3)
+    .getByText("Ripping", { exact: true })
+    .evaluate((words) => words.getClientRects().length);
+  expect(lines).toBe(1);
+  await expectAccessible(page, "a long track name");
+  // whipper pauses between two tracks.
+  await show(["ripped", "ripped", "ripped"], null);
+  await expect(row(3)).toContainText("Ripped");
+  await expect(row(4)).toContainText("Ripping");
+  await expect(row(5)).toContainText("Waiting");
+  // Nothing has begun yet.
+  await show([], null);
+  await expect(row(1)).toContainText("Waiting");
+});
+
 test("choosing a release, by keyboard only", async ({ signedIn: page, server }) => {
   await setUp(page, server);
   await pretend(page, server, 1, "several");
@@ -263,6 +335,14 @@ test("every settings page is accessible and saves", async ({ signedIn: page, ser
   await setUp(page, server);
   await page.getByRole("link", { name: "Settings" }).click();
   const saved = page.getByText("Saved.", { exact: true });
+  // Every choice says what it does, to screen readers too.
+  for (const [name, help] of [
+    ["Keep going", /^Skips that track/],
+    ["Success", /^Only after a successful rip/],
+    ["Embed", /inside every track/],
+  ] as const) {
+    await expect(page.getByRole("radio", { name, exact: true })).toHaveAccessibleDescription(help);
+  }
   await page.getByLabel("Max retries").fill("12");
   await page.keyboard.press("Tab");
   await expect(saved).toBeVisible();

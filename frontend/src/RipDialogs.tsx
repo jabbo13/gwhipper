@@ -1,11 +1,11 @@
 /** The questions around a rip. */
 
 import { type FormEvent, type ReactNode, useId, useState } from "react";
-import { api, type Drive, type Release, type Rip, type RipOptions } from "./api";
+import { api, type Drive, type Release, type Rip, type RipOptions, type TrackState } from "./api";
 import { Album, Cover } from "./Cover";
 import { Dialog } from "./Dialog";
 import { useFocusOnError } from "./Field";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { Introduction } from "./Introduction";
 import { fromDraft, RETRIES_ERROR, RipFields, toDraft } from "./RipFields";
 import { useSettings } from "./useSettings";
@@ -16,6 +16,7 @@ import {
   outcomeWords,
   reasonWords,
   releaseFacts,
+  shownTracks,
   trackWords,
 } from "./words";
 
@@ -320,6 +321,20 @@ export function DeleteDialog({ rip, onClose }: { rip: Rip; onClose: () => void }
   );
 }
 
+const trackIcons: Partial<Record<TrackState, IconName>> = {
+  ripping: "drives",
+  ripped: "done",
+  accurate: "done",
+  no_match: "question",
+  failed: "failed",
+};
+
+/** Without an icon, its space stays, so that the words line up. */
+function TrackIcon({ state }: { state: TrackState }) {
+  const name = trackIcons[state];
+  return name ? <Icon name={name} /> : <span className="icon" />;
+}
+
 export function TracksDialog({
   rip,
   name,
@@ -337,7 +352,7 @@ export function TracksDialog({
         ? `Rip finished. ${outcomeWords(rip.tracks)}.`
         : `${reasonWords(rip)}.`;
   return (
-    <Dialog title={`Tracks in ${name}`} onClose={onClose}>
+    <Dialog title={`Tracks in ${name}`} wide onClose={onClose}>
       <Album releaseId={rip.release_id} title={rip.title} artist={rip.artist}>
         {summary}
       </Album>
@@ -360,12 +375,20 @@ export function TracksDialog({
           </tr>
         </thead>
         <tbody>
-          {rip.tracks.map((track) => (
-            <tr key={track.number}>
+          {shownTracks(rip).map((track) => (
+            <tr key={track.number} className={`track-${track.state}`}>
               <td>
                 {track.number}. {track.title}
               </td>
-              <td>{trackWords[track.state]}</td>
+              <td>
+                <span className="track-state">
+                  <TrackIcon state={track.state} />
+                  <span>
+                    {trackWords[track.state]}
+                    {track.state === "ripping" && rip.attempt > 1 && `, try ${rip.attempt}`}
+                  </span>
+                </span>
+              </td>
               <td>{lengthWords(track.seconds)}</td>
             </tr>
           ))}

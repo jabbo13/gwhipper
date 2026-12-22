@@ -4,10 +4,13 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
  * returns the focus afterwards. */
 export function Dialog({
   title,
+  wide = false,
   onClose,
   children,
 }: {
   title: string;
+  /** For tables, which need the room. */
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -30,6 +33,7 @@ export function Dialog({
   return (
     <dialog
       ref={dialog}
+      className={wide ? "wide" : undefined}
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault();

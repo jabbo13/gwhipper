@@ -12,6 +12,7 @@ import {
   driveWhere,
   isUndecided,
   needsYou,
+  shownTracks,
 } from "./words";
 
 export type CardAction =
@@ -114,7 +115,7 @@ export function DriveCard({
     >
       <Disc
         state={drive.state}
-        tracks={rip?.tracks}
+        tracks={rip ? shownTracks(rip) : undefined}
         releaseId={releaseId}
         icon={asking ? "question" : undefined}
       />

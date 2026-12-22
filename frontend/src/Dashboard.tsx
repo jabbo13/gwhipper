@@ -219,8 +219,9 @@ function Summary({ drives, connected }: { drives: Drive[] | null; connected: boo
               ))}
             </div>
           )}
+          {/* The card already stands out. This only saves pressing Tab many times. */}
           {waiting[0] && named.length === 0 && (
-            <button type="button" className="link" onClick={() => show(waiting[0]!)}>
+            <button type="button" className="link for-keyboards" onClick={() => show(waiting[0]!)}>
               {waiting.length === 1 ? "Show it" : "Show the first one"}
             </button>
           )}

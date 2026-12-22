@@ -299,6 +299,15 @@ dd {
   color: #fff;
   font-weight: 650;
 }
+.icon-ripping .icon {
+  color: #c39bf5;
+  stroke-width: 2.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .icon-ripping .icon {
+    animation: turn 2.4s linear infinite;
+  }
+}
 .shell > main {
   container: page / inline-size;
   padding: 1.75rem 2.25rem 2.5rem;
@@ -830,8 +839,40 @@ th {
 }
 th:last-child,
 td:last-child {
-  padding-inline-end: 0;
   text-align: end;
+}
+th:first-child,
+td:first-child {
+  padding-inline-start: 0.625rem;
+}
+th:last-child,
+td:last-child {
+  padding-inline-end: 0.625rem;
+}
+.track-state {
+  display: flex;
+  gap: 0.5rem;
+  overflow-wrap: normal;
+}
+@media (width >= 36rem) {
+  .track-state {
+    white-space: nowrap;
+  }
+}
+.track-waiting,
+.track-not_in_database {
+  color: var(--quiet);
+}
+.track-ripping {
+  background: var(--well);
+  font-weight: 700;
+}
+.track-ripped .icon,
+.track-accurate .icon {
+  color: var(--accent);
+}
+.track-failed .track-state {
+  color: var(--bad);
 }
 .changed {
   margin-top: 0.5rem;
@@ -1086,6 +1127,23 @@ legend {
   font-weight: 600;
   cursor: pointer;
 }
+.choices.explained {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+}
+.explained label {
+  align-items: start;
+  padding-block: 0.75rem;
+}
+.explained input {
+  flex: none;
+  margin-top: 0.1875rem;
+}
+.explained .quiet {
+  display: block;
+  margin-top: 0.125rem;
+  font-weight: 400;
+}
 .choices label:has(:checked) {
   border-color: var(--text);
 }
@@ -1187,6 +1245,9 @@ dialog {
   background: var(--card);
   color: var(--text);
 }
+dialog.wide {
+  width: min(52rem, calc(100vw - 2rem));
+}
 dialog > h2 {
   margin-bottom: 0.75rem;
 }
@@ -1275,6 +1336,7 @@ dialog::backdrop {
   }
 }
 
+.for-keyboards:not(:focus-visible),
 .visually-hidden {
   position: absolute;
   width: 1px;
