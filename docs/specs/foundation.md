@@ -1,0 +1,37 @@
+# Foundation: agreed behavior
+
+Decisions from the milestone 2 interview. In progress.
+
+## Drive setup
+
+- A new drive appears on the dashboard by itself, marked "Needs setup".
+- Its disc can be identified straight away, but ripping stays unavailable until
+  the read offset is set.
+- **First choice, as whipper's README advises:** the person looks up the drive model
+  on AccurateRip's list and types in the offset. gwhipper shows the exact model and
+  links to the list. whipper can then confirm that one number with a disc. This
+  is recommended but can be skipped.
+- **Fallback:** whipper searches its list of offsets, using a disc that is in the
+  AccurateRip database. Its README calls this feature "quite primitive".
+- If a disc is in the database but none of its tracks match, warn that the
+  offset may be wrong.
+- Name, location and type are optional and can be added later.
+
+## Drives that aren't connected
+
+- A drive that has been set up keeps its card and its place on the dashboard,
+  dimmed and labeled "Not connected".
+- Its name, location, read offset and history stay saved. It is recognized by
+  serial number when it returns, even on a different port.
+- It goes away only when someone chooses "Remove drive". Its past rips stay in
+  the history.
+
+## Interrupted rips
+
+- A rip cut off by a restart or crash is marked "Interrupted" in the history and
+  on the drive's card. gwhipper never restarts it by itself.
+- "Start again" keeps the chosen release and settings, and begins at track 1.
+  whipper cannot continue a partly finished rip: it has no saved results to
+  check existing tracks against, so it rips them again.
+- Unfinished files stay in the holding folder until the rip is started again or
+  dismissed, and are then deleted. They never reach the music folder.
