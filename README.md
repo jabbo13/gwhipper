@@ -1,21 +1,191 @@
 # gwhipper
 
-**Guided Whipper, an unofficial interface for [whipper](https://github.com/whipper-team/whipper).**
+**Guided Whipper: an unofficial web interface for the
+[whipper](https://github.com/whipper-team/whipper) CD ripper.**
 
-gwhipper is a web app for ripping audio CDs accurately on Linux, including from
-several drives at once. It runs as a Docker container.
+whipper is a command-line program for Linux that makes accurate rips of audio CDs. gwhipper lets you
+use it from a browser, on several drives at once. Load your drives, press Rip and walk away. gwhipper
+tells you when a disc is done or needs you. It runs as one Docker container on your own machine.
 
-> **Status: early development.** Ripping works, but there is no release yet, and
-> no guide for installing it.
+> [!IMPORTANT]
+> **This project was vibe coded by Claude.** Claude, an AI model made by Anthropic, wrote all of
+> gwhipper's code, tests, design and documentation, including this page. A person who isn't a
+> developer decided what to build, approved every merge and provided the real CD drives for testing.
+> **No human developer has reviewed the code, and it hasn't had a security audit.**
+> [See how it was made](#how-it-was-made).
 
-gwhipper is a separate project. It isn't made or endorsed by the whipper team.
+> [!WARNING]
+> **Early development.** Ripping works, but there is no release yet. Expect changes, and don't put
+> gwhipper on the open internet.
+
+![The dashboard with six drives: two ripping, one asking which release its disc is, one finished with its tray open, one ready to rip and one empty](docs/images/dashboard.png)
+
+<sub>The screenshots show simulated drives and invented albums.</sub>
+
+## What it does
+
+### The ripping is whipper's work
+
+The quality of your rips comes from [whipper](https://github.com/whipper-team/whipper) and the programs
+it uses, not from gwhipper. whipper:
+
+- reads each track twice and compares the results, and tries again if they differ
+- checks tracks against [AccurateRip](http://www.accuraterip.com/), a database of other people's rips of
+  the same CD
+- makes the FLAC files, and names and tags them with details from [MusicBrainz](https://musicbrainz.org/)
+- adds the cover art, and writes a log of every rip
+
+If you're comfortable in a terminal, you can do all of this with whipper alone.
+
+### What gwhipper adds
+
+- **A web page instead of a terminal**, made for computers and phones. It's designed to work with
+  keyboards and screen readers, with WCAG 2.2 AA as the goal.
+- **Several drives at once.** It runs a separate whipper for each drive and keeps their settings apart,
+  even for identical drives.
+- **Choosing the release on the page.** It looks the disc up on MusicBrainz first. If several releases match, you
+  compare them and choose, and gwhipper tells whipper which one to use.
+- **Alerts** when a rip starts, ends or needs you, through any network service that
+  [Apprise](https://github.com/caronc/apprise) supports.
+- **Your music library.** Finished rips go straight into it, in the folder arrangement you choose, or in
+  your own pattern of whipper's naming codes. If the library seems to have an album already, gwhipper
+  tells you before you rip it. It compares folder names only, so it can miss one or be wrong.
+- **Failed rips set aside** until you retry them, keep them anyway or delete them.
+- **A player** for listening to ripped tracks in the browser.
+
+gwhipper isn't a library manager. It never changes, moves or overwrites music you already have. If an
+album's folder name is taken, the new rip gets a number, such as "Album (2004) (2)".
+
+| Choosing between releases | Checking a finished rip |
+|---|---|
+| ![Three releases to choose from, each with its label, catalog number and barcode](docs/images/releases.png) | ![A track list where every track is accurate, with play buttons and a player](docs/images/tracks.png) |
+
+| Light theme | On a phone |
+|---|---|
+| ![The same dashboard in the light theme](docs/images/dashboard-light.png) | <img src="docs/images/phone.png" alt="The dashboard on a phone, with one drive below the other" width="260"> |
+
+**Not built yet:** a guide for adding missing CDs to MusicBrainz, typing in album details by hand,
+Discogs lookup, automatic ripping, and a history of rips.
+
+## Install
+
+You need a 64-bit Linux PC with a drive that reads audio CDs, and
+[Docker with Compose](https://docs.docker.com/compose/install/). There is no ready-made image yet, so
+Docker builds one from the source code.
+
+1. Download gwhipper and make two folders, one for your music library and one for everything else:
+
+   ```sh
+   git clone https://github.com/jabbo13/gwhipper.git
+   cd gwhipper
+   mkdir music rips
+   cp compose.example.yaml compose.yaml
+   ```
+
+2. Open `compose.yaml` and change the lines marked `CHANGE` to match your machine: your drives, the
+   group that may use them, your user number and your folders. If you already have a music library, use its
+   folder instead of `music`. The file says how to find each one.
+
+3. Build and start it:
+
+   ```sh
+   docker compose up -d
+   ```
+
+4. Read the setup code:
+
+   ```sh
+   docker logs gwhipper
+   ```
+
+5. Open `http://<your machine's address>:8080`, enter the code and choose a password.
+
+Before its first rip, each drive needs its *read offset*, a small correction that depends on the
+model. gwhipper shows your drive's model and links to
+[AccurateRip's list](http://www.accuraterip.com/driveoffsets.htm).
+
+**Good to know**
+
+- Connect your drives before you start gwhipper. After adding or reconnecting one, restart it.
+- Finished rips go to your music library. Discs that MusicBrainz doesn't have go to `rips/unknown`, and
+  failed rips to `rips/failed`.
+- If you forget your password, run `docker exec gwhipper gwhipper forget-password`, then
+  `docker restart gwhipper`. The log then shows a new setup code. Your drives and settings are kept.
+
+## Try it without a drive
+
+Demo mode simulates drives and discs, so you can try everything without any hardware. In
+`compose.yaml`, remove the `devices` and `group_add` parts, and add:
+
+```yaml
+    environment:
+      GWHIPPER_SIMULATED_DRIVES: "3"
+```
+
+Real drives aren't used while demo mode is on. Its "rips" are short test tones.
+
+## Security
+
+- The container runs as a normal user, without special privileges or access to Docker, and its program
+  files can't be changed. It can only use the drives and folders you list.
+- Sign-in is on by default. Alert addresses are never shown again after you save them.
+- gwhipper is meant for a home network. It doesn't provide HTTPS itself.
+
+These are design decisions, not a guarantee. As noted above, nobody has audited the code.
+
+## How it was made
+
+Claude Opus 5.6 wrote gwhipper in [Claude Code](https://claude.com/claude-code). The maintainer isn't a
+developer. They answered questions about how it should work, tried it and gave feedback, approved every
+merge, and loaded the discs.
+
+**How it's checked:** automated tests run on every pull request. They cover the server, the page at
+desktop and phone sizes, accessibility, and the container with drives that Linux simulates. Two real CDs
+were also ripped at the same time on two drives. whipper reported that all 31 tracks matched AccurateRip.
+
+These tools helped Claude. They aren't part of gwhipper, and you don't need them to use it.
+
+### Skills
+
+Skills are written instructions that Claude follows for one kind of task.
+
+| Skill | Used for |
+|---|---|
+| [Superpowers](https://github.com/obra/superpowers) | Writing the plans, and guidance for building, testing and debugging |
+| [Matt Pocock's skills](https://github.com/mattpocock/skills): `grilling`, `domain-modeling`, `setup-matt-pocock-skills` | Interviewing the maintainer, the glossary and the decision records |
+| [Impeccable](https://github.com/pbakaus/impeccable) | The visual design, with its review and documentation agents |
+| [good-readme](https://github.com/adewale/good-readme) | This page |
+
+### MCP servers
+
+MCP servers connect Claude to other programs and services.
+
+| Server | Used for |
+|---|---|
+| [Context7](https://github.com/upstash/context7) | Current documentation of the libraries |
+| [GitHub](https://github.com/github/github-mcp-server) | Reading the repository and its issues |
+| [Playwright](https://github.com/microsoft/playwright-mcp) | Opening pages in a browser |
+| [Axe](https://www.deque.com/blog/axe-mcp-server-now-has-a-free-plan/) | Checking a page's accessibility |
+
+Claude also used the tools built into Claude Code and its desktop app, such as the file, terminal, web
+search, browser and pull request tools.
+
+### Development tools
+
+| Area | Tools |
+|---|---|
+| Server | Python, FastAPI, SQLite, uv, pytest, Ruff, mypy |
+| Page | TypeScript, React, Vite, oxlint |
+| Browser and accessibility tests | Playwright, [axe-core](https://github.com/dequelabs/axe-core) |
+| Building and checking | Docker, GitHub Actions, GitHub CLI |
+
+**Planned, but not done yet:** a security audit with Cloudflare's
+[security-audit skill](https://github.com/cloudflare/security-audit-skill), and testing by hand with a
+screen reader. Both are due before the first public beta.
 
 ## Development
 
-You need [uv](https://docs.astral.sh/uv/) and Node.js 26. No drive is needed:
-gwhipper can simulate them.
-
-Build the page:
+You need [uv](https://docs.astral.sh/uv/) and Node.js 26, but no CD drive. Build the page:
 
 ```sh
 cd frontend
@@ -23,7 +193,7 @@ npm ci
 npm run build
 ```
 
-Then start the server, which prints a setup code:
+Then start the server from the top folder. It prints a setup code:
 
 ```sh
 cd backend
@@ -31,22 +201,29 @@ GWHIPPER_DATA_DIR=.data GWHIPPER_OUTPUT_DIR=.data/output GWHIPPER_HOST=127.0.0.1
   GWHIPPER_WEB_DIR=../frontend/dist GWHIPPER_SIMULATED_DRIVES=3 uv run gwhipper
 ```
 
-Open <http://localhost:8080>.
-
-Before opening a pull request, run these checks:
+Open <http://localhost:8080>. Before opening a pull request, run these checks:
 
 | Folder | Commands |
 |---|---|
 | `backend` | `uv run ruff format --check .`, `uv run ruff check .`, `uv run mypy`, `uv run pytest` |
-| `frontend` | `npm run lint`, `npm run build`, `npm run e2e` |
+| `frontend` | `npm run lint`, `npm run build`, `npx playwright install chromium` (once), `npm run e2e` |
 
-## Whipper
+To learn how gwhipper works, start with these:
 
-The container includes whipper, built from
+- [What it's for](PRODUCT.md) and [how it looks](DESIGN.md)
+- [Words it uses](GLOSSARY.md)
+- [Agreed behavior](docs/specs) and [decisions](docs/adr)
+- [Instructions for Claude](CLAUDE.md)
+
+## Credits and license
+
+gwhipper would be nothing without [whipper](https://github.com/whipper-team/whipper) and the people who
+make it. It also depends on the programs whipper uses, such as cd-paranoia, cdrdao, FLAC and SoX, and on
+the volunteers behind MusicBrainz and the Cover Art Archive.
+
+gwhipper is a separate project that isn't made or endorsed by the whipper team. The container includes whipper, built without changes from
 [this version of its source code](https://github.com/whipper-team/whipper/tree/71251a0b86dcb623301f572689a8e2b0b95643ad)
-without changes. whipper is licensed under the GNU General Public License, version 3.
+and licensed under the GNU General Public License, version 3.
 
-## License
-
-gwhipper is free software, licensed under the GNU General Public License,
-version 3 or (at your option) any later version. See [LICENSE](LICENSE).
+gwhipper is free software, licensed under the GNU General Public License, version 3 or (at your option)
+any later version. See [LICENSE](LICENSE).
