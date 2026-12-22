@@ -57,7 +57,8 @@ test("first-time setup, signing out and signing in, by keyboard only", async ({
 test("every drive status is shown in words, live, and announced", async ({ signedIn: page }) => {
   const drive = card(page, "SIMULAT DVD-RW TOWER 24");
   await expect(drive.getByText("No disc")).toBeVisible();
-  await expect(drive.getByText("Needs setup.")).toBeVisible();
+  await expect(drive.getByText("Needs setup")).toBeVisible();
+  await expect(page.getByText("3 drives need you")).toBeVisible();
   for (const [action, words] of [
     ["insert", "Disc ready"],
     ["insert-data", "Not an audio CD"],
@@ -75,7 +76,7 @@ test("every drive status is shown in words, live, and announced", async ({ signe
 
 test("setting up one of two identical drives, then unplugging it", async ({ signedIn: page }) => {
   await expect(card(page, "SIMULAT BD-RE SLIM 10")).toHaveCount(2);
-  const opener = page.getByRole("button", { name: "Set up SIMULAT BD-RE SLIM 10" }).first();
+  const opener = page.getByRole("button", { name: "Set up for SIMULAT BD-RE SLIM 10" }).first();
   await opener.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Read offset")).toBeVisible();
@@ -88,7 +89,7 @@ test("setting up one of two identical drives, then unplugging it", async ({ sign
   await dialog.getByLabel("Read offset").fill("six");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByLabel("Read offset")).toBeFocused();
-  await expect(dialog.getByText("Enter a whole number, such as +6 or -102.")).toBeVisible();
+  await expect(dialog.getByText("Enter a whole number with its plus or minus sign")).toBeVisible();
 
   await dialog.getByLabel("Read offset").fill("+6");
   await dialog.getByLabel("Name (optional)").fill("Top drive");
@@ -98,9 +99,8 @@ test("setting up one of two identical drives, then unplugging it", async ({ sign
   await expect(dialog).toBeHidden();
 
   const top = card(page, "Top drive");
-  await expect(top.getByText("+6")).toBeVisible();
   await expect(top.getByText("Rack 2, top left")).toBeVisible();
-  await expect(top.getByText("Needs setup.")).toBeHidden();
+  await expect(top.getByText("Needs setup")).toBeHidden();
   // Its identical twin is untouched.
   await expect(card(page, "SIMULAT BD-RE SLIM 10")).toHaveCount(1);
 
@@ -112,8 +112,16 @@ test("setting up one of two identical drives, then unplugging it", async ({ sign
   await pretend(page, "SIM0000", "plug");
   await expect(top.getByText("No disc")).toBeVisible();
 
-  await page.getByRole("button", { name: "Edit Top drive" }).click();
+  await page.getByRole("button", { name: "Drive settings for Top drive" }).click();
   await expect(dialog.getByLabel("Read offset")).toHaveValue("+6");
+  // The sign is kept, and a number without one counts as plus.
+  for (const [typed, shown] of [["-102", "-102"], ["48", "+48"]] as const) {
+    await dialog.getByLabel("Read offset").fill(typed);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "Drive settings for Top drive" }).click();
+    await expect(dialog.getByLabel("Read offset")).toHaveValue(shown);
+  }
   await dialog.getByRole("button", { name: "Remove drive…" }).click();
   await expectAccessible(page, "confirming removal");
   await dialog.getByRole("button", { name: "Remove drive", exact: true }).click();
@@ -125,7 +133,7 @@ test("setting up one of two identical drives, then unplugging it", async ({ sign
 test("Escape closes the settings, keeps the focus and saves nothing", async ({
   signedIn: page,
 }) => {
-  const opener = page.getByRole("button", { name: "Set up SIMULAT DVD-RW TOWER 24" });
+  const opener = page.getByRole("button", { name: "Set up for SIMULAT DVD-RW TOWER 24" });
   await opener.focus();
   await page.keyboard.press("Enter");
   await page.getByLabel("Name (optional)").fill("Oops");
@@ -139,7 +147,7 @@ test("settings and sign-in survive a restart, and the page reconnects", async ({
   signedIn: page,
   server,
 }) => {
-  await page.getByRole("button", { name: "Set up SIMULAT DVD-RW TOWER 24" }).click();
+  await page.getByRole("button", { name: "Set up for SIMULAT DVD-RW TOWER 24" }).click();
   await page.getByLabel("Name (optional)").fill("Tower");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(card(page, "Tower")).toBeVisible();
@@ -162,6 +170,7 @@ test("changing the password signs out other browsers", async ({
   await other.getByRole("button", { name: "Sign in" }).click();
   await expect(other.getByRole("heading", { name: "Drives", level: 1 })).toBeVisible();
 
+  await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Change password" }).click();
   const dialog = page.getByRole("dialog");
   await expectAccessible(page, "change password");
@@ -172,7 +181,7 @@ test("changing the password signs out other browsers", async ({
   await expect(dialog).toBeHidden();
 
   await expect(other.getByRole("heading", { name: "Sign in" })).toBeVisible({ timeout: 12_000 });
-  await expect(page.getByRole("heading", { name: "Drives", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await other.close();
 });
 

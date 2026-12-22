@@ -22,6 +22,28 @@ Decisions from the milestone 2 interview. In progress.
 - No disc, Tray open, Reading disc, Disc ready, Not an audio CD, Not connected,
   Can't open. Ripping adds its own in milestone 4.
 
+## The dashboard
+
+- Every drive has a card in one even grid. All cards are the same size.
+- Cards keep their places. A drive that needs someone is marked where it is, with
+  the highlight color and words. It is never moved or grouped.
+- Drives that are set up come first, in the order they were first saved. Drives that
+  nobody has set up come last. Choosing the order comes in milestone 4.
+- Drives aren't grouped by room or rack: they are all connected to one machine.
+  Location is an optional note on the card.
+- A line at the top says how many drives need someone. It names up to three, if
+  they all have names of their own, or else leads to the first one. It always takes
+  the same space.
+- "Needs someone" means that a drive needs setup, holds a disc that isn't an audio CD,
+  or can't be opened. "Can't open" is a fault, so it looks different.
+
+## Appearance
+
+- The theme is dark by default. Light and "Match my device" can be chosen.
+- The highlight color is yellow by default. Orange, lime, mint and pink can be chosen.
+  There is no free choice of color, because every color must stay readable.
+- Both are saved in gwhipper and apply to every browser, including the sign-in page.
+
 ## Drives that aren't connected
 
 - A drive that has been set up keeps its card and its place on the dashboard,
@@ -71,7 +93,7 @@ Not discussed with the maintainer one by one. All are easy to change.
 
 | Topic | Choice |
 |---|---|
-| Read offset | Whole numbers from -5000 to +5000. It can be left empty, and the drive then still needs setup |
+| Read offset | Whole numbers from -5000 to +5000. The screen asks for the plus or minus sign, and a number without one counts as plus. It can be left empty, and the drive then still needs setup |
 | Changing the password | Signs out every other browser within about 5 seconds |
 | Mistyped Docker settings | gwhipper refuses to start and names the setting, rather than guessing |
 | Identical serial numbers | If two connected drives report the same one, they are told apart by port |

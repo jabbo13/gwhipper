@@ -49,6 +49,7 @@ def test_everything_private_needs_sign_in(make):
         ("DELETE", "/api/drives/x"),
         ("GET", "/api/events"),
         ("POST", "/api/password"),
+        ("PUT", "/api/appearance"),
         ("POST", "/api/sign-out"),
         ("POST", "/api/simulation/SIM0000/open"),
     ]
@@ -152,6 +153,38 @@ def test_bad_drive_settings_are_refused(client, changes):
 def test_unknown_drive(client):
     assert client.put("/api/drives/nope", json={}).status_code == 404
     assert client.delete("/api/drives/nope").status_code == 404
+
+
+def test_appearance_is_saved_for_every_browser(client):
+    def shown():
+        return client.get("/api/status").json()["appearance"]
+
+    assert shown() == {"theme": "dark", "highlight": "yellow"}
+    choice = {"theme": "device", "highlight": "mint"}
+    assert client.put("/api/appearance", json=choice).status_code == 204
+    assert shown() == choice
+    client.cookies.clear()  # The sign-in page uses it too.
+    assert shown() == choice
+
+
+@pytest.mark.parametrize(
+    "choice",
+    [
+        {"theme": "dark"},
+        {"theme": "dark", "highlight": "#ff0000"},
+        {"theme": "sepia", "highlight": "yellow"},
+    ],
+)
+def test_unknown_appearance_is_refused(client, choice):
+    assert client.put("/api/appearance", json=choice).status_code == 422
+
+
+def test_an_unreadable_appearance_falls_back_to_the_default(make):
+    client = make()
+    with client.app.state.database.change() as db:
+        db.execute("INSERT INTO settings VALUES ('appearance', '{\"theme\": 1}')")
+    shown = client.get("/api/status").json()["appearance"]
+    assert shown == {"theme": "dark", "highlight": "yellow"}
 
 
 def test_oversized_requests_are_refused(client):

@@ -252,6 +252,34 @@ def test_a_new_drive_needs_setup_and_a_saved_one_does_not(world):
     assert monitor.drives[0].settings.location == "Rack 2"
 
 
+def test_saved_drives_come_first_and_keep_their_places(world):
+    _, store, _ = world
+    found = Fixed(
+        drive(serial="C", port="usb1/1-10"),
+        drive(serial="A", port="usb1/1-2"),
+        drive(serial="B", port="usb1/1-9"),
+    )
+    monitor = DriveMonitor(found, store)
+
+    def order():
+        asyncio.run(monitor.refresh())
+        return "".join(d.serial or "" for d in monitor.drives)
+
+    def save(serial, name):
+        chosen = next(d for d in monitor.drives if d.serial == serial)
+        store.save(chosen, DriveSettings(name=name))
+
+    assert order() == "ABC"  # untouched drives, by port
+    save("C", "First")
+    assert order() == "CAB"
+    save("B", "Second")
+    assert order() == "CBA"  # after the ones that are already set up
+    save("C", "Renamed")
+    assert order() == "CBA"
+    found.drives = [d for d in found.drives if d.serial != "C"]
+    assert order() == "CBA"  # its place is kept while it's away
+
+
 def test_only_saved_drives_stay_when_unplugged(world):
     simulated, store, monitor = world
     asyncio.run(monitor.refresh())

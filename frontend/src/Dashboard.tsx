@@ -1,192 +1,173 @@
 import { useState } from "react";
-import { api, type Drive, type SimulatedAction, type Status } from "./api";
-import { DriveDialog } from "./DriveDialog";
+import type { Drive } from "./api";
+import { Demo } from "./Demo";
+import { Disc } from "./Disc";
+import { DriveDetails, DriveDialog } from "./DriveDialog";
 import { PageHeading } from "./Field";
-import { PasswordDialog } from "./PasswordDialog";
-import { useDrives } from "./useDrives";
-import { driveName, errorWords, modelName, showOffset, stateHelp, stateWords } from "./words";
+import { Icon } from "./Icon";
+import {
+  actionWords,
+  cardWords,
+  connectedWords,
+  driveName,
+  driveWhere,
+  nameAmong,
+  needsYou,
+  waitingWords,
+} from "./words";
 
-export function Dashboard({ status, onSignedOut }: { status: Status; onSignedOut: () => void }) {
-  const { drives, connected, announcement } = useDrives(onSignedOut);
+/** More names than this no longer fit in the space kept for them. */
+const NAMES_SHOWN = 3;
+
+/** Names only help if someone chose them and they differ. Model names are long and often shared. */
+function worthNaming(waiting: Drive[]): boolean {
+  const names = new Set(waiting.map((drive) => drive.name));
+  return waiting.length <= NAMES_SHOWN && names.size === waiting.length && !names.has("");
+}
+
+export function Dashboard({
+  drives,
+  connected,
+  simulated,
+}: {
+  drives: Drive[] | null;
+  connected: boolean;
+  simulated: boolean;
+}) {
   const [editing, setEditing] = useState<Drive | null>(null);
-  const [changingPassword, setChangingPassword] = useState(false);
-  const [problem, setProblem] = useState("");
-
-  async function signOut() {
-    try {
-      await api.signOut();
-      onSignedOut();
-    } catch (error) {
-      setProblem(errorWords(error));
-    }
-  }
-
   return (
     <>
-      <header>
-        <span className="brand">gwhipper</span>
-        {!status.login_disabled && (
-          <div className="actions">
-            <button type="button" onClick={() => setChangingPassword(true)}>
-              Change password
-            </button>
-            <button type="button" onClick={signOut}>
-              Sign out
-            </button>
-          </div>
-        )}
-      </header>
-      {status.login_disabled && (
-        <section aria-label="Security warning">
-          <p className="notice">
-            <strong>Sign-in is turned off.</strong> Anyone on your network can use gwhipper and
-            change its settings.
-          </p>
-        </section>
+      <PageHeading hidden>Drives</PageHeading>
+      <Summary drives={drives} connected={connected} />
+      {drives?.length === 0 && <NoDrives />}
+      {drives && drives.length > 0 && (
+        <ul className={`drives count-${Math.min(drives.length, 7)}`}>
+          {drives.map((drive) => (
+            <li key={drive.id}>
+              <DriveCard
+                drive={drive}
+                name={nameAmong(drive, drives)}
+                detailed={drives.length === 1}
+                onEdit={() => setEditing(drive)}
+              />
+            </li>
+          ))}
+        </ul>
       )}
-      <main>
-        <PageHeading>Drives</PageHeading>
-        <div role="status">
-          {!connected && <p className="notice">Connection lost. Reconnecting…</p>}
-        </div>
-        {problem && <p role="alert">{problem}</p>}
-        {drives?.length === 0 && <NoDrives />}
-        {drives && drives.length > 0 && (
-          <ul className="drives">
-            {drives.map((drive) => (
-              <li key={drive.id}>
-                <DriveCard
-                  drive={drive}
-                  simulated={status.simulated}
-                  onEdit={() => setEditing(drive)}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-        {status.simulated && drives && <Replug />}
-      </main>
-      <div className="visually-hidden" role="status" data-testid="announcements">
-        {announcement}
-      </div>
-      {editing && <DriveDialog drive={editing} onClose={() => setEditing(null)} />}
-      {changingPassword && (
-        <PasswordDialog
-          minPassword={status.min_password}
-          onClose={() => setChangingPassword(false)}
+      {simulated && drives && <Demo drives={drives} />}
+      {editing && drives && (
+        <DriveDialog
+          drive={editing}
+          name={nameAmong(editing, drives)}
+          onClose={() => setEditing(null)}
         />
       )}
     </>
   );
 }
 
+const cardId = (drive: Drive) => `drive-${drive.id}`;
+
+/** Says which drives need someone. Always the same height, so nothing below it moves. */
+function Summary({ drives, connected }: { drives: Drive[] | null; connected: boolean }) {
+  const waiting = (drives ?? []).filter(needsYou);
+  const named = worthNaming(waiting) ? waiting : [];
+  const show = (drive: Drive) => document.getElementById(cardId(drive))?.focus();
+  return (
+    <div className="summary">
+      {drives && drives.length > 0 && (
+        <div className="headline">
+          <p>{waitingWords(waiting.length, named.length > 0)}</p>
+          {named.length > 0 && (
+            <div className="names">
+              {named.map((drive, n) => (
+                <span key={drive.id}>
+                  <button type="button" className="link" onClick={() => show(drive)}>
+                    {drive.name}
+                  </button>
+                  {n < named.length - 2 && ","}
+                  {n === named.length - 2 && <i>and</i>}
+                </span>
+              ))}
+            </div>
+          )}
+          {waiting[0] && named.length === 0 && (
+            <button type="button" className="link" onClick={() => show(waiting[0]!)}>
+              {waiting.length === 1 ? "Show it" : "Show the first one"}
+            </button>
+          )}
+        </div>
+      )}
+      <div role="status">
+        {connected ? (
+          drives && drives.length > 0 && <p className="quiet">{connectedWords(drives)}</p>
+        ) : (
+          <p className="offline">
+            <Icon name="warning" />
+            <span>Connection lost. Reconnecting…</span>
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function NoDrives() {
   return (
-    <div className="card">
-      <h2>No drives found</h2>
-      <p>
-        Check that a drive is connected and switched on, and that it's listed in your Docker
-        configuration. New drives appear here by themselves.
-      </p>
+    <div className="card empty">
+      <Disc state="not_connected" />
+      <div className="card-text">
+        <h2>No drives found</h2>
+        <p>
+          Check that a drive is connected and switched on, and that it's listed in your Docker
+          configuration. After changing that, restart gwhipper.
+        </p>
+      </div>
     </div>
   );
 }
 
 function DriveCard({
   drive,
-  simulated,
+  name,
+  detailed,
   onEdit,
 }: {
   drive: Drive;
-  simulated: boolean;
+  name: string;
+  detailed: boolean;
   onEdit: () => void;
 }) {
-  const state = stateWords[drive.state];
-  const name = driveName(drive);
+  const { main, state, help } = cardWords(drive);
+  const urgent = drive.needs_setup && !["cant_open", "not_connected"].includes(drive.state);
+  const look =
+    drive.state === "cant_open"
+      ? "problem"
+      : drive.state === "not_connected"
+        ? "away"
+        : needsYou(drive)
+          ? "needs-you"
+          : "";
   return (
-    <article className={`card state-${drive.state}`} aria-label={name}>
-      <h2>{name}</h2>
-      <p className="state">
-        <span aria-hidden="true" className="symbol">
-          {state.symbol}
-        </span>
-        <span>{state.label}</span>
-      </p>
-      {stateHelp[drive.state] && <p>{stateHelp[drive.state]}</p>}
-      <dl>
-        {drive.name && <Detail term="Model">{modelName(drive)}</Detail>}
-        {drive.location && <Detail term="Location">{drive.location}</Detail>}
-        {drive.device && <Detail term="Device">{drive.device}</Detail>}
-        <Detail term="Serial number">{drive.serial ?? "None reported"}</Detail>
-        <Detail term="Read offset">
-          {drive.read_offset === null ? "Not set" : showOffset(drive.read_offset)}
-        </Detail>
-      </dl>
-      {drive.needs_setup && (
-        <p className="needs-setup">
-          <strong>Needs setup.</strong> Set its read offset before ripping.
-        </p>
-      )}
-      <button type="button" className={drive.needs_setup ? "primary" : ""} onClick={onEdit}>
-        {drive.needs_setup ? "Set up" : "Edit"}
-        <span className="visually-hidden"> {name}</span>
-      </button>
-      {simulated && drive.serial && drive.device && <Simulate serial={drive.serial} name={name} />}
-    </article>
-  );
-}
-
-function Detail({ term, children }: { term: string; children: string }) {
-  return (
-    <div>
-      <dt>{term}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
-const simulatedActions: [SimulatedAction, string][] = [
-  ["insert", "Insert an audio CD"],
-  ["insert-data", "Insert a data disc"],
-  ["open", "Open the tray"],
-  ["close", "Close the empty tray"],
-  ["unplug", "Unplug"],
-];
-
-function Simulate({ serial, name }: { serial: string; name: string }) {
-  return (
-    <details>
-      <summary>
-        Pretend to…<span className="visually-hidden"> do something with {name}</span>
-      </summary>
-      <div className="actions">
-        {simulatedActions.map(([action, label]) => (
-          <button key={action} type="button" onClick={() => api.simulate(serial, action)}>
-            {label}
-          </button>
-        ))}
+    <article id={cardId(drive)} className={`card ${look}`} aria-label={name} tabIndex={-1}>
+      <Disc state={drive.state} />
+      <div className="card-text">
+        <h2>{driveName(drive)}</h2>
+        {(!detailed || drive.location) && <p className="quiet where">{driveWhere(drive)}</p>}
+        <div className="card-state">
+          <p className="main-words">{main}</p>
+          {state && <p>{state}</p>}
+          {help && <p>{help}</p>}
+        </div>
+        {detailed && <DriveDetails drive={drive} inCard />}
+        <button type="button" className={urgent ? "primary" : "calm"} onClick={onEdit}>
+          {!urgent && <Icon name="settings" />}
+          <span>
+            {actionWords(drive)}
+            <span className="visually-hidden"> for {name}</span>
+          </span>
+        </button>
       </div>
-    </details>
-  );
-}
-
-function Replug() {
-  return (
-    <section className="card">
-      <h2>Demo mode</h2>
-      <p>These drives are simulated. No real drive is being used.</p>
-      <button
-        type="button"
-        onClick={() =>
-          Promise.allSettled(
-            Array.from({ length: 16 }, (_, n) =>
-              api.simulate(`SIM${String(n).padStart(4, "0")}`, "plug"),
-            ),
-          )
-        }
-      >
-        Plug in every simulated drive
-      </button>
-    </section>
+    </article>
   );
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Status } from "./api";
-import { Dashboard } from "./Dashboard";
-import { SetupPage, SignInPage } from "./SignIn";
+import { api, type Appearance, type Status } from "./api";
+import { showAppearance } from "./appearance";
+import { Shell } from "./Shell";
+import { SetupPage, SignInPage, Welcome } from "./SignIn";
 import { errorWords } from "./words";
 
 export function App() {
@@ -10,7 +11,9 @@ export function App() {
 
   const refresh = useCallback(async () => {
     try {
-      setStatus(await api.status());
+      const next = await api.status();
+      showAppearance(next.appearance);
+      setStatus(next);
       setProblem("");
     } catch (error) {
       setProblem(errorWords(error));
@@ -22,21 +25,26 @@ export function App() {
     void refresh();
   }, [refresh]);
 
+  const changeAppearance = useCallback((appearance: Appearance) => {
+    showAppearance(appearance);
+    setStatus((now) => now && { ...now, appearance });
+  }, []);
+
   if (problem && !status) {
     return (
-      <main className="narrow">
-        <h1>gwhipper</h1>
+      <Welcome>
+        <h1>Can't connect</h1>
         <p role="alert">{problem}</p>
         <button type="button" onClick={refresh}>
           Try again
         </button>
-      </main>
+      </Welcome>
     );
   }
-  if (!status) return <main className="narrow" aria-busy="true" />;
+  if (!status) return <main aria-busy="true" />;
   if (status.setup_needed) {
     return <SetupPage minPassword={status.min_password} onDone={refresh} />;
   }
   if (!status.signed_in) return <SignInPage onDone={refresh} />;
-  return <Dashboard status={status} onSignedOut={refresh} />;
+  return <Shell status={status} onAppearance={changeAppearance} onSignedOut={refresh} />;
 }

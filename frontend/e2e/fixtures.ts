@@ -65,7 +65,7 @@ export class Server {
 
   async stop(): Promise<void> {
     const child = this.child;
-    if (!child || child.exitCode !== null) return;
+    if (!child || child.exitCode !== null || child.signalCode !== null) return;
     const ended = new Promise((done) => child.once("exit", done));
     child.kill();
     await ended;
@@ -96,12 +96,22 @@ export const test = base.extend<{ server: Server; signedIn: Page }>({
   },
 });
 
-/** Fails if axe-core finds any accessibility problem, or the page scrolls sideways. */
+/** Fails if axe-core finds any accessibility problem, can't tell whether text is readable,
+ * or the page scrolls sideways. */
 export async function expectAccessible(page: Page, where: string): Promise<void> {
-  const { violations } = await new AxeBuilder({ page })
+  const { violations, incomplete } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
-  const problems = violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" | ")}`);
+  const unsure = incomplete
+    .filter((v) => v.id === "color-contrast")
+    .map((v) => ({
+      ...v,
+      nodes: v.nodes.filter((n) =>
+        n.any.some((check) => /^bg(Gradient|Image|Overlap)/.test(check.data?.messageKey ?? "")),
+      ),
+    }))
+    .filter((v) => v.nodes.length > 0);
+  const problems = [...violations, ...unsure].map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" | ")}`);
   expect(problems, where).toEqual([]);
   const extra = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

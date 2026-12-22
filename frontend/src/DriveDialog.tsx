@@ -2,7 +2,14 @@ import { type FormEvent, useId, useState } from "react";
 import { api, type Drive, type DriveType } from "./api";
 import { Dialog } from "./Dialog";
 import { Field, useFocusOnError } from "./Field";
-import { driveName, errorWords, modelName, offsetListUrl, showOffset, typeWords } from "./words";
+import {
+  errorWords,
+  modelName,
+  offsetListUrl,
+  showOffset,
+  stateHelp,
+  typeWords,
+} from "./words";
 
 const LIMIT = 5000;
 
@@ -15,7 +22,39 @@ export function parseOffset(text: string): number | null | undefined {
   return Math.abs(value) <= LIMIT ? value : undefined;
 }
 
-export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => void }) {
+/** What gwhipper knows about the hardware. */
+export function DriveDetails({ drive, inCard }: { drive: Drive; inCard?: boolean }) {
+  const details = [
+    ["Model", modelName(drive)],
+    ["Serial number", drive.serial ?? "None reported"],
+    ["Device", drive.device ?? "Not connected"],
+  ];
+  if (inCard) {
+    if (!drive.name) details.shift(); // The card is already titled with the model.
+    const offset = drive.read_offset;
+    details.push(["Read offset", offset === null ? "Not set" : showOffset(offset)]);
+  }
+  return (
+    <dl>
+      {details.map(([term, value]) => (
+        <div key={term}>
+          <dt>{term}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function DriveDialog({
+  drive,
+  name: shownName,
+  onClose,
+}: {
+  drive: Drive;
+  name: string;
+  onClose: () => void;
+}) {
   const [name, setName] = useState(drive.name);
   const [location, setLocation] = useState(drive.location);
   const [type, setType] = useState<DriveType | "">(drive.type ?? "");
@@ -45,7 +84,7 @@ export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => v
     event.preventDefault();
     const readOffset = parseOffset(offset);
     if (readOffset === undefined) {
-      setOffsetError({ text: "Enter a whole number, such as +6 or -102." });
+      setOffsetError({ text: "Enter a whole number with its plus or minus sign, such as +6 or -102." });
       return;
     }
     setOffsetError(null);
@@ -55,7 +94,9 @@ export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => v
   }
 
   return (
-    <Dialog title={`Set up ${driveName(drive)}`} onClose={onClose}>
+    <Dialog title={drive.needs_setup ? `Set up ${shownName}` : `Settings for ${shownName}`} onClose={onClose}>
+      {stateHelp[drive.state] && <p>{stateHelp[drive.state]}</p>}
+      <DriveDetails drive={drive} />
       <form ref={form} onSubmit={submit} noValidate>
         <Field
           label="Read offset"
@@ -66,7 +107,8 @@ export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => v
               <a href={offsetListUrl} target="_blank" rel="noreferrer">
                 AccurateRip's list of drive offsets (opens in a new tab)
               </a>
-              , then enter the number shown there.
+              . Enter the number exactly as shown there, <strong>including the plus or minus sign</strong>,
+              such as +6 or -102. A number without a sign counts as plus.
             </>
           }
           error={offsetError?.text}
@@ -84,7 +126,7 @@ export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => v
         />
         <Field
           label="Location (optional)"
-          hint="Where to find it, such as “Rack 2, top left”."
+          hint="Where it is on the machine, such as “top left”."
           value={location}
           onChange={(e) => setLocation(e.target.value)}
           maxLength={100}
@@ -120,7 +162,7 @@ export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => v
           )}
         </div>
         {confirming && (
-          <div className="card" role="alert">
+          <div className="confirm" role="alert">
             <p>
               Remove this drive and forget its settings? If it's still connected, it will be listed
               again as a new drive.
