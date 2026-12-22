@@ -14,3 +14,14 @@ skills-lock.json
 !.env.example
 gwhipper.sh
 /private/
+
+# Build output and caches
+__pycache__/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+dist/
+test-results/
+playwright-report/

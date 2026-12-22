@@ -1,0 +1,96 @@
+"""Keeps an up-to-date picture of every drive and tells listeners about changes."""
+
+import asyncio
+import logging
+
+from gwhipper.drives.detector import Detector
+from gwhipper.drives.model import (
+    DriveSettings,
+    DriveState,
+    DriveView,
+    identify,
+)
+from gwhipper.drives.store import DriveStore
+
+log = logging.getLogger(__name__)
+
+
+class DriveMonitor:
+    def __init__(
+        self, detector: Detector, store: DriveStore, interval: float = 2.0
+    ) -> None:
+        self._detector = detector
+        self._store = store
+        self._interval = interval
+        self._changed = asyncio.Condition()
+        self._refreshing = asyncio.Lock()
+        self.drives: list[DriveView] = []
+        self.version = 0
+
+    async def run(self) -> None:
+        while True:
+            try:
+                await self.refresh()
+            except Exception:
+                log.exception("Checking the drives failed. Trying again shortly.")
+            await asyncio.sleep(self._interval)
+
+    async def refresh(self) -> None:
+        async with self._refreshing:
+            drives = await asyncio.to_thread(self._look)
+            if drives == self.drives and self.version:
+                return
+            async with self._changed:
+                self.drives = drives
+                self.version += 1
+                self._changed.notify_all()
+
+    async def wait_for_change(self, seen: int, timeout: float) -> bool:
+        """Wait until there is something newer than `seen`, or time runs out."""
+        try:
+            async with asyncio.timeout(timeout), self._changed:
+                await self._changed.wait_for(lambda: self.version != seen)
+            return True
+        except TimeoutError:
+            return False
+
+    def get(self, drive_id: str) -> DriveView | None:
+        return next((d for d in self.drives if d.id == drive_id), None)
+
+    def _look(self) -> list[DriveView]:
+        saved = self._store.all()
+        connected = identify(self._detector.detect(), saved)
+        views = []
+        for drive in saved:
+            now = connected.pop(drive.id, None)
+            source = now or drive
+            views.append(
+                DriveView(
+                    id=drive.id,
+                    device=now.device if now else None,
+                    vendor=source.vendor,
+                    model=source.model,
+                    revision=source.revision,
+                    serial=source.serial,
+                    port=source.port,
+                    state=now.state if now else DriveState.NOT_CONNECTED,
+                    settings=drive.settings,
+                    saved=True,
+                )
+            )
+        for drive_id, new in connected.items():
+            views.append(
+                DriveView(
+                    id=drive_id,
+                    device=new.device,
+                    vendor=new.vendor,
+                    model=new.model,
+                    revision=new.revision,
+                    serial=new.serial,
+                    port=new.port,
+                    state=new.state,
+                    settings=DriveSettings(),
+                    saved=False,
+                )
+            )
+        return views
