@@ -107,7 +107,7 @@ class Folders:
         return name
 
     def keep(self, folder: str, incomplete: bool) -> str:
-        """Move a failed rip to the finished folder. Its name says if tracks are missing."""
+        """Move a failed rip to the finished folder, marked if tracks are missing."""
         source = self._inside_failed(folder)
         mark = " (incomplete)" if incomplete else ""
         name = self._move(source, self.finished, source.parent.name, mark)
