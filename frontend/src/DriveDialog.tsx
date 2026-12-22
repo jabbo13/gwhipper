@@ -84,7 +84,7 @@ export function DriveDialog({
     event.preventDefault();
     const readOffset = parseOffset(offset);
     if (readOffset === undefined) {
-      setOffsetError({ text: "Enter a whole number, such as +6 or -102." });
+      setOffsetError({ text: "Enter a whole number with its plus or minus sign, such as +6 or -102." });
       return;
     }
     setOffsetError(null);
@@ -107,7 +107,8 @@ export function DriveDialog({
               <a href={offsetListUrl} target="_blank" rel="noreferrer">
                 AccurateRip's list of drive offsets (opens in a new tab)
               </a>
-              , then enter the number shown there.
+              . Enter the number exactly as shown there, <strong>including the plus or minus sign</strong>,
+              such as +6 or -102. A number without a sign counts as plus.
             </>
           }
           error={offsetError?.text}

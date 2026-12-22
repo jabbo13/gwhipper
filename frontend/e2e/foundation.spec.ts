@@ -89,7 +89,7 @@ test("setting up one of two identical drives, then unplugging it", async ({ sign
   await dialog.getByLabel("Read offset").fill("six");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByLabel("Read offset")).toBeFocused();
-  await expect(dialog.getByText("Enter a whole number, such as +6 or -102.")).toBeVisible();
+  await expect(dialog.getByText("Enter a whole number with its plus or minus sign")).toBeVisible();
 
   await dialog.getByLabel("Read offset").fill("+6");
   await dialog.getByLabel("Name (optional)").fill("Top drive");
@@ -114,6 +114,14 @@ test("setting up one of two identical drives, then unplugging it", async ({ sign
 
   await page.getByRole("button", { name: "Drive settings for Top drive" }).click();
   await expect(dialog.getByLabel("Read offset")).toHaveValue("+6");
+  // The sign is kept, and a number without one counts as plus.
+  for (const [typed, shown] of [["-102", "-102"], ["48", "+48"]] as const) {
+    await dialog.getByLabel("Read offset").fill(typed);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "Drive settings for Top drive" }).click();
+    await expect(dialog.getByLabel("Read offset")).toHaveValue(shown);
+  }
   await dialog.getByRole("button", { name: "Remove drive…" }).click();
   await expectAccessible(page, "confirming removal");
   await dialog.getByRole("button", { name: "Remove drive", exact: true }).click();

@@ -93,7 +93,7 @@ Not discussed with the maintainer one by one. All are easy to change.
 
 | Topic | Choice |
 |---|---|
-| Read offset | Whole numbers from -5000 to +5000. It can be left empty, and the drive then still needs setup |
+| Read offset | Whole numbers from -5000 to +5000. The screen asks for the plus or minus sign, and a number without one counts as plus. It can be left empty, and the drive then still needs setup |
 | Changing the password | Signs out every other browser within about 5 seconds |
 | Mistyped Docker settings | gwhipper refuses to start and names the setting, rather than guessing |
 | Identical serial numbers | If two connected drives report the same one, they are told apart by port |
