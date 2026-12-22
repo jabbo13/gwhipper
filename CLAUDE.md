@@ -3,7 +3,7 @@
 "Guided Whipper", an unofficial web interface for the whipper CD ripper. One
 Docker container, for anyone with a Linux machine and a CD drive.
 
-Status: setup. No application code exists yet.
+Status: milestone 1. No application code exists yet.
 
 ## Working with the maintainer
 
@@ -32,7 +32,8 @@ Status: setup. No application code exists yet.
 ## Design decisions
 
 - Stack: Python and FastAPI, React with TypeScript and Vite, SQLite,
-  server-sent events, current Debian base image, pinned whipper version.
+  server-sent events, current Debian base image, pinned unreleased whipper (see
+  `docs/adr/0001-use-a-pinned-unreleased-whipper.md`).
 - Only `backend/gwhipper/whipper/` talks to whipper.
 - Each rip gets its own temporary whipper settings file, because whipper stores
   drive settings by make, model and firmware, so identical drives collide.
