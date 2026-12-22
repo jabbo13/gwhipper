@@ -2,7 +2,15 @@ import { type FormEvent, useId, useState } from "react";
 import { api, type Drive, type DriveType } from "./api";
 import { Dialog } from "./Dialog";
 import { Field, useFocusOnError } from "./Field";
-import { driveName, errorWords, modelName, offsetListUrl, showOffset, typeWords } from "./words";
+import {
+  driveName,
+  errorWords,
+  modelName,
+  offsetListUrl,
+  showOffset,
+  stateHelp,
+  typeWords,
+} from "./words";
 
 const LIMIT = 5000;
 
@@ -13,6 +21,29 @@ export function parseOffset(text: string): number | null | undefined {
   if (!/^[+-]?\d{1,4}$/.test(plain)) return undefined;
   const value = Number(plain);
   return Math.abs(value) <= LIMIT ? value : undefined;
+}
+
+/** What gwhipper knows about the hardware. */
+export function DriveDetails({ drive, withOffset }: { drive: Drive; withOffset?: boolean }) {
+  const details = [
+    ["Model", modelName(drive)],
+    ["Serial number", drive.serial ?? "None reported"],
+    ["Device", drive.device ?? "Not connected"],
+  ];
+  if (withOffset) {
+    const offset = drive.read_offset;
+    details.push(["Read offset", offset === null ? "Not set" : showOffset(offset)]);
+  }
+  return (
+    <dl>
+      {details.map(([term, value]) => (
+        <div key={term}>
+          <dt>{term}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => void }) {
@@ -55,7 +86,9 @@ export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => v
   }
 
   return (
-    <Dialog title={`Set up ${driveName(drive)}`} onClose={onClose}>
+    <Dialog title={`${drive.needs_setup ? "Set up" : "Edit"} ${driveName(drive)}`} onClose={onClose}>
+      {stateHelp[drive.state] && <p>{stateHelp[drive.state]}</p>}
+      <DriveDetails drive={drive} />
       <form ref={form} onSubmit={submit} noValidate>
         <Field
           label="Read offset"
@@ -120,7 +153,7 @@ export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => v
           )}
         </div>
         {confirming && (
-          <div className="card" role="alert">
+          <div className="confirm" role="alert">
             <p>
               Remove this drive and forget its settings? If it's still connected, it will be listed
               again as a new drive.

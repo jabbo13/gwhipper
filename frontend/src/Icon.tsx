@@ -1,0 +1,21 @@
+const paths = {
+  drives: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 6.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z",
+  settings: "M4 7h9m4 0h3M4 17h3m4 0h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z",
+  signOut: "M14 4H6v16h8M10 12h10m-4-4 4 4-4 4",
+  warning: "M12 4 2.8 20h18.4L12 4Zm0 6v4.5m0 2.7v.1",
+  eject: "M12 6 5.5 13.5h13L12 6ZM5.5 18h13",
+  unplugged: "M9 3v4m6-4v4M7 7h10v4a5 5 0 0 1-10 0V7Zm5 9v5",
+  locked: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  cross: "m6 6 12 12M18 6 6 18",
+};
+
+export type IconName = keyof typeof paths;
+
+/** Decoration only. The words next to it carry the meaning. */
+export function Icon({ name }: { name: IconName }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={paths[name]} />
+    </svg>
+  );
+}

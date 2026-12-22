@@ -57,7 +57,8 @@ test("first-time setup, signing out and signing in, by keyboard only", async ({
 test("every drive status is shown in words, live, and announced", async ({ signedIn: page }) => {
   const drive = card(page, "SIMULAT DVD-RW TOWER 24");
   await expect(drive.getByText("No disc")).toBeVisible();
-  await expect(drive.getByText("Needs setup.")).toBeVisible();
+  await expect(drive.getByText("Needs setup")).toBeVisible();
+  await expect(page.getByText("3 drives need you:")).toBeVisible();
   for (const [action, words] of [
     ["insert", "Disc ready"],
     ["insert-data", "Not an audio CD"],
@@ -98,9 +99,8 @@ test("setting up one of two identical drives, then unplugging it", async ({ sign
   await expect(dialog).toBeHidden();
 
   const top = card(page, "Top drive");
-  await expect(top.getByText("+6")).toBeVisible();
   await expect(top.getByText("Rack 2, top left")).toBeVisible();
-  await expect(top.getByText("Needs setup.")).toBeHidden();
+  await expect(top.getByText("Needs setup")).toBeHidden();
   // Its identical twin is untouched.
   await expect(card(page, "SIMULAT BD-RE SLIM 10")).toHaveCount(1);
 
@@ -162,6 +162,7 @@ test("changing the password signs out other browsers", async ({
   await other.getByRole("button", { name: "Sign in" }).click();
   await expect(other.getByRole("heading", { name: "Drives", level: 1 })).toBeVisible();
 
+  await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Change password" }).click();
   const dialog = page.getByRole("dialog");
   await expectAccessible(page, "change password");
@@ -172,7 +173,7 @@ test("changing the password signs out other browsers", async ({
   await expect(dialog).toBeHidden();
 
   await expect(other.getByRole("heading", { name: "Sign in" })).toBeVisible({ timeout: 12_000 });
-  await expect(page.getByRole("heading", { name: "Drives", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await other.close();
 });
 

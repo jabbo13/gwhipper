@@ -1,5 +1,6 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { api } from "./api";
+import { Disc } from "./Disc";
 import { Field, PageHeading, useFocusOnError } from "./Field";
 import { errorWords } from "./words";
 
@@ -13,6 +14,19 @@ export function passwordErrors(password: string, repeat: string, min: number): S
   if (password.length < min) return { password: `Use at least ${min} characters.` };
   if (password !== repeat) return { repeat: "The two passwords don't match." };
   return {};
+}
+
+/** The frame around the pages for people who aren't signed in. */
+export function Welcome({ children }: { children: ReactNode }) {
+  return (
+    <div className="welcome">
+      <header>
+        <span className="brand">gwhipper</span>
+        <Disc state="disc_ready" />
+      </header>
+      <main>{children}</main>
+    </div>
+  );
 }
 
 export function SetupPage({ minPassword, onDone }: { minPassword: number; onDone: () => void }) {
@@ -41,7 +55,7 @@ export function SetupPage({ minPassword, onDone }: { minPassword: number; onDone
   }
 
   return (
-    <main className="narrow">
+    <Welcome>
       <PageHeading>Set up gwhipper</PageHeading>
       <p>
         Choose the password that you'll use to sign in. The setup code proves that this is your
@@ -86,7 +100,7 @@ export function SetupPage({ minPassword, onDone }: { minPassword: number; onDone
           Finish setup
         </button>
       </form>
-    </main>
+    </Welcome>
   );
 }
 
@@ -110,7 +124,7 @@ export function SignInPage({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <main className="narrow">
+    <Welcome>
       <PageHeading>Sign in</PageHeading>
       <form ref={form} onSubmit={submit} noValidate>
         <Field
@@ -136,7 +150,7 @@ export function SignInPage({ onDone }: { onDone: () => void }) {
           gwhipper's log will then show a new setup code. Your drives and settings aren't affected.
         </p>
       </details>
-    </main>
+    </Welcome>
   );
 }
 

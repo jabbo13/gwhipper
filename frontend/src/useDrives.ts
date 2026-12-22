@@ -10,7 +10,7 @@ function describeChanges(before: Drive[], after: Drive[]): string {
     const previous = old.get(drive.id);
     if (!previous) return [`${driveName(drive)}: new drive found.`];
     if (previous.state === drive.state) return [];
-    return [`${driveName(drive)}: ${stateWords[drive.state].label}.`];
+    return [`${driveName(drive)}: ${stateWords[drive.state]}.`];
   });
   const gone = before
     .filter((d) => !now.has(d.id))

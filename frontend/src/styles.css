@@ -1,182 +1,840 @@
-/* Plain on purpose. The real design is chosen in milestone 3. */
+/* The design is described in DESIGN.md. Dark is the default theme. */
 :root {
-  color-scheme: light dark;
-  --page: light-dark(#f4f5f7, #15181c);
-  --card: light-dark(#ffffff, #1f242a);
-  --text: light-dark(#1b1f24, #eceff2);
-  --quiet: light-dark(#4a535e, #b4bdc7);
-  --line: light-dark(#76808c, #808b97);
-  --action: light-dark(#1f5fa8, #8fc1f5);
-  --on-action: light-dark(#ffffff, #10151b);
-  --bad: light-dark(#a3231c, #ffb0a8);
-  --notice: light-dark(#fff3cf, #3d3310);
-  font: 100%/1.5 system-ui, sans-serif;
+  color-scheme: dark;
+  --page: light-dark(#f3f0f8, #302342);
+  --card: light-dark(#ffffff, #433257);
+  --well: light-dark(#eae4f2, #302342);
+  --text: light-dark(#28163a, #f8f4fc);
+  --quiet: light-dark(#5d4971, #d0c1df);
+  --line: light-dark(#d2c6e0, #5f4b77);
+  --edge: light-dark(#836d99, #ab95c4);
+  --accent: light-dark(#6b3b9a, #c39bf5);
+  --on-accent: light-dark(#ffffff, #24143a);
+  --ring: light-dark(#c6b5d8, #6d5487);
+  --bad: light-dark(#a3182f, #ffb4bb);
+  --rail: light-dark(#3a1b52, #241935);
+  --rail-chosen: light-dark(#5e3a7e, #543d6e);
+  --rail-quiet: #dccdea;
+  --focus: var(--text);
+  accent-color: var(--accent);
+  font: 100%/1.45 "Archivo Variable", system-ui, sans-serif;
+  scrollbar-color: var(--edge) transparent;
 }
-* {
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="device"] {
+  color-scheme: light dark;
+}
+
+/* The highlight: background, text, ring and disc. Checked for contrast in e2e. */
+:root,
+[data-highlight="yellow"] {
+  --hot: #ffd54a;
+  --on-hot: #2b2000;
+  --hot-ring: #a07c0c;
+  --hot-well: #ffedb0;
+}
+[data-highlight="orange"] {
+  --hot: #ffac7d;
+  --on-hot: #2f1007;
+  --hot-ring: #b45322;
+  --hot-well: #ffd9c4;
+}
+[data-highlight="lime"] {
+  --hot: #c5e65c;
+  --on-hot: #1b2600;
+  --hot-ring: #66800f;
+  --hot-well: #e7f6b9;
+}
+[data-highlight="mint"] {
+  --hot: #72dfc0;
+  --on-hot: #04291f;
+  --hot-ring: #1c7d63;
+  --hot-well: #c9f5e8;
+}
+[data-highlight="pink"] {
+  --hot: #ff9dbb;
+  --on-hot: #36071a;
+  --hot-ring: #b83c66;
+  --hot-well: #ffd9e5;
+}
+
+*,
+::before,
+::after {
   box-sizing: border-box;
 }
 body {
   margin: 0;
+  min-height: 100vh;
   background: var(--page);
   color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
-header,
-main {
-  max-width: 70rem;
-  margin-inline: auto;
-  padding: 1rem;
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
 }
-main.narrow {
-  max-width: 32rem;
-}
-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-.brand {
-  font-weight: 700;
+h1,
+h2,
+legend {
+  line-height: 1.2;
+  text-wrap: balance;
 }
 h1 {
   font-size: 1.75rem;
+  margin: 0 0 1rem;
 }
 h1:focus {
   outline: none;
 }
 h2 {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   margin: 0;
+}
+p {
+  margin: 0;
+}
+p,
+h2,
+dd,
+option {
   overflow-wrap: anywhere;
 }
-a {
-  color: var(--action);
+a,
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.2em;
+}
+a:hover,
+.link:hover {
+  text-decoration-thickness: 0.16em;
 }
 :focus-visible {
-  outline: 3px solid var(--action);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+.quiet,
+.hint,
+dt {
+  color: var(--quiet);
+}
+.icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.brand {
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+
+/* Buttons and boxes */
 button,
 input,
 select {
   font: inherit;
   color: inherit;
   min-height: 2.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
-  background: var(--card);
-  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+  background: transparent;
+  padding: 0.5rem 1rem;
 }
 button {
+  font-weight: 600;
   cursor: pointer;
+}
+button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 button:disabled {
   cursor: progress;
   opacity: 0.6;
 }
 button.primary {
-  background: var(--action);
-  border-color: var(--action);
-  color: var(--on-action);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+button.primary:hover {
+  background: color-mix(in srgb, var(--accent) 85%, var(--text));
+}
+button.link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.125rem;
+  background: none;
+  font-weight: inherit;
+  text-align: start;
+}
+input:not([type="radio"]),
+select {
+  background: var(--well);
+}
+option {
+  background: var(--card);
 }
 .field {
-  margin-block: 1rem;
+  margin-block: 1.25rem;
 }
-.field label {
-  font-weight: 600;
+.field label,
+legend {
+  font-weight: 650;
 }
 .field input,
 .field select {
   display: block;
   width: 100%;
-  margin-top: 0.25rem;
+  margin-top: 0.375rem;
 }
 [aria-invalid="true"] {
   border: 2px solid var(--bad);
 }
-.hint,
-dt {
-  color: var(--quiet);
-}
 .error {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
   color: var(--bad);
   font-weight: 600;
-}
-.notice {
-  max-width: 68rem;
-  margin: 0.5rem auto;
-  padding: 0.75rem 1rem;
-  background: var(--notice);
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.card,
-dialog {
-  background: var(--card);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  padding: 1rem;
-}
-.drives {
-  list-style: none;
-  margin: 0 0 1rem;
-  padding: 0;
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
-}
-.drives .card {
-  height: 100%;
-}
-.state-not_connected {
-  border-style: dashed;
-  background: var(--page);
-  color: var(--quiet);
-}
-.state {
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-.symbol {
-  display: inline-block;
-  width: 1.5em;
-}
-dl > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.5rem;
-}
-dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-dialog {
-  width: min(36rem, calc(100vw - 2rem));
-}
-dialog::backdrop {
-  background: rgb(0 0 0 / 0.5);
+  gap: 0.625rem;
 }
 details {
-  margin-top: 1rem;
+  margin-top: 1.5rem;
 }
 summary {
   cursor: pointer;
   padding-block: 0.5rem;
+  font-weight: 600;
 }
 pre {
   overflow-x: auto;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--well);
 }
+dl {
+  margin: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+dl > div {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 0 0.75rem;
+  padding-block: 0.375rem;
+  border-bottom: 1px solid var(--line);
+}
+dd {
+  margin: 0;
+}
+
+/* The frame: navigation at the side, or along the top on a phone */
+.shell {
+  display: grid;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+.rail {
+  background: var(--rail);
+  color: #fff;
+  --focus: #fff;
+}
+.rail-inside {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  padding: 1.625rem 0.875rem;
+  overflow-y: auto;
+}
+.rail .brand {
+  padding-inline: 0.875rem;
+}
+.rail nav {
+  display: grid;
+  gap: 0.25rem;
+}
+.rail button {
+  margin-top: auto;
+}
+.rail-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--rail-quiet);
+  font-weight: 500;
+  text-decoration: none;
+}
+.rail-item:hover {
+  color: #fff;
+}
+.rail-item[aria-current] {
+  background: var(--rail-chosen);
+  color: #fff;
+  font-weight: 650;
+}
+.shell > main {
+  container: page / inline-size;
+  padding: 1.75rem 2.25rem 2.5rem;
+}
+
+/* Drives */
+.summary {
+  margin-bottom: 1.375rem;
+}
+/* Names are cut short rather than wrapped. Each card has its full name. */
+.headline {
+  display: flex;
+  gap: 0 0.75rem;
+  white-space: nowrap;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.headline .link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.headline .link:focus-visible {
+  outline-offset: -3px;
+}
+.offline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+.notice {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+}
+.drives {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 1rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.count-1 {
+  grid-template-columns: 1fr;
+}
+.count-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.count-3,
+.count-5,
+.count-6 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.card {
+  --surface: var(--card);
+  --disc: 9.25rem;
+  height: 100%;
+  min-height: 24.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.125rem;
+  /* Seen in Windows' high contrast themes, where backgrounds disappear. */
+  border: 2px solid transparent;
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+.card-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.card h2,
+.name {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.where {
+  font-size: 0.9375rem;
+}
+.main-words {
+  margin-block: 0.375rem 0.125rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.card-text > button {
+  margin-top: auto;
+}
+.card-text > button:not(.primary) {
+  border-color: var(--ring);
+}
+.card-text > :has(+ button) {
+  margin-bottom: 0.75rem;
+}
+.needs-you {
+  --ring: var(--hot-ring);
+  --well: var(--hot-well);
+  --quiet: var(--on-hot);
+  --edge: var(--on-hot);
+  --line: var(--hot-ring);
+  --accent: var(--on-hot);
+  --on-accent: #fff;
+  --surface: var(--hot);
+  color: var(--on-hot);
+  border-color: light-dark(var(--on-hot), transparent);
+}
+.needs-you :focus-visible {
+  outline-color: var(--on-hot);
+}
+.needs-you button.primary:hover {
+  background: color-mix(in srgb, var(--on-hot) 85%, #fff);
+}
+.problem {
+  border-color: var(--bad);
+  --ring: var(--bad);
+}
+.problem .main-words,
+.problem .disc {
+  color: var(--bad);
+}
+.away {
+  --surface: var(--page);
+  border: 2px dashed var(--ring);
+}
+
+/* With one or two drives there is room to put the words beside the disc. */
+.count-1 .card,
+.count-2 .card,
+.empty {
+  --disc: 13rem;
+  flex-direction: row;
+  align-items: center;
+  gap: 1.75rem;
+  min-height: 19rem;
+  padding: 1.75rem;
+}
+.count-1 .card {
+  --disc: 22rem;
+  gap: 3rem;
+  padding: 2.25rem;
+}
+.count-1 .card-text {
+  max-width: 30rem;
+}
+.count-1 .main-words {
+  font-size: 2rem;
+}
+.count-1 button {
+  align-self: start;
+  margin-top: 0.5rem;
+}
+.count-2 .card-text {
+  align-self: stretch;
+}
+.empty {
+  max-width: 48rem;
+}
+.empty h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.375rem;
+}
+@container page (width < 60rem) {
+  .drives {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .count-1 {
+    grid-template-columns: 1fr;
+  }
+  .count-1 .card {
+    --disc: 15rem;
+    gap: 2rem;
+  }
+  .count-2,
+  .count-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .count-2 .card {
+    --disc: 9.25rem;
+    gap: 1.25rem;
+    padding: 1.25rem;
+  }
+}
+@container page (width < 46rem) {
+  .drives:not(.count-1) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .count-2 .card {
+    flex-direction: column;
+    min-height: 24.5rem;
+  }
+}
+@container page (width < 34rem) {
+  .drives:not(.count-1) {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  .drives .card,
+  .empty {
+    --disc: 6rem;
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+    min-height: 13rem;
+    padding: 1rem;
+  }
+  .drives .card-text {
+    align-self: stretch;
+  }
+  .count-1 .card {
+    --disc: 10rem;
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+@container page (width < 20rem) {
+  .drives .card,
+  .empty {
+    --disc: 4.5rem;
+    min-height: 15rem;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+  .count-1 dl > div {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The disc */
+.disc {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: var(--disc, 9.25rem);
+  aspect-ratio: 1;
+}
+.disc > svg:first-child {
+  display: block;
+  width: 100%;
+}
+.disc > .icon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 34%;
+  height: 34%;
+  stroke-width: 1.5;
+}
+.ring {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 8;
+}
+.face {
+  fill: var(--well);
+}
+.hub {
+  fill: var(--ring);
+}
+.shine {
+  fill: #fff;
+  opacity: 0.28;
+}
+.disc-disc_ready .face {
+  fill: var(--accent);
+}
+.disc-reading .face,
+.disc-not_audio .face {
+  fill: var(--ring);
+}
+.disc-disc_ready .hub,
+.disc-reading .hub {
+  fill: var(--surface);
+}
+.disc-not_audio .icon {
+  color: #fff;
+}
+.disc-not_connected .ring {
+  stroke-dasharray: 3 2;
+}
+.disc-reading .ring {
+  stroke: var(--accent);
+  stroke-dasharray: 22 3;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .disc-reading .ring {
+    animation: turn 2.4s linear infinite;
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+}
+
+.demo {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+.demo .field {
+  max-width: 30rem;
+}
+.demo > button {
+  margin-top: 0.625rem;
+}
+
+/* Settings */
+.settings h1 {
+  margin-bottom: 1.75rem;
+}
+.settings {
+  max-width: 48rem;
+}
+.settings section + section {
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+.settings section > button {
+  margin-top: 1rem;
+}
+fieldset {
+  min-width: 0;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0;
+  font-size: 1.0625rem;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 0.625rem;
+}
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3rem;
+  padding: 0.5rem 1.125rem 0.5rem 0.875rem;
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--card);
+  font-weight: 600;
+  cursor: pointer;
+}
+.choices label:has(:checked) {
+  border-color: var(--text);
+}
+.choices label:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.choices input {
+  width: 1.125rem;
+  height: 1.125rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+  outline: none;
+}
+.choices input:checked {
+  border: 0.3125rem solid var(--accent);
+  background: var(--card);
+}
+.swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--on-hot);
+  border-radius: 50%;
+  background: var(--hot);
+  forced-color-adjust: none;
+}
+figure {
+  margin: 1.75rem 0 0;
+}
+figcaption {
+  margin-bottom: 0.625rem;
+  font-weight: 650;
+}
+figure .card {
+  --disc: 7rem;
+  max-width: 24rem;
+  min-height: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 1.125rem;
+}
+.save-note {
+  min-height: 1.5rem;
+  margin-top: 0.75rem;
+}
+
+/* Setup and sign-in */
+.welcome {
+  display: grid;
+  grid-template-columns: minmax(18rem, 2fr) 3fr;
+  min-height: 100vh;
+}
+.welcome header {
+  position: relative;
+  overflow: hidden;
+  padding: 1.75rem 2rem;
+  background: var(--rail);
+  color: #fff;
+  --surface: var(--rail);
+  --accent: #c39bf5;
+  --ring: #6d5487;
+}
+.welcome .disc {
+  position: absolute;
+  top: 5.5rem;
+  right: 12%;
+  width: min(44rem, 100vh - 7.5rem);
+}
+.welcome .brand {
+  position: relative;
+  z-index: 1;
+  font-size: 1.5rem;
+}
+.welcome main {
+  align-self: center;
+  width: 100%;
+  max-width: 34rem;
+  padding: 2.5rem 3rem;
+}
+
+dialog {
+  width: min(38rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.75rem;
+  background: var(--card);
+  color: var(--text);
+}
+dialog > h2 {
+  margin-bottom: 0.75rem;
+}
+dialog::backdrop {
+  background: rgb(18 8 28 / 0.65);
+}
+.confirm {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border: 2px solid var(--bad);
+  border-radius: 0.5rem;
+}
+.confirm .actions {
+  margin-top: 0.875rem;
+}
+
+@media (width < 48rem) {
+  .shell {
+    display: block;
+  }
+  .rail-inside {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0.375rem 0.5rem;
+  }
+  .rail .brand {
+    margin-inline-end: auto;
+    padding-inline: 0.375rem;
+    font-size: 1.125rem;
+  }
+  .rail nav {
+    display: flex;
+    gap: 0.125rem;
+  }
+  .rail button {
+    margin: 0;
+  }
+  .rail-item {
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.375rem 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+  }
+  .shell > main {
+    padding: 1.125rem 1rem 2rem;
+  }
+  .headline {
+    flex-wrap: wrap;
+    align-content: start;
+    min-height: 2.5em;
+    font-size: 1.25rem;
+  }
+  .headline > p {
+    flex-basis: 100%;
+  }
+  .headline .link {
+    flex: 0 1 auto;
+    max-width: calc((100% - 1.5rem) / 3);
+  }
+  .headline .link:nth-last-child(1):nth-child(2) {
+    max-width: 100%;
+  }
+  .headline .link:nth-child(2):nth-last-child(2),
+  .headline .link:nth-child(3):nth-last-child(1) {
+    max-width: calc((100% - 0.75rem) / 2);
+  }
+  .welcome {
+    display: block;
+  }
+  .welcome header {
+    height: 6.5rem;
+    padding: 1.125rem 1.25rem;
+  }
+  .welcome .disc {
+    top: 0;
+    right: -3rem;
+    width: 13rem;
+  }
+  .welcome main {
+    padding: 1.5rem 1.25rem 2.5rem;
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;

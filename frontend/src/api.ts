@@ -31,12 +31,21 @@ export interface Drive extends DriveSettings {
   needs_setup: boolean;
 }
 
+export type Theme = "dark" | "light" | "device";
+export type Highlight = "yellow" | "orange" | "lime" | "mint" | "pink";
+
+export interface Appearance {
+  theme: Theme;
+  highlight: Highlight;
+}
+
 export interface Status {
   setup_needed: boolean;
   signed_in: boolean;
   login_disabled: boolean;
   simulated: boolean;
   min_password: number;
+  appearance: Appearance;
 }
 
 export type SimulatedAction = "insert" | "insert-data" | "open" | "close" | "unplug" | "plug";
@@ -78,6 +87,7 @@ export const api = {
   signOut: () => request<void>("POST", "/sign-out"),
   changePassword: (current: string, next: string) =>
     request<void>("POST", "/password", { current, new: next }),
+  saveAppearance: (appearance: Appearance) => request<void>("PUT", "/appearance", appearance),
   saveDrive: (id: string, settings: DriveSettings) =>
     request<Drive>("PUT", `/drives/${id}`, settings),
   removeDrive: (id: string) => request<void>("DELETE", `/drives/${id}`),

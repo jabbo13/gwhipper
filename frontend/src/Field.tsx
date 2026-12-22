@@ -1,4 +1,5 @@
 import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useRef } from "react";
+import { Icon } from "./Icon";
 
 interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -26,8 +27,8 @@ export function Field({ label, hint, error, ...input }: FieldProps) {
       />
       {error && (
         <div className="error" id={`${id}-error`}>
-          <span aria-hidden="true">⚠ </span>
-          {error}
+          <Icon name="warning" />
+          <span>{error}</span>
         </div>
       )}
     </div>
@@ -35,14 +36,14 @@ export function Field({ label, hint, error, ...input }: FieldProps) {
 }
 
 /** A page's main heading. It takes the focus, so screen readers read it out. */
-export function PageHeading({ children }: { children: string }) {
+export function PageHeading({ children, hidden }: { children: string; hidden?: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     document.title = `${children} - gwhipper`;
     heading.current?.focus();
   }, [children]);
   return (
-    <h1 ref={heading} tabIndex={-1}>
+    <h1 ref={heading} tabIndex={-1} className={hidden ? "visually-hidden" : undefined}>
       {children}
     </h1>
   );

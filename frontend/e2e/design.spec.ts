@@ -1,0 +1,134 @@
+import type { Page } from "@playwright/test";
+import { expect, expectAccessible, Server, test } from "./fixtures";
+
+/** Puts drives in every state, over the same address the page uses. */
+async function prepare(page: Page, url: string): Promise<void> {
+  const drives = await (await page.request.get(`${url}/api/drives`)).json();
+  for (const [n, action] of ["insert", "insert-data", "open"].entries()) {
+    await page.request.post(`${url}/api/simulation/SIM000${n}/${action}`);
+    if (n === 2) break;
+    const settings = { name: `Drive ${n + 1}`, location: "", type: null, read_offset: 6 };
+    await page.request.put(`${url}/api/drives/${drives[n].id}`, { data: settings });
+  }
+}
+
+const places = (page: Page) =>
+  page.getByRole("article").evaluateAll((cards) =>
+    cards.map((card) => {
+      const { x, y, width, height } = card.getBoundingClientRect();
+      return [card.id, x, Math.round(y + window.scrollY), width, height].join(" ");
+    }),
+  );
+
+test("cards never move or change size when a drive changes or is saved", async ({
+  signedIn: page,
+  server,
+}) => {
+  const before = await places(page);
+  await page.getByRole("button", { name: /^Set up/ }).last().click();
+  await page.getByLabel("Read offset").fill("+6");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("2 drives need you:")).toBeVisible();
+  expect(await places(page)).toEqual(before);
+
+  const last = page.getByRole("article").last();
+  for (const [action, words] of [
+    ["insert", "Disc ready"],
+    ["insert-data", "Not an audio CD"],
+    ["open", "Tray open"],
+    ["unplug", "Not connected"],
+  ] as const) {
+    await page.request.post(`${server.url}/api/simulation/SIM0002/${action}`);
+    await expect(last.getByText(words, { exact: true })).toBeVisible();
+    expect(await places(page), words).toEqual(before);
+  }
+
+  await server.stop();
+  await expect(page.getByText("Connection lost. Reconnecting…")).toBeVisible();
+  expect(await places(page), "connection lost").toEqual(before);
+});
+
+test("the summary leads to the drive that needs someone", async ({ signedIn: page, server }) => {
+  await prepare(page, server.url);
+  await expect(page.getByText("2 drives need you:")).toBeVisible();
+  await page.getByRole("button", { name: "Drive 2", exact: true }).click();
+  await expect(page.getByRole("article", { name: "Drive 2" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Edit Drive 2" })).toBeFocused();
+});
+
+test("appearance is saved for every browser, by keyboard only", async ({
+  signedIn: page,
+  server,
+  browser,
+}) => {
+  await page.getByRole("link", { name: "Settings" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
+  await expect(page).toHaveTitle("Settings - gwhipper");
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Yellow" })).toBeChecked();
+  await expectAccessible(page, "settings");
+
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Lime" })).toBeChecked();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  const other = await browser.newPage();
+  await other.goto(server.url);
+  await expect(other.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(other.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(other.locator("html")).toHaveAttribute("data-highlight", "lime");
+  await other.close();
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Drives", level: 1 })).toBeFocused();
+});
+
+test("a choice that can't be saved is undone and explained", async ({ signedIn: page, server }) => {
+  await page.getByRole("link", { name: "Settings" }).click();
+  await server.stop();
+  await page.getByText("Pink", { exact: true }).click();
+  await expect(page.getByText("Can't reach gwhipper.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Yellow" })).toBeChecked();
+});
+
+for (const theme of ["dark", "light"]) {
+  test(`every highlight color is readable in the ${theme} theme`, async ({
+    signedIn: page,
+    server,
+  }) => {
+    await prepare(page, server.url);
+    for (const highlight of ["yellow", "orange", "lime", "mint", "pink"]) {
+      const reply = await page.request.put(`${server.url}/api/appearance`, {
+        data: { theme, highlight },
+      });
+      expect(reply.status()).toBe(204);
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("data-highlight", highlight);
+      await expect(page.getByRole("article")).toHaveCount(3);
+      await expectAccessible(page, `${theme}, ${highlight}`);
+    }
+  });
+}
+
+test("one drive fills the page, and no drives says what to do", async ({ page }) => {
+  const server = new Server();
+  try {
+    await server.start({ GWHIPPER_SIMULATED_DRIVES: "1", GWHIPPER_DISABLE_LOGIN: "true" });
+    await page.goto(server.url);
+    const drive = page.getByRole("article");
+    await expect(drive.getByText("SIM0000", { exact: true })).toBeVisible();
+    await expectAccessible(page, "one drive");
+    await page.request.post(`${server.url}/api/simulation/SIM0000/unplug`);
+    await expect(page.getByRole("heading", { name: "No drives found" })).toBeVisible();
+    await expectAccessible(page, "no drives");
+  } finally {
+    await server.cleanUp();
+  }
+});
