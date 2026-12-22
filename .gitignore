@@ -1,0 +1,14 @@
+# Personal Claude Code setup and third-party skills (not part of gwhipper)
+.claude/settings.local.json
+.claude/skills/
+.claude/agents/
+.impeccable/
+.agents/
+skills-lock.json
+
+# Secrets and private setup
+.env
+.env.*
+*.env
+!.env.example
+gwhipper.sh

@@ -1,0 +1,2 @@
+# Keep Linux line endings: these files run in a Linux container
+* text=auto eol=lf
