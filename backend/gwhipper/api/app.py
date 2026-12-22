@@ -317,6 +317,9 @@ def create_app(config: Config, database: Database) -> FastAPI:
                 elif action == "plug":
                     simulated.plug_in(serial)
                 elif isinstance(action, simulation.DiscKind):
+                    # The tray opens to swap a disc, as on a real drive.
+                    simulated.set_state(serial, DriveState.TRAY_OPEN)
+                    await monitor.refresh()
                     simulated.insert(serial, action)
                 else:
                     simulated.set_state(serial, states[action])

@@ -727,11 +727,13 @@ class RipManager:
         rip = self._undecided(rip_id)
         if not self.has_files(rip):
             raise Refused("no_files")
+        missing = {TrackState.WAITING, TrackState.FAILED}
+        incomplete = any(track.state in missing for track in rip.tracks)
         self.undecided.remove(rip)  # so that a second press finds nothing
         try:
             if rip.folder:
                 folder: str | None = await asyncio.to_thread(
-                    self._folders.keep, rip.folder
+                    self._folders.keep, rip.folder, incomplete
                 )
             else:
                 folder = await asyncio.to_thread(self._folders.finish, rip.id)

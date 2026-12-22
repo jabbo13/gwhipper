@@ -43,7 +43,9 @@ export class Server {
         GWHIPPER_WEB_DIR: resolve(backend, "../frontend/dist"),
         GWHIPPER_HOST: "127.0.0.1",
         GWHIPPER_PORT: String(this.port),
+        GWHIPPER_OUTPUT_DIR: join(this.folder, "output"),
         GWHIPPER_SIMULATED_DRIVES: "3",
+        GWHIPPER_SIMULATED_TRACK_MS: "30",
         ...settings,
       },
     });
@@ -117,6 +119,11 @@ export async function expectAccessible(page: Page, where: string): Promise<void>
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(extra, `${where}: sideways scrolling`).toBeLessThanOrEqual(0);
+  const dialog = page.getByRole("dialog");
+  if (await dialog.isVisible()) {
+    const hidden = await dialog.evaluate((e) => e.scrollWidth - e.clientWidth);
+    expect(hidden, `${where}: sideways scrolling in the window`).toBeLessThanOrEqual(0);
+  }
 }
 
 export { expect };

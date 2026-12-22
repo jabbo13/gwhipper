@@ -89,6 +89,11 @@ async def _stop(process: asyncio.subprocess.Process) -> None:
         _signal(process, force)
         with suppress(TimeoutError):
             await asyncio.wait_for(process.wait(), _SECONDS_TO_STOP)
+        if process.returncode is not None:
+            break
+    if sys.platform != "win32":
+        # A program that whipper started could outlive it, and keep the drive busy.
+        _signal(process, force=True)
 
 
 def _signal(process: asyncio.subprocess.Process, force: bool) -> None:

@@ -57,7 +57,8 @@ Decisions from the milestone 4 interview and the approved sketches.
 - **Failed or interrupted:** the files move to the failed folder. The card is
   highlighted until someone decides, or until a different disc goes in.
   - **Retry** (or **Start again** after an interruption) rips it again. It needs the disc in a drive.
-  - **Keep it anyway** moves the files to the finished folder. gwhipper marks the rip incomplete.
+  - **Keep it anyway** moves the files to the finished folder. If tracks
+    are missing, "(incomplete)" is added to the folder's name.
   - **Delete** asks first.
 - When a retry succeeds, the earlier failed copy of that CD is deleted. When it fails,
   both stay.

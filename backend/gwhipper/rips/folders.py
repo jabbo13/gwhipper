@@ -106,10 +106,11 @@ class Folders:
         self.discard(rip_id)
         return name
 
-    def keep(self, folder: str) -> str:
-        """Move a failed rip to the finished folder."""
+    def keep(self, folder: str, incomplete: bool) -> str:
+        """Move a failed rip to the finished folder. Its name says if tracks are missing."""
         source = self._inside_failed(folder)
-        name = self._move(source, self.finished, source.parent.name)
+        mark = " (incomplete)" if incomplete else ""
+        name = self._move(source, self.finished, source.parent.name, mark)
         self._tidy(source.parent)
         return name
 
@@ -135,14 +136,15 @@ class Folders:
         except OSError:
             return
 
-    def _move(self, source: Path, target: Path, kind: str) -> str:
+    def _move(self, source: Path, target: Path, kind: str, mark: str = "") -> str:
         with self._moving:
             parent = target / kind
             parent.mkdir(parents=True, exist_ok=True)
-            name, number = source.name, 1
+            wanted = source.name + mark
+            name, number = wanted, 1
             while os.path.lexists(parent / name):
                 number += 1
-                name = f"{source.name} ({number})"
+                name = f"{wanted} ({number})"
             try:
                 source.rename(parent / name)
             except OSError as error:

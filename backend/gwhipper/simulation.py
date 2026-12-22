@@ -5,6 +5,7 @@ import json
 import re
 import sys
 import uuid
+import zlib
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
@@ -172,7 +173,7 @@ def draw_cover(release_id: str) -> bytes | None:
     """A made-up cover, always the same for the same release."""
     if not re.fullmatch(r"[0-9a-f-]{36}", release_id):
         return None
-    number = int(release_id[:8], 16)
+    number = zlib.crc32(release_id.encode())
     back, front, low = _COLORS[number % len(_COLORS)]
     shapes = [
         f'<rect y="66" width="100" height="34" fill="{low}"/>'

@@ -82,8 +82,10 @@ def test_a_rip_without_music_is_not_kept(folders):
 def test_keeping_and_deleting_failed_rips(folders):
     work(folders, 1)
     work(folders, 2, name="Other")
-    kept, deleted = folders.set_aside(1), folders.set_aside(2)
-    assert folders.keep(kept) == "album/Artist - Title"
+    work(folders, 3)
+    kept, deleted, partial = (folders.set_aside(n) for n in (1, 2, 3))
+    assert folders.keep(kept, incomplete=False) == "album/Artist - Title"
+    assert folders.keep(partial, incomplete=True).endswith("(2) (incomplete)")
     folders.delete(deleted)
     assert (folders.finished / "album" / "Artist - Title").is_dir()
     assert not list(folders.failed.iterdir())

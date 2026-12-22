@@ -29,6 +29,122 @@ export interface Drive extends DriveSettings {
   state: DriveState;
   saved: boolean;
   needs_setup: boolean;
+  disc: Disc | null;
+  rip: Rip | null;
+}
+
+export interface Release {
+  id: string;
+  title: string;
+  artist: string;
+  date: string;
+  countries: string[];
+  labels: string[];
+  catalog_numbers: string[];
+  barcode: string;
+  packaging: string;
+  comment: string;
+  disc_number: number;
+  disc_total: number;
+}
+
+export interface Disc {
+  id: string;
+  track_count: number;
+  seconds: number;
+  lookup: "looking" | "found" | "none" | "offline" | "unreadable";
+  releases: Release[];
+  is_cdr: boolean;
+}
+
+export type Eject = "success" | "failure" | "always" | "never";
+export type CoverArt = "complete" | "file" | "embed" | "off";
+
+export interface RipOptions {
+  max_retries: number;
+  keep_going: boolean;
+  eject: Eject;
+  cover_art: CoverArt;
+}
+
+export type TrackState =
+  | "waiting"
+  | "ripping"
+  | "ripped"
+  | "failed"
+  | "accurate"
+  | "no_match"
+  | "not_in_database";
+
+export interface Track {
+  number: number;
+  title: string;
+  artist: string;
+  seconds: number;
+  state: TrackState;
+}
+
+export type Reason =
+  | "tracks_unreadable"
+  | "reads_differ"
+  | "no_details"
+  | "cant_move"
+  | "whipper"
+  | "unplugged"
+  | "restarted";
+
+export interface Rip {
+  id: number;
+  state: "ripping" | "finished" | "failed" | "interrupted";
+  drive_name: string;
+  disc_id: string;
+  release_id: string | null;
+  title: string;
+  artist: string;
+  tracks: Track[];
+  options: RipOptions;
+  reason: Reason | null;
+  messages: string[];
+  has_files: boolean;
+  disc_in: string | null;
+  current_track: number | null;
+  attempt: number;
+  minutes_left: number | null;
+}
+
+export interface StartRip {
+  release_id?: string;
+  unknown?: boolean;
+  allow_cdr?: boolean;
+  options?: RipOptions;
+}
+
+export interface RipSettings {
+  options: RipOptions;
+  cdr_without_asking: boolean;
+}
+
+export type AlertKind =
+  | "started"
+  | "finished"
+  | "failed"
+  | "interrupted"
+  | "several_match"
+  | "none_match";
+export type AlertSwitches = Record<AlertKind, boolean>;
+export type Introduction = "releases" | "accuraterip";
+
+export interface Settings {
+  ripping: RipSettings;
+  alerts: AlertSwitches;
+  alert_service: string | null;
+  hidden_introductions: Introduction[];
+}
+
+export interface Folder {
+  path: string;
+  problem: "missing" | "not_writable" | "full" | null;
+  free_bytes: number;
 }
 
 export type Theme = "dark" | "light" | "device";
@@ -48,7 +164,18 @@ export interface Status {
   appearance: Appearance;
 }
 
-export type SimulatedAction = "insert" | "insert-data" | "open" | "close" | "unplug" | "plug";
+export type SimulatedAction =
+  | "one_match"
+  | "several"
+  | "unknown"
+  | "cdr"
+  | "scratched"
+  | "offline"
+  | "insert-data"
+  | "open"
+  | "close"
+  | "unplug"
+  | "plug";
 
 export class ApiError extends Error {
   constructor(
@@ -91,6 +218,25 @@ export const api = {
   saveDrive: (id: string, settings: DriveSettings) =>
     request<Drive>("PUT", `/drives/${id}`, settings),
   removeDrive: (id: string) => request<void>("DELETE", `/drives/${id}`),
+  orderDrives: (drives: string[]) => request<void>("PUT", "/drive-order", { drives }),
+  startRip: (driveId: string, rip: StartRip) =>
+    request<void>("POST", `/drives/${driveId}/rip`, rip),
+  lookUp: (driveId: string) => request<void>("POST", `/drives/${driveId}/look-up`),
+  cancelRip: (id: number) => request<void>("POST", `/rips/${id}/cancel`),
+  clearRip: (id: number) => request<void>("POST", `/rips/${id}/clear`),
+  retryRip: (id: number, options: RipOptions) =>
+    request<void>("POST", `/rips/${id}/retry`, { options }),
+  keepRip: (id: number) => request<void>("POST", `/rips/${id}/keep`),
+  deleteRip: (id: number) => request<void>("DELETE", `/rips/${id}`),
+  settings: () => request<Settings>("GET", "/settings"),
+  folders: () => request<{ finished: Folder; failed: Folder }>("GET", "/folders"),
+  saveRipping: (ripping: RipSettings) => request<void>("PUT", "/settings/ripping", ripping),
+  saveAlerts: (alerts: AlertSwitches) => request<void>("PUT", "/settings/alerts", alerts),
+  saveIntroductions: (hidden: Introduction[]) =>
+    request<void>("PUT", "/settings/introductions", { hidden }),
+  connectAlerts: (address: string) => request<void>("PUT", "/alert-service", { address }),
+  disconnectAlerts: () => request<void>("DELETE", "/alert-service"),
+  testAlert: () => request<void>("POST", "/alert-service/test"),
   simulate: (serial: string, action: SimulatedAction) =>
     request<void>("POST", `/simulation/${serial}/${action}`),
 };

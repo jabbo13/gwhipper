@@ -288,8 +288,8 @@ again only when a drive is added to the list or leaves it.
 grouped by room or rack, because they are all connected to one machine. Location is only
 a note on the card.
 
-**The Setup Order Rule.** Drives that are set up come first, in the order they were first
-saved. Drives nobody has set up come last. So a card moves once, when someone first
+**The Setup Order Rule.** Drives that are set up come first, in the order chosen in
+Settings, or else the order they were first saved. Drives nobody has set up come last. So a card moves once, when someone first
 saves its settings.
 
 ## Elevation & Depth
@@ -316,19 +316,24 @@ Plain and easy to press, at least 2.75rem high.
 - **Main:** lilac with dark text (white text in the light theme). On a highlighted card it uses
   the highlight's dark text color, with white text.
 - **Normal:** see-through with a 1px border.
-- **Quiet:** an icon and words without a border, for "Drive settings" on a card.
+- **Quiet:** words without a border, for the less important buttons on a card. "Drive settings"
+  has an icon when it is the only one.
+- **Deletes something:** a 2px red border, and words that say what is deleted.
 - **States:** the background shifts slightly under the pointer. A button that is waiting is
   faded to 60%. Keyboard focus is a 3px outline, 2px away from the button. The focus
   outline is the same for everything that can be used.
 
 ### Drive cards
 
-Disc first, then name, location, status and one button at the bottom.
+Disc first, then name, status and buttons. Once an album is known, its title and artist
+take the place of the location. The buttons are always at the bottom: at most one main
+button, with one or two quiet ones below it. Long names end in "…" on the card. "Show
+tracks" has them in full.
 
 | Look | When | How it differs |
 |---|---|---|
 | Normal | Nothing is needed | Plum card, no outline |
-| Needs someone | "Needs setup" or "Not an audio CD" | The whole card is the highlight color. In the light theme it also has a dark outline |
+| Needs someone | Setup, choosing a release, a disc that can't be looked up, a CD-R, a failed or interrupted rip, or "Not an audio CD" | The whole card is the highlight color. In the light theme it also has a dark outline |
 | Fault | "Can't open" | Normal card with a red outline, ring, icon and status |
 | Not connected | "Not connected" | Page color, dashed outline and dashed ring |
 
@@ -343,14 +348,16 @@ The picture that makes gwhipper recognizable: a ring, a disc and a hub in the mi
 - **Reading disc:** a filled disc, and a ring in four parts that turns once every 2.4 seconds. It
   stays still for people who have asked their device for less motion.
 - **No disc:** an empty disc.
+- **Someone must decide about the disc:** a question mark replaces the hub.
+- **Known release:** its cover fills the disc.
+- **During and after a rip:** the ring has one part for each track, as long as the track. A
+  finished track is lilac, and the track being ripped is white (dark in the light theme). On a
+  highlighted card, finished tracks are dark and a failed track is red.
 - **Other states:** an icon replaces the hub.
 
 The disc is decoration. Screen readers skip it, because the words next to it say the same.
 
 **The Words Rule.** Status is always in words too, never by color or picture alone.
-
-**Planned, not built:** during a rip, the ring is split into one segment per track, sized by
-the track's length. Cover art fills the disc.
 
 ### Text boxes
 
@@ -359,9 +366,17 @@ warning icon and a sentence that says how to fix it.
 
 ### Options
 
-Used for the theme and highlight color. Each option is a small card with a round button and a
+Used wherever there is one choice out of a few. All of them are visible. Each option is a small card with a round button and a
 name. The chosen one has a 2px outline and a filled button. Color samples always have
 their name beside them.
+
+A **switch** is a square box with a check mark, for something that is on or off. In "Rip
+options", a choice that differs from the usual one says so, and offers to undo it.
+
+### Introductions
+
+A short explanation for people new to ripping, on the well color, inside the window where it
+helps. "Don't show this again" is permanent. Settings can bring introductions back.
 
 ### Navigation
 
@@ -370,8 +385,9 @@ text. On a phone, the icon is above the word.
 
 ### Pop-up windows
 
-The plum card color, a 1px border, at most 38rem wide. Used for one drive's settings and for
-changing the password. Before a drive is removed, the question appears in the same
+The plum card color, a 1px border, at most 38rem wide. Used for one drive's settings,
+choosing a release, rip options, tracks, questions before something is lost, and changing the
+password. Before a drive is removed, the question appears in the same
 window, inside a red outline.
 
 ## Do's and Don'ts
@@ -394,4 +410,5 @@ window, inside a red outline.
 - **Don't** use the highlight for faults, or fault red for a drive that only needs a disc swapped.
 - **Don't** make the page near-black.
 - **Don't** add a free color picker.
-- **Don't** show invented progress, cover art or history before those features exist.
+- **Don't** add a count or a highlight to "Failed rips" in the navigation.
+- **Don't** show invented history before that feature exists.

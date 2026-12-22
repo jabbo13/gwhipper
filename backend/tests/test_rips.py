@@ -1,6 +1,7 @@
 """Whole rips, using the pretend whipper."""
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -200,7 +201,8 @@ def test_keep_going_still_counts_as_failed(box):
     states = [t["state"] for t in rip["tracks"]]
     assert states.count("failed") == 1 and states.count("accurate") == 8
     assert box.post(f"rips/{rip['id']}/keep") == 204
-    assert box.files("failed") == [] and len(box.files("finished")) == 1
+    assert box.files("failed") == []
+    assert box.files("finished") == ["album/Oren Vale - Glasshouse (incomplete)"]
     assert box.failed == [] and box.drive()["rip"] is None
     assert (box.post(f"rips/{rip['id']}/keep"), box.reason) == (409, "already_done")
 
@@ -443,3 +445,14 @@ def test_covers(box):
     assert reply.headers["content-type"] == "image/svg+xml"
     assert "private" in reply.headers["cache-control"]
     assert box.client.get("/api/covers/nope").status_code == 404
+
+
+def test_two_people_pressing_rip_at_once_start_one_rip(box):
+    box.insert("one_match")
+    address = f"/api/drives/{box.drive()['id']}/rip"
+    with ThreadPoolExecutor(5) as people:
+        presses = [people.submit(box.client.post, address, json={}) for _ in range(5)]
+    codes = sorted(press.result().status_code for press in presses)
+    assert codes == [204, 409, 409, 409, 409]
+    box.state("finished")
+    assert len(box.files("finished")) == 1

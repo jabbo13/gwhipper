@@ -2,10 +2,11 @@
 
 **Guided Whipper, an unofficial interface for [whipper](https://github.com/whipper-team/whipper).**
 
-gwhipper will be a web app for ripping audio CDs accurately on Linux, including
-from several drives at once. It will run as a Docker container.
+gwhipper is a web app for ripping audio CDs accurately on Linux, including from
+several drives at once. It runs as a Docker container.
 
-> **Status: early development.** There is nothing to install yet.
+> **Status: early development.** Ripping works, but there is no release yet, and
+> no guide for installing it.
 
 gwhipper is a separate project. It isn't made or endorsed by the whipper team.
 
@@ -26,8 +27,8 @@ Then start the server, which prints a setup code:
 
 ```sh
 cd backend
-GWHIPPER_DATA_DIR=.data GWHIPPER_WEB_DIR=../frontend/dist GWHIPPER_HOST=127.0.0.1 \
-  GWHIPPER_SIMULATED_DRIVES=3 uv run gwhipper
+GWHIPPER_DATA_DIR=.data GWHIPPER_OUTPUT_DIR=.data/output GWHIPPER_HOST=127.0.0.1 \
+  GWHIPPER_WEB_DIR=../frontend/dist GWHIPPER_SIMULATED_DRIVES=3 uv run gwhipper
 ```
 
 Open <http://localhost:8080>.
@@ -38,6 +39,12 @@ Before opening a pull request, run these checks:
 |---|---|
 | `backend` | `uv run ruff format --check .`, `uv run ruff check .`, `uv run mypy`, `uv run pytest` |
 | `frontend` | `npm run lint`, `npm run build`, `npm run e2e` |
+
+## Whipper
+
+The container includes whipper, built from
+[this version of its source code](https://github.com/whipper-team/whipper/tree/71251a0b86dcb623301f572689a8e2b0b95643ad)
+without changes. whipper is licensed under the GNU General Public License, version 3.
 
 ## License
 

@@ -2,11 +2,21 @@
 
 import {
   ApiError,
+  type AlertKind,
+  type CoverArt,
+  type Disc,
   type Drive,
   type DriveState,
   type DriveType,
+  type Eject,
+  type Folder,
   type Highlight,
+  type Reason,
+  type Release,
+  type Rip,
   type Theme,
+  type Track,
+  type TrackState,
 } from "./api";
 
 export const stateWords: Record<DriveState, string> = {
@@ -81,7 +91,7 @@ export function nameAmong(drive: Drive, drives: Drive[]): string {
   return shared && extra ? `${name} (${extra})` : name;
 }
 
-/** What a card's button is called. It always opens the drive's settings. */
+/** What the button that opens a drive's settings is called. */
 export function actionWords(drive: Drive): string {
   if (drive.state === "cant_open") return "How to fix this";
   return drive.needs_setup && drive.state !== "not_connected" ? "Set up" : "Drive settings";
@@ -89,8 +99,156 @@ export function actionWords(drive: Drive): string {
 
 /** Is this drive waiting for a person? */
 export function needsYou(drive: Drive): boolean {
+  if (drive.rip) return isUndecided(drive.rip);
   if (drive.state === "not_connected") return false;
-  return drive.needs_setup || drive.state === "not_audio" || drive.state === "cant_open";
+  if (drive.needs_setup || drive.state === "not_audio" || drive.state === "cant_open") return true;
+  return Boolean(drive.disc && (drive.disc.is_cdr || !["looking", "ready"].includes(discStatus(drive.disc))));
+}
+
+export const isUndecided = (rip: Rip) => rip.state === "failed" || rip.state === "interrupted";
+
+/** What there is to say about a disc that isn't being ripped. */
+export function discStatus(disc: Disc) {
+  if (disc.lookup !== "found") return disc.lookup;
+  return disc.releases.length > 1 ? "several" : "ready";
+}
+
+const discWords: Record<ReturnType<typeof discStatus>, string> = {
+  looking: "Disc ready",
+  ready: "Disc ready",
+  several: "Which release?",
+  none: "No release matches",
+  offline: "Can't look up disc",
+  unreadable: "Can't read disc",
+};
+
+const ripWords: Record<Rip["state"], string> = {
+  ripping: "Ripping",
+  finished: "Rip finished",
+  failed: "Rip failed",
+  interrupted: "Rip interrupted",
+};
+
+export const trackWords: Record<TrackState, string> = {
+  waiting: "Waiting",
+  ripping: "Ripping",
+  ripped: "Ripped",
+  failed: "Couldn't be read",
+  accurate: "Accurate",
+  no_match: "Doesn't match",
+  not_in_database: "Not in the database",
+};
+
+export const ejectWords: Record<Eject, string> = {
+  success: "Success",
+  failure: "Failure",
+  always: "Always",
+  never: "Never",
+};
+
+export const coverArtWords: Record<CoverArt, string> = {
+  complete: "Complete",
+  file: "File",
+  embed: "Embed",
+  off: "Off",
+};
+
+export const alertWords: Record<AlertKind, [string, string]> = {
+  started: ["A rip starts", "So that it shows on your phone while it runs."],
+  finished: ["A rip finishes", "The drive is free for the next CD."],
+  failed: ["A rip fails", "You decide what to do with it."],
+  interrupted: ["A rip is interrupted", "For example, a drive was unplugged."],
+  several_match: ["Several releases match", "The rip waits until you choose."],
+  none_match: ["No release matches", "You decide whether to rip it as an unknown disc."],
+};
+
+export function folderWords(folder: Folder): string {
+  switch (folder.problem) {
+    case "missing":
+      return "Not found. Check the folder in your Docker configuration.";
+    case "not_writable":
+      return "gwhipper isn't allowed to write here. Check who owns the folder.";
+    case "full":
+      return `Not enough space: ${spaceWords(folder.free_bytes)} free. A rip needs 2 GB.`;
+    default:
+      return `Ready, ${spaceWords(folder.free_bytes)} free`;
+  }
+}
+
+function spaceWords(bytes: number): string {
+  const gigabytes = bytes / 1024 ** 3;
+  return gigabytes < 10 ? `${gigabytes.toFixed(1)} GB` : `${Math.floor(gigabytes)} GB`;
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** Track lengths, such as 3:05. */
+export function lengthWords(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+export function discSize(count: number, seconds: number): string {
+  return `${plural(count, "track")}, ${Math.round(seconds / 60)} min`;
+}
+
+/** "3", "3 and 9" or "3, 7 and 9". */
+function listWords(numbers: number[]): string {
+  if (numbers.length < 2) return numbers.join();
+  return `${numbers.slice(0, -1).join(", ")} and ${numbers[numbers.length - 1]}`;
+}
+
+/** How a finished rip compares with AccurateRip. */
+export function outcomeWords(tracks: Track[]): string {
+  const count = (state: TrackState) => tracks.filter((t) => t.state === state).length;
+  const accurate = count("accurate");
+  const differ = count("no_match");
+  if (accurate === tracks.length) return `All ${plural(accurate, "track")} accurate`;
+  if (differ) return `${differ} of ${plural(tracks.length, "track")} ${differ === 1 ? "doesn't" : "don't"} match`;
+  if (accurate) return `${accurate} of ${plural(tracks.length, "track")} accurate`;
+  return "Not in the AccurateRip database";
+}
+
+/** Why a rip failed or was interrupted. */
+export function reasonWords(rip: Rip): string {
+  const failed = rip.tracks.filter((t) => t.state === "failed").map((t) => t.number);
+  const some = failed.length > 2 ? `${failed.length} tracks` : null;
+  const which = some ?? `${failed.length === 1 ? "Track" : "Tracks"} ${listWords(failed)}`;
+  const words: Record<Reason, string> = {
+    tracks_unreadable: `${which} couldn't be read`,
+    reads_differ: `${which} read differently each time`,
+    no_details: "whipper couldn't get this release from MusicBrainz",
+    cant_move: "The files couldn't be moved",
+    whipper: "whipper stopped with an error",
+    unplugged: "The drive was unplugged",
+    restarted: "gwhipper was restarted",
+  };
+  return words[rip.reason ?? "whipper"];
+}
+
+/** How far a rip is, for its card. */
+function progressWords(rip: Rip): { main: string; say: string } {
+  const count = rip.tracks.length;
+  const begun = rip.current_track !== null || rip.tracks.some((t) => t.state !== "waiting");
+  if (!begun) return { main: "Starting", say: "Reading the disc" };
+  const next = rip.current_track ?? rip.tracks.find((t) => t.state === "waiting")?.number;
+  if (next === undefined) return { main: "Almost done", say: "Checking AccurateRip" };
+  const main = rip.minutes_left === null ? "Ripping" : `${rip.minutes_left} min left`;
+  if (next === 0) return { main, say: "Ripping the hidden track" };
+  const attempt = rip.attempt > 1 ? `, try ${rip.attempt}` : "";
+  return { main, say: `Ripping track ${next} of ${count}${attempt}` };
+}
+
+/** A drive's news, for people who can't see it. Leaves out what changes all the time. */
+export function spokenWords(drive: Drive): string {
+  if (drive.rip) return ripWords[drive.rip.state];
+  if (drive.state !== "disc_ready" || !drive.disc) return stateWords[drive.state];
+  return drive.disc.is_cdr ? "This is a CD-R" : discWords[discStatus(drive.disc)];
+}
+
+export function releaseFacts(release: Release): string {
+  const packaging = [release.packaging, release.comment].filter(Boolean).join(", ");
+  const origin = [release.date, release.countries.join(", ")].filter(Boolean).join(", ");
+  return [origin, packaging].filter(Boolean).join(". ");
 }
 
 export function waitingWords(count: number, namesFollow: boolean): string {
@@ -100,16 +258,51 @@ export function waitingWords(count: number, namesFollow: boolean): string {
 }
 
 export function connectedWords(drives: Drive[]): string {
+  const rips = drives.flatMap((d) => (d.rip?.state === "ripping" ? [d.rip] : []));
+  if (rips.length > 0) {
+    const soonest = Math.min(...rips.map((rip) => rip.minutes_left ?? Infinity));
+    const next = rips.length === 1 ? "done" : "next one done";
+    return `${rips.length} ripping${soonest < Infinity ? `, ${next} in ${soonest} min` : ""}`;
+  }
   const count = drives.filter((d) => d.state !== "not_connected").length;
   return count === 1 ? "1 drive connected" : `${count} drives connected`;
 }
 
+export interface CardWords {
+  main: string;
+  album?: string;
+  artist?: string;
+  say?: string;
+}
+
 /** The most important thing to say about a drive, then the rest. */
-export function cardWords(drive: Drive): { main: string; state?: string; help?: string } {
+export function cardWords(drive: Drive): CardWords {
+  const { rip, disc } = drive;
+  if (rip) {
+    const album = { album: rip.title, artist: rip.artist };
+    if (rip.state === "ripping") return { ...album, ...progressWords(rip) };
+    const say = rip.state === "finished" ? outcomeWords(rip.tracks) : reasonWords(rip);
+    return { ...album, main: ripWords[rip.state], say };
+  }
   const state = stateWords[drive.state];
   const working = drive.state !== "cant_open" && drive.state !== "not_connected";
-  if (drive.needs_setup && working) return { main: "Needs setup", state };
-  return { main: state, help: cardHelp[drive.state] };
+  const only = disc?.releases.length === 1 ? disc.releases[0] : undefined;
+  const album = only && { album: only.title, artist: only.artist };
+  if (drive.needs_setup && working) return { ...album, main: "Needs setup", say: state };
+  if (drive.state !== "disc_ready" || !disc) return { main: state, say: cardHelp[drive.state] };
+  if (disc.is_cdr) {
+    return { ...album, main: "This is a CD-R", say: "Often can't be verified" };
+  }
+  const status = discStatus(disc);
+  const say = {
+    looking: "Looking it up on MusicBrainz",
+    ready: discSize(disc.track_count, disc.seconds),
+    several: `${disc.releases.length} releases match`,
+    none: discSize(disc.track_count, disc.seconds),
+    offline: "Can't reach MusicBrainz",
+    unreadable: "Clean it, or try another drive.",
+  }[status];
+  return { ...album, main: discWords[status], say };
 }
 
 export function showOffset(offset: number): string {
@@ -136,6 +329,32 @@ export function errorWords(error: unknown, wrong = "That isn't right. Try again.
       return "You've been signed out. Reload this page to sign in again.";
     case "drive_not_found":
       return "That drive is no longer connected.";
+    case "already_ripping":
+      return "This drive is ripping. Wait until it's done, or cancel the rip.";
+    case "already_done":
+      return "That's no longer possible, because the rip has already moved on.";
+    case "no_disc":
+      return "That disc is no longer in the drive. Put it back and try again.";
+    case "needs_setup":
+      return "Set the drive's read offset first. Accurate rips need it.";
+    case "choose_release":
+      return "Several releases match this disc. Choose one first.";
+    case "no_files":
+      return "There are no files to keep, because no track was finished.";
+    case "cant_move":
+      return "The files couldn't be moved to the finished folder. Check the folders under Settings, Files.";
+    case "cant_delete":
+      return "The files couldn't be deleted. Check the folders under Settings, Files.";
+    case "folder_missing":
+      return "The folder for rips wasn't found. Check the folders under Settings, Files.";
+    case "folder_not_writable":
+      return "gwhipper isn't allowed to write to the folder for rips. Check the folders under Settings, Files.";
+    case "folder_full":
+      return "There isn't enough space for a rip. It needs 2 GB.";
+    case "bad_address":
+      return "That address isn't recognized. Compare it with the examples in Apprise's list.";
+    case "alert_not_sent":
+      return "The service didn't accept the alert. Check the address, or replace it.";
     case "other_site":
       return "gwhipper refused this because the page's address doesn't match its own. If you use a reverse proxy, make sure that it passes on the original Host header.";
     default:

@@ -1,0 +1,251 @@
+import type { Page } from "@playwright/test";
+import { expect, expectAccessible, type Server, test } from "./fixtures";
+
+const card = (page: Page, n = 1) => page.getByRole("article", { name: `Drive ${n}` });
+const press = (page: Page, name: string, n = 1) =>
+  card(page, n).getByRole("button", { name: `${name} for Drive ${n}` }).click();
+
+async function pretend(page: Page, server: Server, n: number, action: string) {
+  const reply = await page.request.post(`${server.url}/api/simulation/SIM000${n - 1}/${action}`);
+  expect(reply.status()).toBe(204);
+}
+
+/** Two drives that are ready to use. */
+async function setUp(page: Page, server: Server) {
+  const drives = await (await page.request.get(`${server.url}/api/drives`)).json();
+  for (const n of [1, 2]) {
+    const data = { name: `Drive ${n}`, location: "", type: null, read_offset: 6 };
+    await page.request.put(`${server.url}/api/drives/${drives[n - 1].id}`, { data });
+  }
+  await expect(card(page, 2)).toBeVisible();
+}
+
+const options = (changes: object) => ({
+  options: { max_retries: 1, keep_going: false, eject: "never", cover_art: "complete", ...changes },
+  cdr_without_asking: false,
+});
+
+const places = (page: Page) =>
+  page.getByRole("article").evaluateAll((cards) =>
+    cards.map((c) => {
+      const { x, y, width, height } = c.getBoundingClientRect();
+      return [x, Math.round(y + window.scrollY), width, height].join(" ");
+    }),
+  );
+
+test("one press rips a disc, and nothing moves", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  const before = await places(page);
+  await pretend(page, server, 1, "one_match");
+  await expect(card(page).getByText("Paper Moons")).toBeVisible();
+  await expectAccessible(page, "disc ready");
+  expect(await places(page), "ready").toEqual(before);
+  await press(page, "Rip");
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 15_000 });
+  await expect(card(page).getByText(/^All \d+ tracks accurate$/)).toBeVisible();
+  await expect(page.getByTestId("announcements")).toContainText("Drive 1: Rip finished.");
+  expect(await places(page), "finished").toEqual(before);
+  await expectAccessible(page, "finished");
+  // Pressing Rip removed that button. Its card kept the focus.
+  await expect(card(page)).toBeFocused();
+
+  await press(page, "Show tracks");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("What is AccurateRip?")).toBeVisible();
+  await expect(dialog.getByRole("cell", { name: "Accurate", exact: true }).first()).toBeVisible();
+  await expectAccessible(page, "tracks");
+  await dialog.getByLabel("Don't show this again").check();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await press(page, "Show tracks");
+  await expect(dialog.getByText("What is AccurateRip?")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await press(page, "Clear");
+  await expect(card(page).getByText("Rip finished")).toHaveCount(0);
+});
+
+test("choosing a release, by keyboard only", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "several");
+  await expect(card(page).getByText("Which release?")).toBeVisible();
+  await card(page).getByRole("button", { name: "Choose release" }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("radio")).toHaveCount(3);
+  await expect(dialog.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expectAccessible(page, "releases");
+
+  await dialog.getByRole("button", { name: "Rip this release" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByText("Choose a release first.")).toBeVisible();
+  await expect(dialog.getByRole("radio").first()).toBeFocused();
+  await expectAccessible(page, "no release chosen");
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog.getByRole("radio").nth(1)).toBeChecked();
+  await dialog.getByRole("button", { name: "Rip this release" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 15_000 });
+  await expect(card(page).getByText(/doesn't match$/)).toBeVisible();
+});
+
+test("options for one rip leave the usual settings alone", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "one_match");
+  await press(page, "Rip options");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Max retries").fill("lots");
+  await dialog.getByRole("button", { name: "Rip with these options" }).click();
+  await expect(dialog.getByText("Enter a whole number from 0 to 100.")).toBeVisible();
+  await expect(dialog.getByLabel("Max retries")).toBeFocused();
+  await dialog.getByLabel("Max retries").fill("9");
+  await dialog.getByText("Never", { exact: true }).click();
+  await expect(dialog.getByText("Changed for this rip.")).toHaveCount(2);
+  await expect(dialog.getByText("Usually Success.")).toBeVisible();
+  await expectAccessible(page, "rip options");
+  await dialog.getByRole("button", { name: "Rip with these options" }).click();
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 15_000 });
+  const settings = await (await page.request.get(`${server.url}/api/settings`)).json();
+  expect(settings.ripping.options).toMatchObject({ max_retries: 5, eject: "success" });
+});
+
+test("discs that need an answer say what to do", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  const before = await places(page);
+  await pretend(page, server, 1, "unknown");
+  await expect(card(page).getByText("No release matches")).toBeVisible();
+  await expect(card(page).getByRole("button", { name: /^Rip as unknown disc/ })).toBeVisible();
+  await pretend(page, server, 2, "offline");
+  await expect(card(page, 2).getByText("Can't look up disc")).toBeVisible();
+  expect(await places(page), "unknown and offline").toEqual(before);
+  await expectAccessible(page, "unknown and offline");
+  await press(page, "Look up again", 2);
+  await expect(card(page, 2).getByText("Disc ready")).toBeVisible();
+
+  await pretend(page, server, 2, "cdr");
+  await expect(card(page, 2).getByText("Disc ready")).toBeVisible();
+  await press(page, "Rip", 2);
+  await expect(card(page, 2).getByText("This is a CD-R")).toBeVisible({ timeout: 10_000 });
+  expect(await places(page), "CD-R").toEqual(before);
+  await expectAccessible(page, "CD-R");
+  await press(page, "Rip anyway", 2);
+  await expect(card(page, 2).getByText("Rip finished")).toBeVisible({ timeout: 15_000 });
+});
+
+test("failed rips wait on their own page", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  const before = await places(page);
+  await page.request.put(`${server.url}/api/settings/ripping`, { data: options({}) });
+  await page.getByRole("link", { name: "Failed rips" }).click();
+  await expect(page.getByText(/^None right now/)).toBeVisible();
+  await expectAccessible(page, "no failed rips");
+  await page.getByRole("link", { name: "Drives" }).click();
+
+  for (const n of [1, 2]) {
+    await pretend(page, server, n, "scratched");
+    await press(page, "Rip", n);
+    await expect(card(page, n).getByText("Rip failed")).toBeVisible({ timeout: 15_000 });
+  }
+  await expect(card(page).getByText("Track 4 couldn't be read")).toBeVisible();
+  expect(await places(page), "failed").toEqual(before);
+  await expectAccessible(page, "failed");
+  // Another disc takes over the card, but the failed rip isn't forgotten.
+  await pretend(page, server, 1, "one_match");
+  await expect(card(page).getByText("Disc ready")).toBeVisible();
+  await pretend(page, server, 2, "open");
+  await expect(card(page, 2).getByText("To retry, put the CD back in.")).toBeVisible();
+  expect(await places(page), "failed, without its disc").toEqual(before);
+
+  await page.getByRole("link", { name: "Failed rips" }).click();
+  await expect(page.getByRole("heading", { name: "Failed rips", level: 1 })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Glasshouse" })).toHaveCount(2);
+  await expectAccessible(page, "failed rips");
+  await page.getByRole("button", { name: "Keep it anyway (Glasshouse)" }).first().click();
+  await expect(page.getByRole("heading", { name: "Glasshouse" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Delete (Glasshouse)" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/This deletes every file/)).toBeVisible();
+  await expectAccessible(page, "deleting");
+  await dialog.getByRole("button", { name: "Don't delete" }).click();
+  await expect(page.getByRole("heading", { name: "Glasshouse" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Delete (Glasshouse)" }).click();
+  await dialog.getByRole("button", { name: "Delete files" }).click();
+  await expect(page.getByText(/^None right now/)).toBeVisible();
+});
+
+test.describe("slower rips", () => {
+  test("canceling says what is lost", async ({ signedIn: page, server }) => {
+    await server.stop();
+    await server.start({ GWHIPPER_SIMULATED_TRACK_MS: "1500" });
+    await page.reload();
+    await setUp(page, server);
+    const before = await places(page);
+    await pretend(page, server, 1, "one_match");
+    await press(page, "Rip");
+    await expect(card(page).getByText(/^Ripping track 2 of/)).toBeVisible({ timeout: 20_000 });
+    await expect(card(page).getByText(/min left$/)).toBeVisible();
+    await expect(page.getByText(/^1 ripping, done in \d+ min$/)).toBeVisible();
+    expect(await places(page), "ripping").toEqual(before);
+    await expectAccessible(page, "ripping");
+    await press(page, "Cancel rip");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(/you'd have to rip the whole CD again/)).toBeVisible();
+    await expectAccessible(page, "canceling");
+    await dialog.getByRole("button", { name: "Keep ripping" }).click();
+    await expect(card(page).getByRole("button", { name: "Cancel rip" })).toBeFocused();
+    await press(page, "Cancel rip");
+    await dialog.getByRole("button", { name: "Cancel rip and delete tracks" }).click();
+    await expect(card(page).getByText("Disc ready")).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(card(page)).toBeFocused();
+  });
+});
+
+test("every settings page is accessible and saves", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await page.getByRole("link", { name: "Settings" }).click();
+  const saved = page.getByText("Saved.", { exact: true });
+  await page.getByLabel("Max retries").fill("12");
+  await page.keyboard.press("Tab");
+  await expect(saved).toBeVisible();
+  await page.getByText("Keep going", { exact: true }).click();
+  await page.getByLabel("Rip CD-Rs without asking").check();
+  await expectAccessible(page, "ripping settings");
+  await page.getByRole("link", { name: "Files" }).click();
+  await expect(page.getByText(/^Ready, \d+(\.\d)? GB free$/).first()).toBeVisible();
+  await expectAccessible(page, "file settings");
+
+  await page.getByRole("link", { name: "Alerts" }).click();
+  await page.getByLabel("Service address").fill("nonsense");
+  await page.getByRole("button", { name: "Connect" }).click();
+  await expect(page.getByText(/^That address isn't recognized/)).toBeVisible();
+  await expect(page.getByLabel("Service address")).toBeFocused();
+  // Port 9 on this computer: a valid address where nothing answers.
+  await page.getByLabel("Service address").fill("json://127.0.0.1:9/secret-token");
+  await page.getByRole("button", { name: "Connect" }).click();
+  await expect(page.getByText(/Its address is kept secret/)).toBeVisible();
+  await page.getByLabel("A rip starts").uncheck();
+  await expect(saved).toBeVisible();
+  await expect(page.getByText("secret-token")).toHaveCount(0);
+  await expectAccessible(page, "alert settings");
+  await page.getByRole("button", { name: "Send a test" }).click();
+  await expect(page.getByText(/^The service didn't accept/)).toBeVisible({ timeout: 15_000 });
+
+  await page.getByRole("link", { name: "Dashboard" }).click();
+  const down = page.getByRole("button", { name: "Move down (Drive 1)" });
+  await down.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Drive 1 is now number 2 of 2.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Move down (Drive 1)" })).toBeFocused();
+  await expectAccessible(page, "dashboard settings");
+  await page.reload();
+  await page.getByRole("link", { name: "Drives" }).click();
+  await expect(page.getByRole("article").first()).toHaveAccessibleName("Drive 2");
+
+  const kept = await (await page.request.get(`${server.url}/api/settings`)).json();
+  expect(kept.ripping).toMatchObject({
+    options: { max_retries: 12, keep_going: true },
+    cdr_without_asking: true,
+  });
+  expect(kept.alerts.started).toBe(false);
+  expect(JSON.stringify(kept)).not.toContain("secret-token");
+});

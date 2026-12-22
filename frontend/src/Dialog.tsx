@@ -16,11 +16,14 @@ export function Dialog({
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
+    const home = opener?.closest("article")?.id;
     const element = dialog.current;
     element?.showModal();
     return () => {
       element?.close();
-      opener?.focus();
+      // What opened it may be gone by now. Its card then takes the focus.
+      if (opener?.isConnected) opener.focus();
+      else if (home) document.getElementById(home)?.focus();
     };
   }, []);
 

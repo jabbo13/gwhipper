@@ -60,7 +60,7 @@ test("every drive status is shown in words, live, and announced", async ({ signe
   await expect(drive.getByText("Needs setup")).toBeVisible();
   await expect(page.getByText("3 drives need you")).toBeVisible();
   for (const [action, words] of [
-    ["insert", "Disc ready"],
+    ["one_match", "Disc ready"],
     ["insert-data", "Not an audio CD"],
     ["open", "Tray open"],
     ["close", "No disc"],
@@ -171,6 +171,7 @@ test("changing the password signs out other browsers", async ({
   await expect(other.getByRole("heading", { name: "Drives", level: 1 })).toBeVisible();
 
   await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Sign-in" }).click();
   await page.getByRole("button", { name: "Change password" }).click();
   const dialog = page.getByRole("dialog");
   await expectAccessible(page, "change password");

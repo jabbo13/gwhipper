@@ -53,7 +53,9 @@ export function PageHeading({ children, hidden }: { children: string; hidden?: b
 export function useFocusOnError(errors: unknown) {
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    form.current
+      ?.querySelector<HTMLElement>('input[aria-invalid="true"], [aria-invalid="true"] input')
+      ?.focus();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- run after each attempt
   }, [errors]);
   return form;

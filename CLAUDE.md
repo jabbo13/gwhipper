@@ -4,8 +4,9 @@
 Docker container, for anyone with a Linux machine and a drive that
 reads audio CDs.
 
-Status: milestone 2 (foundation). Sign-in, drive detection and a plain live status
-page exist. Ripping does not.
+Status: milestone 4 (ripping). Rips, MusicBrainz lookup, failed rips, settings and
+alerts work. The MusicBrainz guide, Discogs, automatic ripping, the naming editor
+and history don't exist yet.
 
 ## Working with the maintainer
 
