@@ -74,7 +74,7 @@ Decisions from the milestone 4 interview and the approved sketches.
 - One folder is shared with the container, with three folders inside it: `working`,
   `finished` and `failed`. Any of them can be given its own place in the Docker
   configuration.
-- Names are whipper's standard ones. The naming editor comes in milestone 6.
+- Names, the music library and unknown discs: see [library.md](library.md).
 - Nothing is ever overwritten. A name that is taken gets a number, such as
   "Artist - Album (2)".
 

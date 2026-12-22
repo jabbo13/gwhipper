@@ -54,7 +54,7 @@ The usual loop:
 - **Planned:** ripping, choosing releases, the MusicBrainz guide, output folders,
   history and alerts.
 - Designed around 1 to 8 drives. More must still work.
-- Not a library manager. It never scans, edits or organizes existing music.
+- Not a library manager. It never changes, moves or overwrites existing music.
 - Uses whipper's and MusicBrainz's terms, as listed in `GLOSSARY.md`.
 - English at first, with text kept in one place so that it can be translated.
 - Agreed behavior is in `docs/specs/`.

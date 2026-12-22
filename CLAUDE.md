@@ -30,8 +30,9 @@ and history don't exist yet.
   or users must not escape the output folders.
 - **Secrets** never go in the repository, logs or chat. Never read
   `gwhipper.env`. Keep `gwhipper.sh` out of the repository.
-- **Not a library manager.** gwhipper moves finished rips to a chosen folder. It
-  never scans, edits or organizes what is already there.
+- **Not a library manager.** gwhipper moves finished rips to a chosen folder, usually
+  the user's music library. It may read folder names there, only to warn about an
+  album that is already there. It never changes, moves or overwrites what is there.
 - **License:** GPL-3.0-or-later. Check that new dependencies are compatible.
 
 ## Design decisions
