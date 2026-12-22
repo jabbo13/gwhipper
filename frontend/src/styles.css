@@ -221,6 +221,7 @@ summary {
   font-weight: 600;
 }
 code {
+  font-family: ui-monospace, Consolas, monospace;
   font-size: 0.9375em;
 }
 .hint code {
@@ -613,7 +614,7 @@ button.calm {
 .disc-not_audio .icon {
   color: var(--text);
 }
-/* A loaded disc looks the same everywhere, whatever the highlight color. */
+/* A loaded disc is plum on a highlighted card, whatever the highlight color. */
 .needs-you .disc-disc_ready .face,
 .needs-you .disc-reading .face {
   fill: light-dark(#6b3b9a, #433257);
@@ -840,8 +841,13 @@ dialog::backdrop {
   .shell > main {
     padding: 1.125rem 1rem 2rem;
   }
+  .names {
+    flex: none;
+    width: 100%;
+  }
   .headline {
     flex-direction: column;
+    align-items: start;
     min-height: 2.5em;
     font-size: 1.25rem;
   }

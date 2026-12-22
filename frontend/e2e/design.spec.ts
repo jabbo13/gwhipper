@@ -28,7 +28,7 @@ test("a card moves only when its drive is first set up", async ({
   await page.getByRole("button", { name: /^Set up/ }).last().click();
   await page.getByLabel("Read offset").fill("+6");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("2 drives need you:")).toBeVisible();
+  await expect(page.getByText("2 drives need you")).toBeVisible();
 
   // Drives that are set up come first. The page follows the card there.
   const saved = page.getByRole("article").first();
@@ -103,7 +103,17 @@ test("identical drives are told apart in words", async ({ signedIn: page }) => {
 
 test("the summary leads to the drive that needs someone", async ({ signedIn: page, server }) => {
   await prepare(page, server.url);
-  await expect(page.getByText("2 drives need you:")).toBeVisible();
+  await expect(page.getByText("2 drives need you")).toBeVisible();
+  // One of them has no name of its own, so the names aren't listed.
+  await page.getByRole("button", { name: "Show the first one" }).click();
+  await expect(page.getByRole("article", { name: "Drive 2" })).toBeFocused();
+
+  const drives = await (await page.request.get(`${server.url}/api/drives`)).json();
+  const long = "A drive with a really rather long name that keeps on going";
+  await page.request.put(`${server.url}/api/drives/${drives[2].id}`, {
+    data: { name: long, location: "", type: null, read_offset: null },
+  });
+  await expect(page.getByRole("button", { name: long, exact: true })).toBeVisible();
   const link = page.getByRole("button", { name: "Drive 2", exact: true });
   // A short name is never cut to make room for a long one.
   expect(await link.evaluate((e) => e.scrollWidth <= e.clientWidth && e.clientWidth > 40)).toBe(true);

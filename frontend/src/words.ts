@@ -84,7 +84,7 @@ export function nameAmong(drive: Drive, drives: Drive[]): string {
 /** What a card's button is called. It always opens the drive's settings. */
 export function actionWords(drive: Drive): string {
   if (drive.state === "cant_open") return "How to fix this";
-  return drive.needs_setup ? "Set up" : "Drive settings";
+  return drive.needs_setup && drive.state !== "not_connected" ? "Set up" : "Drive settings";
 }
 
 /** Is this drive waiting for a person? */

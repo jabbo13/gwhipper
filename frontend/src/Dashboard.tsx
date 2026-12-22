@@ -19,6 +19,12 @@ import {
 /** More names than this no longer fit in the space kept for them. */
 const NAMES_SHOWN = 3;
 
+/** Names only help if someone chose them and they differ. Model names are long and often shared. */
+function worthNaming(waiting: Drive[]): boolean {
+  const names = new Set(waiting.map((drive) => drive.name));
+  return waiting.length <= NAMES_SHOWN && names.size === waiting.length && !names.has("");
+}
+
 export function Dashboard({
   drives,
   connected,
@@ -65,7 +71,8 @@ const cardId = (drive: Drive) => `drive-${drive.id}`;
 /** Says which drives need someone. Always the same height, so nothing below it moves. */
 function Summary({ drives, connected }: { drives: Drive[] | null; connected: boolean }) {
   const waiting = (drives ?? []).filter(needsYou);
-  const named = waiting.length <= NAMES_SHOWN ? waiting : [];
+  const named = worthNaming(waiting) ? waiting : [];
+  const show = (drive: Drive) => document.getElementById(cardId(drive))?.focus();
   return (
     <div className="summary">
       {drives && drives.length > 0 && (
@@ -75,18 +82,19 @@ function Summary({ drives, connected }: { drives: Drive[] | null; connected: boo
             <div className="names">
               {named.map((drive, n) => (
                 <span key={drive.id}>
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => document.getElementById(cardId(drive))?.focus()}
-                  >
-                    {nameAmong(drive, drives)}
+                  <button type="button" className="link" onClick={() => show(drive)}>
+                    {drive.name}
                   </button>
                   {n < named.length - 2 && ","}
                   {n === named.length - 2 && <i>and</i>}
                 </span>
               ))}
             </div>
+          )}
+          {waiting[0] && named.length === 0 && (
+            <button type="button" className="link" onClick={() => show(waiting[0]!)}>
+              {waiting.length === 1 ? "Show it" : "Show the first one"}
+            </button>
           )}
         </div>
       )}
@@ -131,7 +139,7 @@ function DriveCard({
   onEdit: () => void;
 }) {
   const { main, state, help } = cardWords(drive);
-  const urgent = drive.needs_setup && drive.state !== "cant_open";
+  const urgent = drive.needs_setup && !["cant_open", "not_connected"].includes(drive.state);
   const look =
     drive.state === "cant_open"
       ? "problem"

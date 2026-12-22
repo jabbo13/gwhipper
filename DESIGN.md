@@ -1,0 +1,397 @@
+---
+name: gwhipper
+description: Every drive is a disc in a fixed place, on medium plum.
+colors:
+  page: "#302342"
+  card: "#433257"
+  well: "#302342"
+  text: "#f8f4fc"
+  quiet: "#d0c1df"
+  line: "#5f4b77"
+  edge: "#ab95c4"
+  accent: "#c39bf5"
+  on-accent: "#24143a"
+  ring: "#6d5487"
+  bad: "#ffb4bb"
+  rail: "#241935"
+  rail-chosen: "#543d6e"
+  rail-quiet: "#dccdea"
+  page-light: "#f3f0f8"
+  card-light: "#ffffff"
+  well-light: "#eae4f2"
+  text-light: "#28163a"
+  quiet-light: "#5d4971"
+  line-light: "#d2c6e0"
+  edge-light: "#836d99"
+  accent-light: "#6b3b9a"
+  on-accent-light: "#ffffff"
+  ring-light: "#c6b5d8"
+  bad-light: "#a3182f"
+  rail-light: "#3a1b52"
+  rail-chosen-light: "#5e3a7e"
+  hot-yellow: "#ffd54a"
+  on-hot-yellow: "#2b2000"
+  hot-ring-yellow: "#a07c0c"
+  hot-well-yellow: "#ffedb0"
+  hot-orange: "#ffac7d"
+  on-hot-orange: "#2f1007"
+  hot-ring-orange: "#b45322"
+  hot-well-orange: "#ffd9c4"
+  hot-lime: "#c5e65c"
+  on-hot-lime: "#1b2600"
+  hot-ring-lime: "#66800f"
+  hot-well-lime: "#e7f6b9"
+  hot-mint: "#72dfc0"
+  on-hot-mint: "#04291f"
+  hot-ring-mint: "#1c7d63"
+  hot-well-mint: "#c9f5e8"
+  hot-pink: "#ff9dbb"
+  on-hot-pink: "#36071a"
+  hot-ring-pink: "#b83c66"
+  hot-well-pink: "#ffd9e5"
+typography:
+  page-title:
+    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 700
+    lineHeight: 1.2
+  headline:
+    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 700
+    lineHeight: 1.25
+  status:
+    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontSize: "1.375rem"
+    fontWeight: 700
+    lineHeight: 1.2
+  section-title:
+    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 700
+    lineHeight: 1.2
+  body:
+    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.45
+  label:
+    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 650
+    lineHeight: 1.45
+  location:
+    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 400
+    lineHeight: 1.45
+rounded:
+  control: "0.5rem"
+  card: "0.75rem"
+  round: "50%"
+spacing:
+  choice-gap: "0.625rem"
+  grid-gap: "1rem"
+  card-padding: "1.125rem"
+  field-gap: "1.25rem"
+components:
+  button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 1rem"
+    height: "2.75rem"
+  button:
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 1rem"
+    height: "2.75rem"
+  input:
+    backgroundColor: "{colors.well}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 1rem"
+    height: "2.75rem"
+  drive-card:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.card-padding}"
+  drive-card-needs-someone:
+    backgroundColor: "{colors.hot-yellow}"
+    textColor: "{colors.on-hot-yellow}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.card-padding}"
+  drive-card-fault:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.card-padding}"
+  drive-card-not-connected:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.card-padding}"
+  navigation-item:
+    textColor: "{colors.rail-quiet}"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 0.875rem"
+    height: "2.75rem"
+  navigation-item-chosen:
+    backgroundColor: "{colors.rail-chosen}"
+    textColor: "#ffffff"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 0.875rem"
+    height: "2.75rem"
+  choice:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 1.125rem 0.5rem 0.875rem"
+    height: "3rem"
+---
+
+# Design System: gwhipper
+
+How gwhipper looks, and the rules that keep it that way. The list above holds the
+exact values, for people and tools. The code is in `frontend/src/styles.css`. If
+the two disagree, one of them has a mistake.
+
+Sizes are in `rem`. One rem is the browser's normal text size, usually 16 pixels.
+
+## Overview
+
+**Creative North Star: "A disc for every drive"**
+
+Every drive is a disc in a fixed place, inside a ring. Someone who comes back after
+half an hour can look at the same spot, see which drive needs them, do the one
+thing its card asks, and leave.
+
+The look is calm: medium plum, lighter plum cards and lilac discs. One bright color
+is kept for the moment a drive needs someone. A page should feel neither too empty
+nor too busy, whether it shows 1 drive or 8.
+
+**Key Characteristics:**
+
+- Medium plum and dark by default
+- One highlight color with one meaning
+- Round discs and rings on flat, even cards
+- Everything stays in its place
+- Status is always in words
+
+## Colors
+
+Plums and lilacs, with one bright color held back for drives that need someone.
+Values are given as dark theme, then light theme.
+
+### Primary
+
+- **Lilac** (`accent`, #c39bf5 / #6b3b9a): main buttons, a chosen option, a loaded disc,
+  and the turning ring while a disc is read.
+
+### Secondary
+
+The highlight. Each choice is a set of four matching colors: the card, its text
+(`on-hot`), its ring (`hot-ring`) and the face of an empty disc (`hot-well`). They are the
+same in both themes.
+
+| Choice | Card | Text | Ring | Disc |
+|---|---|---|---|---|
+| **Yellow** (default) | #ffd54a | #2b2000 | #a07c0c | #ffedb0 |
+| **Orange** | #ffac7d | #2f1007 | #b45322 | #ffd9c4 |
+| **Lime** | #c5e65c | #1b2600 | #66800f | #e7f6b9 |
+| **Mint** | #72dfc0 | #04291f | #1c7d63 | #c9f5e8 |
+| **Pink** | #ff9dbb | #36071a | #b83c66 | #ffd9e5 |
+
+### Tertiary
+
+- **Fault red** (`bad`, #ffb4bb / #a3182f): faults such as "Can't open", mistakes in a form,
+  and the outline around the question before a drive is removed.
+
+### Neutral
+
+- **Plum page** (`page`, #302342 / #f3f0f8): the background.
+- **Plum card** (`card`, #433257 / #ffffff): cards, pop-up windows and options.
+- **Well** (`well`, #302342 / #eae4f2): text boxes and empty discs.
+- **Deep plum** (`rail`, #241935 / #3a1b52): the navigation, and the disc side of the sign-in page.
+  It is the darkest surface, and never the page itself.
+- **Chosen plum** (`rail-chosen`, #543d6e / #5e3a7e): the current page in the navigation. The other
+  items use **pale lilac** (`rail-quiet`, #dccdea in both themes).
+- **Text** (`text`, #f8f4fc / #28163a) and **quiet text** (`quiet`, #d0c1df / #5d4971): quiet is for
+  hints and locations, never for a status.
+- **Edge** (`edge`, #ab95c4 / #836d99): borders of controls. **Line** (`line`, #5f4b77 / #d2c6e0):
+  dividers. **Ring** (`ring`, #6d5487 / #c6b5d8): rings at rest.
+
+### Named Rules
+
+**The Medium Plum Rule.** gwhipper is dark by default, in medium plum, never near-black.
+"Light" and "Match my device" are options in Settings.
+
+**The One Meaning Rule.** The highlight color means one thing only: a drive needs someone.
+Never use it for a button, a link, decoration or good news. The only other place it
+appears is Settings, where the color is chosen and previewed.
+
+**The Set Choice Rule.** Yellow is the default. Orange, lime, mint and pink are the options.
+There is no free color picker, so that text always stays readable. A new option needs
+all four colors and must pass the readability tests in both themes.
+
+**The Separate Fault Rule.** A fault such as "Can't open" uses fault red on a normal card,
+never the highlight. The line at the top of the page still counts it, because someone
+has to fix it.
+
+## Typography
+
+**Display and Body Font:** Archivo, then the device's own font. It is included with
+gwhipper, so nothing is loaded from another website. Digits all have the same width,
+so numbers don't shift as they change. Commands to copy use the device's own
+fixed-width font.
+
+### Hierarchy
+
+- **Page title** (700, 1.75rem, line height 1.2): "Settings", "Sign in".
+- **Headline** (700, 1.5rem, line height 1.25): which drives need someone. 1.25rem on a phone.
+- **Status** (700, 1.375rem, line height 1.2): the main words on a card. 2rem when there is
+  only one drive.
+- **Section title** (700, 1.25rem, line height 1.2): parts of a page, and pop-up windows.
+- **Body** (400, 1rem, line height 1.45): everything else. Buttons use weight 600.
+- **Label** (650, 1rem): drive names and the names of form fields.
+- **Location** (400, 0.9375rem): the quiet line under a drive's name.
+
+**The Status First Rule.** The largest words on a card say what is happening. The drive's
+name is smaller.
+
+## Layout
+
+The navigation is a 12.5rem column on the left. In windows narrower than 48rem it
+becomes a bar along the top. Settings is at most 48rem wide.
+
+The drives are in one even grid, with a 1rem gap (0.75rem on a phone). The number of columns
+depends on the number of drives and on the space beside the navigation:
+
+| Space for the grid | 1 drive | 2 drives | 3, 5 or 6 | 4 | 7 or more |
+|---|---|---|---|---|---|
+| 60rem or more | 1 | 2 | 3 | 4 | 4 |
+| Under 60rem | 1 | 2 | 3 | 2 | 3 |
+| Under 46rem | 1 | 2 | 2 | 2 | 2 |
+| Under 34rem | 1 | 1 | 1 | 1 | 1 |
+
+With one or two drives, the disc grows and the words go beside it when there is room. A
+single drive also shows its details, such as its read offset. That is how the page avoids
+looking empty.
+
+**The Fixed Place Rule.** Cards never move or change size by themselves. Each card keeps
+room for its longest status, and the line at the top always takes the same space. A drive
+that needs someone is marked where it is, never moved to the front. The grid is laid out
+again only when a drive is added to the list or leaves it.
+
+**The One Grid Rule.** All drives are in one even grid, in cards of equal size. They aren't
+grouped by room or rack, because they are all connected to one machine. Location is only
+a note on the card.
+
+**The Setup Order Rule.** Drives that are set up come first, in the order they were first
+saved. Drives nobody has set up come last. So a card moves once, when someone first
+saves its settings.
+
+## Elevation & Depth
+
+Flat. There are no shadows. Cards stand out because they are lighter than the page, and
+text boxes because they are darker than the card. Behind a pop-up window, the page is
+covered with a see-through dark plum (`rgb(18 8 28 / 0.65)`).
+
+## Shapes
+
+- **Circles** are for discs, rings, color samples and option buttons.
+- **Cards and pop-up windows** have gently rounded corners (0.75rem). **Buttons, boxes and
+  options** are slightly tighter (0.5rem).
+- **Control borders** are 1px. **Card outlines** are 2px, and carry meaning: see "Drive cards".
+- **Icons** are simple outlines with round ends, drawn at 1.25rem. They always have words
+  next to them.
+
+## Components
+
+### Buttons
+
+Plain and easy to press, at least 2.75rem high.
+
+- **Main:** lilac with dark text (white text in the light theme). On a highlighted card it uses
+  the highlight's dark text color, with white text.
+- **Normal:** see-through with a 1px border.
+- **Quiet:** an icon and words without a border, for "Drive settings" on a card.
+- **States:** the background shifts slightly under the pointer. A button that is waiting is
+  faded to 60%. Keyboard focus is a 3px outline, 2px away from the button. The focus
+  outline is the same for everything that can be used.
+
+### Drive cards
+
+Disc first, then name, location, status and one button at the bottom.
+
+| Look | When | How it differs |
+|---|---|---|
+| Normal | Nothing is needed | Plum card, no outline |
+| Needs someone | "Needs setup" or "Not an audio CD" | The whole card is the highlight color. In the light theme it also has a dark outline |
+| Fault | "Can't open" | Normal card with a red outline, ring, icon and status |
+| Not connected | "Not connected" | Page color, dashed outline and dashed ring |
+
+**The Light Outline Rule.** In the light theme, a highlighted card also has a dark 2px
+outline, because a bright color alone doesn't stand out enough on a pale page.
+
+### The disc
+
+The picture that makes gwhipper recognizable: a ring, a disc and a hub in the middle.
+
+- **Disc ready:** a filled disc with two streaks of light.
+- **Reading disc:** a filled disc, and a ring in four parts that turns once every 2.4 seconds. It
+  stays still for people who have asked their device for less motion.
+- **No disc:** an empty disc.
+- **Other states:** an icon replaces the hub.
+
+The disc is decoration. Screen readers skip it, because the words next to it say the same.
+
+**The Words Rule.** Status is always in words too, never by color or picture alone.
+
+**Planned, not built:** during a rip, the ring is split into one segment per track, sized by
+the track's length. Cover art fills the disc.
+
+### Text boxes
+
+The label is above the box, then a hint if one is needed. A mistake shows a 2px red border, a
+warning icon and a sentence that says how to fix it.
+
+### Options
+
+Used for the theme and highlight color. Each option is a small card with a round button and a
+name. The chosen one has a 2px outline and a filled button. Color samples always have
+their name beside them.
+
+### Navigation
+
+An icon and a word for each page. The current page has a lighter plum background and bolder
+text. On a phone, the icon is above the word.
+
+### Pop-up windows
+
+The plum card color, a 1px border, at most 38rem wide. Used for one drive's settings and for
+changing the password. Before a drive is removed, the question appears in the same
+window, inside a red outline.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** keep the highlight color for drives that need someone.
+- **Do** say every status in words.
+- **Do** reserve space for text that comes and goes, so that nothing below it moves.
+- **Do** check a new screen in both themes, with all five highlight colors, on a phone, and
+  with 1, 2, 3 and 8 drives.
+- **Do** make every control at least 2.75rem high, and usable by keyboard. Links inside text can be
+  smaller.
+- **Do** use the words in `GLOSSARY.md`.
+
+### Don't:
+
+- **Don't** move, sort or resize cards to get attention.
+- **Don't** group drives by room, rack or status.
+- **Don't** use the highlight for faults, or fault red for a drive that only needs a disc swapped.
+- **Don't** make the page near-black.
+- **Don't** add a free color picker.
+- **Don't** show invented progress, cover art or history before those features exist.
