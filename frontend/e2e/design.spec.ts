@@ -20,18 +20,31 @@ const places = (page: Page) =>
     }),
   );
 
-test("cards never move or change size when a drive changes or is saved", async ({
+test("a card moves only when its drive is first set up", async ({
   signedIn: page,
   server,
 }) => {
-  const before = await places(page);
+  const untouched = await places(page);
   await page.getByRole("button", { name: /^Set up/ }).last().click();
   await page.getByLabel("Read offset").fill("+6");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("2 drives need you:")).toBeVisible();
-  expect(await places(page)).toEqual(before);
 
-  const last = page.getByRole("article").last();
+  // Drives that are set up come first. The page follows the card there.
+  const saved = page.getByRole("article").first();
+  const edit = saved.getByRole("button", { name: "Edit SIMULAT DVD-RW TOWER 24" });
+  await expect(edit).toBeFocused();
+  await expect(edit).toBeInViewport();
+  const before = await places(page);
+  const spots = (cards: string[]) => cards.map((card) => card.slice(card.indexOf(" ")));
+  expect(spots(before)).toEqual(spots(untouched));
+
+  await edit.click();
+  await page.getByLabel("Name (optional)").fill("Tower");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(saved.getByRole("heading", { name: "Tower" })).toBeVisible();
+  expect(await places(page), "saved again").toEqual(before);
+
   for (const [action, words] of [
     ["insert", "Disc ready"],
     ["insert-data", "Not an audio CD"],
@@ -39,7 +52,7 @@ test("cards never move or change size when a drive changes or is saved", async (
     ["unplug", "Not connected"],
   ] as const) {
     await page.request.post(`${server.url}/api/simulation/SIM0002/${action}`);
-    await expect(last.getByText(words, { exact: true })).toBeVisible();
+    await expect(saved.getByText(words, { exact: true })).toBeVisible();
     expect(await places(page), words).toEqual(before);
   }
 

@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-What gwhipper is and who it is for. It says nothing about how gwhipper looks.
+What gwhipper is and who it is for. How it looks is in `DESIGN.md`.
 
 ## Platform
 
@@ -49,7 +49,8 @@ The usual loop:
 
 ## Capabilities and Constraints
 
-- **Built:** sign-in, finding drives, live drive status, drive setup.
+- **Built:** sign-in, finding drives, live drive status, drive setup, appearance
+  settings.
 - **Planned:** ripping, choosing releases, the MusicBrainz guide, output folders,
   history and alerts.
 - Designed around 1 to 8 drives. More must still work.
@@ -75,8 +76,8 @@ with ripping.
 
 ## Product Principles
 
-1. **What needs a person comes first.** Drives that are getting on with it stay
-   quiet.
+1. **What needs a person stands out, in place.** Drives that are getting on with it
+   stay quiet. Nothing on the screen moves to get attention.
 2. **Say which drive.** Alerts and screens use the same names and locations, so
    people can go straight to it.
 3. **Everything done at the drives works on a phone.**

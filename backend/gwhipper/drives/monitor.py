@@ -6,6 +6,7 @@ import re
 
 from gwhipper.drives.detector import Detector
 from gwhipper.drives.model import (
+    DetectedDrive,
     DriveSettings,
     DriveState,
     DriveView,
@@ -16,14 +17,10 @@ from gwhipper.drives.store import DriveStore
 log = logging.getLogger(__name__)
 
 
-def _place(drive: DriveView) -> tuple[list[tuple[int, str]], str]:
-    """Sorts by port, with 1-2 before 1-10.
-
-    A drive's place must not depend on anything that changes by itself or when
-    its settings are saved, so that cards stay where people expect them.
-    """
+def _by_port(drive: DetectedDrive) -> list[tuple[int, str]]:
+    """Sorts port 1-2 before 1-10."""
     parts = re.findall(r"\d+|\D+", drive.port)
-    return [(int(p), "") if p.isdecimal() else (-1, p) for p in parts], drive.id
+    return [(int(p), "") if p.isdecimal() else (-1, p) for p in parts]
 
 
 class DriveMonitor:
@@ -69,6 +66,11 @@ class DriveMonitor:
         return next((d for d in self.drives if d.id == drive_id), None)
 
     def _look(self) -> list[DriveView]:
+        """Saved drives first, in the order they were first saved, then the rest.
+
+        A card's place must not depend on anything that changes by itself, so
+        that people find each drive where they left it.
+        """
         saved = self._store.all()
         connected = identify(self._detector.detect(), saved)
         views = []
@@ -91,7 +93,7 @@ class DriveMonitor:
                     saved=True,
                 )
             )
-        for drive_id, new in connected.items():
+        for drive_id, new in sorted(connected.items(), key=lambda d: _by_port(d[1])):
             views.append(
                 DriveView(
                     id=drive_id,
@@ -106,4 +108,4 @@ class DriveMonitor:
                     saved=False,
                 )
             )
-        return sorted(views, key=_place)
+        return views

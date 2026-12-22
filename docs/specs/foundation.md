@@ -22,6 +22,27 @@ Decisions from the milestone 2 interview. In progress.
 - No disc, Tray open, Reading disc, Disc ready, Not an audio CD, Not connected,
   Can't open. Ripping adds its own in milestone 4.
 
+## The dashboard
+
+- Every drive has a card in one even grid. All cards are the same size.
+- Cards keep their places. A drive that needs someone is marked where it is, with
+  the highlight color and words. It is never moved or grouped.
+- Drives that are set up come first, in the order they were first saved. Drives that
+  nobody has set up come last. Choosing the order comes in milestone 4.
+- Drives aren't grouped by room or rack: they are all connected to one machine.
+  Location is an optional note on the card.
+- A line at the top names up to three drives that need someone, and leads to their
+  cards. It always takes the same space.
+- "Needs someone" means that a drive needs setup, holds a disc that isn't an audio CD,
+  or can't be opened. "Can't open" is a fault, so it looks different.
+
+## Appearance
+
+- The theme is dark by default. Light and "Match my device" can be chosen.
+- The highlight color is yellow by default. Orange, lime, mint and pink can be chosen.
+  There is no free choice of color, because every color must stay readable.
+- Both are saved in gwhipper and apply to every browser, including the sign-in page.
+
 ## Drives that aren't connected
 
 - A drive that has been set up keeps its card and its place on the dashboard,

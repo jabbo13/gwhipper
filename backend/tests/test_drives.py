@@ -100,8 +100,8 @@ def test_a_moved_drive_keeps_its_settings_when_a_twin_arrives(world):
     found.drives = [moved, drive(port="usb1/1-2", device="/dev/sr1")]
     asyncio.run(monitor.refresh())
     assert [(d.port, d.settings.name) for d in monitor.drives] == [
-        ("usb1/1-2", ""),
         ("usb1/1-9", "Top"),
+        ("usb1/1-2", ""),
     ]
 
 
@@ -252,7 +252,7 @@ def test_a_new_drive_needs_setup_and_a_saved_one_does_not(world):
     assert monitor.drives[0].settings.location == "Rack 2"
 
 
-def test_drives_keep_their_order_when_saved_and_unplugged(world):
+def test_saved_drives_come_first_and_keep_their_places(world):
     _, store, _ = world
     found = Fixed(
         drive(serial="C", port="usb1/1-10"),
@@ -261,18 +261,23 @@ def test_drives_keep_their_order_when_saved_and_unplugged(world):
     )
     monitor = DriveMonitor(found, store)
 
-    async def scenario():
-        await monitor.refresh()
-        before = [d.id for d in monitor.drives]
-        assert [d.serial for d in monitor.drives] == ["A", "B", "C"]
-        store.save(monitor.drives[2], DriveSettings(name="Last"))
-        await monitor.refresh()
-        assert [d.id for d in monitor.drives] == before
-        found.drives = [d for d in found.drives if d.serial != "C"]
-        await monitor.refresh()
-        assert [d.id for d in monitor.drives] == before
+    def order():
+        asyncio.run(monitor.refresh())
+        return "".join(d.serial or "" for d in monitor.drives)
 
-    asyncio.run(scenario())
+    def save(serial, name):
+        chosen = next(d for d in monitor.drives if d.serial == serial)
+        store.save(chosen, DriveSettings(name=name))
+
+    assert order() == "ABC"  # untouched drives, by port
+    save("C", "First")
+    assert order() == "CAB"
+    save("B", "Second")
+    assert order() == "CBA"  # after the ones that are already set up
+    save("C", "Renamed")
+    assert order() == "CBA"
+    found.drives = [d for d in found.drives if d.serial != "C"]
+    assert order() == "CBA"  # its place is kept while it's away
 
 
 def test_only_saved_drives_stay_when_unplugged(world):
