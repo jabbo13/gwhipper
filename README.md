@@ -50,7 +50,8 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
 - **Failed rips set aside** until you retry them, keep them anyway or delete them.
 - **A player** for listening to ripped tracks in the browser.
 
-gwhipper isn't a library manager. It never scans, edits or organizes music you already have.
+gwhipper isn't a library manager. It never changes, moves or overwrites music you already have. If an
+album's folder name is taken, the new rip gets a number, such as "Artist - Album (2)".
 
 | Choosing between releases | Checking a finished rip |
 |---|---|
@@ -61,7 +62,8 @@ gwhipper isn't a library manager. It never scans, edits or organizes music you a
 | ![The same dashboard in the light theme](docs/images/dashboard-light.png) | <img src="docs/images/phone.png" alt="The dashboard on a phone, with one drive below the other" width="260"> |
 
 **Not built yet:** a guide for adding missing CDs to MusicBrainz, typing in album details by hand,
-Discogs lookup, automatic ripping, choosing how files are named, and a history of rips.
+Discogs lookup, automatic ripping, choosing how files are named, a history of rips, and a warning before
+you rip an album you already have.
 
 ## Install
 
@@ -103,7 +105,7 @@ model. gwhipper shows your drive's model and links to
 **Good to know**
 
 - Connect your drives before you start gwhipper. After adding or reconnecting one, restart it.
-- Finished rips go to `rips/finished`. Nothing there is ever overwritten.
+- Finished rips go to `rips/finished`.
 - If you forget your password, run `docker exec gwhipper gwhipper forget-password`, then
   `docker restart gwhipper`. The log then shows a new setup code. Your drives and settings are kept.
 
