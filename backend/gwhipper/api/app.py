@@ -11,6 +11,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from gwhipper import appearance
 from gwhipper.api.protection import Protection
 from gwhipper.auth.service import (
     MIN_PASSWORD,
@@ -70,6 +71,7 @@ class Status(BaseModel):
     signed_in: bool
     login_disabled: bool
     simulated: bool
+    appearance: appearance.Appearance
     min_password: int = MIN_PASSWORD
 
 
@@ -138,6 +140,7 @@ def create_app(config: Config, database: Database) -> FastAPI:
         openapi_url=None,
     )
     app.state.auth = auth
+    app.state.database = database
     app.state.monitor = monitor
     app.add_middleware(
         Protection,
@@ -199,6 +202,7 @@ def create_app(config: Config, database: Database) -> FastAPI:
             signed_in=allowed(request),
             login_disabled=config.disable_login,
             simulated=simulated is not None,
+            appearance=appearance.load(database),
         )
 
     @app.post("/api/setup", status_code=204)
@@ -228,6 +232,10 @@ def create_app(config: Config, database: Database) -> FastAPI:
     def password(body: ChangePassword, request: Request, response: Response) -> None:
         token = auth.change_password(body.current, body.new, client(request))
         remember(request, response, token)
+
+    @private.put("/appearance", status_code=204)
+    def save_appearance(body: appearance.Appearance) -> None:
+        appearance.save(database, body)
 
     @private.get("/drives")
     def drives() -> list[DriveOut]:

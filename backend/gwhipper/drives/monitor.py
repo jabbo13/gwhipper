@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 
 from gwhipper.drives.detector import Detector
 from gwhipper.drives.model import (
@@ -13,6 +14,16 @@ from gwhipper.drives.model import (
 from gwhipper.drives.store import DriveStore
 
 log = logging.getLogger(__name__)
+
+
+def _place(drive: DriveView) -> tuple[list[tuple[int, str]], str]:
+    """Sorts by port, with 1-2 before 1-10.
+
+    A drive's place must not depend on anything that changes by itself or when
+    its settings are saved, so that cards stay where people expect them.
+    """
+    parts = re.findall(r"\d+|\D+", drive.port)
+    return [(int(p), "") if p.isdecimal() else (-1, p) for p in parts], drive.id
 
 
 class DriveMonitor:
@@ -95,4 +106,4 @@ class DriveMonitor:
                     saved=False,
                 )
             )
-        return views
+        return sorted(views, key=_place)

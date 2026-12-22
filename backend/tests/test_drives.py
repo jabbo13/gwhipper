@@ -100,8 +100,8 @@ def test_a_moved_drive_keeps_its_settings_when_a_twin_arrives(world):
     found.drives = [moved, drive(port="usb1/1-2", device="/dev/sr1")]
     asyncio.run(monitor.refresh())
     assert [(d.port, d.settings.name) for d in monitor.drives] == [
-        ("usb1/1-9", "Top"),
         ("usb1/1-2", ""),
+        ("usb1/1-9", "Top"),
     ]
 
 
@@ -250,6 +250,29 @@ def test_a_new_drive_needs_setup_and_a_saved_one_does_not(world):
     asyncio.run(monitor.refresh())
     assert not monitor.drives[0].needs_setup  # an offset of 0 is a real offset
     assert monitor.drives[0].settings.location == "Rack 2"
+
+
+def test_drives_keep_their_order_when_saved_and_unplugged(world):
+    _, store, _ = world
+    found = Fixed(
+        drive(serial="C", port="usb1/1-10"),
+        drive(serial="A", port="usb1/1-2"),
+        drive(serial="B", port="usb1/1-9"),
+    )
+    monitor = DriveMonitor(found, store)
+
+    async def scenario():
+        await monitor.refresh()
+        before = [d.id for d in monitor.drives]
+        assert [d.serial for d in monitor.drives] == ["A", "B", "C"]
+        store.save(monitor.drives[2], DriveSettings(name="Last"))
+        await monitor.refresh()
+        assert [d.id for d in monitor.drives] == before
+        found.drives = [d for d in found.drives if d.serial != "C"]
+        await monitor.refresh()
+        assert [d.id for d in monitor.drives] == before
+
+    asyncio.run(scenario())
 
 
 def test_only_saved_drives_stay_when_unplugged(world):
