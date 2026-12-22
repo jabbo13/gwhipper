@@ -3,6 +3,7 @@
 .claude/skills/
 .claude/agents/
 .impeccable/
+.playwright-mcp/
 .agents/
 skills-lock.json
 
@@ -12,3 +13,4 @@ skills-lock.json
 *.env
 !.env.example
 gwhipper.sh
+/private/
