@@ -1,0 +1,193 @@
+"""Pretend discs and releases, for development, automated tests and demo mode."""
+
+import hashlib
+import json
+import re
+import sys
+import uuid
+from dataclasses import dataclass, field, replace
+from enum import StrEnum
+
+from gwhipper.discs.toc import SECTORS_PER_SECOND, Toc, TocTrack
+from gwhipper.metadata.model import Release, ReleaseTrack
+from gwhipper.metadata.musicbrainz import LookupFailed
+
+_COLORS = [
+    ("#e4572e", "#ffe6c7", "#2b2140"),
+    ("#0f3d63", "#f2b441", "#e9e3d2"),
+    ("#f3a6b8", "#5b2a3c", "#fdf0f2"),
+    ("#8fb8de", "#f7f4ec", "#33517a"),
+    ("#1c1b3a", "#e0457b", "#f4c95d"),
+    ("#0b7a75", "#d7f2ee", "#f28f3b"),
+]
+_WORDS = [
+    "Salt Road",
+    "First Boat Out",
+    "Low Season",
+    "The Breakwater",
+    "Tin Whistle Hour",
+    "Lanterns",
+    "Long Way Down",
+    "Ferry Lights",
+    "Quiet Machines",
+    "Second Kitchen",
+    "Rain on Glass",
+    "Paper Map",
+    "Small Hours",
+    "Northbound",
+]
+
+
+class DiscKind(StrEnum):
+    ONE_MATCH = "one_match"
+    SEVERAL = "several"
+    UNKNOWN = "unknown"
+    CDR = "cdr"
+    SCRATCHED = "scratched"
+    OFFLINE = "offline"
+
+
+_ALBUMS: dict[DiscKind, list[tuple[str, str, int]]] = {
+    DiscKind.ONE_MATCH: [
+        ("Paper Moons", "Ida Vance", 6),
+        ("Harbour Lights", "The Low Tides", 11),
+        ("Second Spring", "Mara Holt", 10),
+        ("Slow Weather", "Elin Marsh", 14),
+        ("Field Notes", "Juniper Hall", 10),
+    ],
+    DiscKind.SEVERAL: [("Night Ferry", "Tomas Reyes Quartet", 8)],
+    DiscKind.UNKNOWN: [("Untitled", "Nobody", 7)],
+    DiscKind.CDR: [("Open Water", "Sable & Finch", 6)],
+    DiscKind.SCRATCHED: [("Glasshouse", "Oren Vale", 9)],
+    DiscKind.OFFLINE: [("Overnight Mail", "The Postals", 9)],
+}
+_EDITIONS = [
+    ("2004-03-08", "Germany", "Lantern Records", "LR 0417", "4012345678901", ""),
+    ("2004-05", "United States", "Lantern Records", "LR 0417-2", "012345678905", ""),
+    ("2011", "Europe", "Northlight", "NL 88", "", "remastered"),
+]
+
+
+@dataclass(frozen=True)
+class SimulatedDisc:
+    kind: DiscKind
+    toc: Toc
+    releases: tuple[Release, ...]
+
+    def for_whipper(self, track_seconds: float) -> dict[str, str]:
+        """Tells the pretend whipper what is in the drive."""
+        found = {
+            r.id: {
+                "title": r.title,
+                "artist": r.artist,
+                "tracks": [t.title for t in r.tracks],
+            }
+            for r in self.releases
+        }
+        several = self.kind is DiscKind.SEVERAL
+        details = {
+            "id": self.toc.disc_id,
+            "tracks": len(self.toc.tracks),
+            "releases": found,
+            "cdr": self.kind is DiscKind.CDR,
+            "unreadable": [4] if self.kind is DiscKind.SCRATCHED else [],
+            "mismatched": [2] if several else [],
+            "absent": [5] if several else [],
+            "track_seconds": track_seconds,
+        }
+        return {"GWHIPPER_PRETEND": json.dumps(details)}
+
+
+def _tracks(title: str, count: int) -> list[str]:
+    start = len(title) % len(_WORDS)
+    names = [_WORDS[(start + n) % len(_WORDS)] for n in range(count - 1)]
+    return [title, *names]
+
+
+def make_disc(kind: DiscKind, turn: int = 0) -> SimulatedDisc:
+    albums = _ALBUMS[kind]
+    title, artist, count = albums[turn % len(albums)]
+    seed = hashlib.sha256(title.encode()).digest()
+    starts = [0]
+    for n in range(count):
+        starts.append(starts[-1] + (150 + seed[n] % 140) * SECTORS_PER_SECOND)
+    toc = Toc(tuple(TocTrack(start) for start in starts[:-1]), starts[-1])
+    tracks = tuple(
+        ReleaseTrack(title=name, artist=artist) for name in _tracks(title, count)
+    )
+    editions = _EDITIONS if kind is DiscKind.SEVERAL else _EDITIONS[:1]
+    if kind is DiscKind.UNKNOWN:
+        editions = []
+    releases = tuple(
+        Release(
+            id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{title}/{number}")),
+            title=title,
+            artist=artist,
+            date=date,
+            countries=(country,),
+            labels=(label,),
+            catalog_numbers=(catalog,),
+            barcode=barcode,
+            packaging="Jewel Case",
+            comment=comment,
+            tracks=tracks,
+        )
+        for number, (date, country, label, catalog, barcode, comment) in enumerate(
+            editions
+        )
+    )
+    return SimulatedDisc(kind, toc, releases)
+
+
+@dataclass
+class SimulatedMusicBrainz:
+    """Knows only the pretend discs. Never uses the network."""
+
+    _known: dict[str, SimulatedDisc] = field(
+        default_factory=lambda: {
+            disc.toc.disc_id: disc
+            for kind, albums in _ALBUMS.items()
+            for disc in (make_disc(kind, n) for n in range(len(albums)))
+        }
+    )
+
+    async def take_turn(self) -> None:
+        return
+
+    def end_turn(self) -> None:
+        return
+
+    async def look_up(self, disc_id: str) -> list[Release]:
+        disc = self._known.get(disc_id)
+        if disc is None:
+            return []
+        if disc.kind is DiscKind.OFFLINE:
+            # It works the second time, so that "Look up again" can be tried.
+            self._known[disc_id] = replace(disc, kind=DiscKind.ONE_MATCH)
+            raise LookupFailed("simulated")
+        return list(disc.releases)
+
+
+def draw_cover(release_id: str) -> bytes | None:
+    """A made-up cover, always the same for the same release."""
+    if not re.fullmatch(r"[0-9a-f-]{36}", release_id):
+        return None
+    number = int(release_id[:8], 16)
+    back, front, low = _COLORS[number % len(_COLORS)]
+    shapes = [
+        f'<rect y="66" width="100" height="34" fill="{low}"/>'
+        f'<circle cx="68" cy="46" r="20" fill="{front}"/>',
+        f'<circle cx="50" cy="50" r="33" fill="{front}"/>'
+        f'<circle cx="64" cy="42" r="30" fill="{back}"/>',
+        f'<path d="M0 100 50 18l50 82z" fill="{front}"/>'
+        f'<path d="M34 100 70 44l30 56z" fill="{low}"/>',
+    ]
+    shape = shapes[number // 7 % len(shapes)]
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        f'<rect width="100" height="100" fill="{back}"/>{shape}</svg>'
+    ).encode()
+
+
+def pretend_command() -> list[str]:
+    return [sys.executable, "-m", "gwhipper.whipper.pretend"]

@@ -3,7 +3,9 @@
 import threading
 from dataclasses import replace
 
+from gwhipper.discs.toc import Toc
 from gwhipper.drives.model import DetectedDrive, DriveState
+from gwhipper.simulation import DiscKind, SimulatedDisc, make_disc
 
 _MODELS = [
     ("SIMULAT", "BD-RE SLIM 10", "1.02"),
@@ -18,6 +20,8 @@ class SimulatedDetector:
         self._lock = threading.Lock()
         self._unplugged: set[str] = set()
         self._drives: dict[str, DetectedDrive] = {}
+        self._discs: dict[str, SimulatedDisc] = {}  # by device
+        self._inserted = 0
         for n in range(count):
             vendor, model, revision = _MODELS[n % len(_MODELS)]
             serial = f"SIM{n:04d}"
@@ -34,6 +38,32 @@ class SimulatedDetector:
     def detect(self) -> list[DetectedDrive]:
         with self._lock:
             return [d for s, d in self._drives.items() if s not in self._unplugged]
+
+    def hold(self, device: str) -> None:
+        return
+
+    def release(self, device: str) -> None:
+        return
+
+    def insert(self, serial: str, kind: DiscKind) -> None:
+        with self._lock:
+            drive = self._drives[serial]
+            self._discs[drive.device] = make_disc(kind, self._inserted)
+            self._inserted += 1
+            self._drives[serial] = replace(drive, state=DriveState.DISC_READY)
+
+    def disc(self, device: str) -> SimulatedDisc:
+        with self._lock:
+            if device not in self._discs:
+                raise OSError("There is no disc in this simulated drive")
+            return self._discs[device]
+
+    def read_toc(self, device: str) -> Toc:
+        return self.disc(device).toc
+
+    def eject(self, device: str) -> None:
+        serial = next(s for s, d in self._drives.items() if d.device == device)
+        self.set_state(serial, DriveState.TRAY_OPEN)
 
     def set_state(self, serial: str, state: DriveState) -> None:
         with self._lock:

@@ -28,6 +28,29 @@ MIGRATIONS = [
         added_at INTEGER NOT NULL DEFAULT (unixepoch())
     ) STRICT;
     """,
+    """
+    ALTER TABLE drives ADD COLUMN position INTEGER;
+    CREATE TABLE rips (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        state TEXT NOT NULL,
+        drive_id TEXT NOT NULL,
+        drive_name TEXT NOT NULL,
+        disc_id TEXT NOT NULL,
+        release_id TEXT,
+        title TEXT NOT NULL,
+        artist TEXT NOT NULL,
+        tracks TEXT NOT NULL,
+        options TEXT NOT NULL,
+        cdr INTEGER NOT NULL,
+        reason TEXT,
+        folder TEXT,
+        messages TEXT NOT NULL,
+        on_card INTEGER NOT NULL,
+        started_at INTEGER NOT NULL DEFAULT (unixepoch()),
+        ended_at INTEGER
+    ) STRICT;
+    CREATE INDEX rips_by_state ON rips (state);
+    """,
 ]
 
 

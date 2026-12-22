@@ -78,7 +78,7 @@ class Protection:
                 for name, value in _HEADERS.items():
                     added[name] = value
                 if scope["path"].startswith("/api/"):
-                    added["Cache-Control"] = "no-store"
+                    added.setdefault("Cache-Control", "no-store")
             await send(message)
 
         if self._local_only and not is_local_name(

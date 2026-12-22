@@ -1,0 +1,445 @@
+"""Whole rips, using the pretend whipper."""
+
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from gwhipper.api.app import create_app
+from gwhipper.config import Config
+from gwhipper.database import Database
+from gwhipper.notify import Alerts
+from gwhipper.rips import folders as folders_module
+from gwhipper.rips import manager as manager_module
+from gwhipper.rips.model import RipState, TrackState
+
+
+class Box:
+    """A running gwhipper with simulated drives."""
+
+    def __init__(self, folder: Path, seconds: float) -> None:
+        self.folder = folder
+        self.database = Database(folder / "gwhipper.db")
+        config = Config(
+            simulated_drives=3,
+            simulated_track_seconds=seconds,
+            data_dir=folder,
+            output_dir=folder / "output",
+            disable_login=True,
+            check_interval=0.05,
+        )
+        self.app = create_app(config, self.database)
+        self.client = TestClient(self.app, base_url="http://localhost")
+        self.client.__enter__()
+
+    def close(self) -> None:
+        self.client.__exit__(None, None, None)
+        self.database.close()
+
+    def drive(self, n: int = 0) -> dict:
+        serial = f"SIM{n:04d}"
+        return next(d for d in self.get("drives") if d["serial"] == serial)
+
+    def get(self, path: str):
+        return self.client.get(f"/api/{path}").json()
+
+    def post(self, path: str, body=None) -> int:
+        reply = self.client.post(f"/api/{path}", json=body or {})
+        self.reason = reply.json()["detail"] if reply.status_code >= 400 else None
+        return reply.status_code
+
+    def until(self, check, seconds: float = 15):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if found := check():
+                return found
+            time.sleep(0.02)
+        raise AssertionError(f"Waited in vain. {self.drive()}")
+
+    def insert(self, kind: str, n: int = 0) -> dict:
+        assert self.post(f"simulation/SIM{n:04d}/{kind}") == 204
+
+        def identified():
+            disc = self.drive(n)["disc"]
+            return disc and disc["lookup"] != "looking" and disc
+
+        return self.until(identified)
+
+    def set_up(self, n: int = 0) -> None:
+        changes = {"name": f"Drive {n}", "read_offset": 6}
+        path = f"/api/drives/{self.drive(n)['id']}"
+        assert self.client.put(path, json=changes).status_code == 200
+
+    def rip(self, n: int = 0, **body) -> int:
+        return self.post(f"drives/{self.drive(n)['id']}/rip", body)
+
+    def state(self, state: str, n: int = 0) -> dict:
+        def reached():
+            rip = self.drive(n)["rip"]
+            return rip and rip["state"] == state and rip
+
+        return self.until(reached)
+
+    @property
+    def failed(self) -> list:
+        return self.app.state.manager.undecided
+
+    def files(self, name: str) -> list[str]:
+        folder = self.folder / "output" / name
+        return sorted(p.relative_to(folder).as_posix() for p in folder.glob("*/*"))
+
+
+@pytest.fixture
+def told(monkeypatch):
+    """The titles of every alert."""
+    titles: list[str] = []
+
+    def tell(self, kind, title, body):
+        titles.append(title)
+
+    monkeypatch.setattr(Alerts, "tell", tell)
+    return titles
+
+
+@pytest.fixture
+def make(tmp_path, monkeypatch, told):
+    monkeypatch.setattr(folders_module, "SPACE_NEEDED", 0)
+    boxes = []
+
+    def build(seconds: float = 0.02) -> Box:
+        boxes.append(Box(tmp_path, seconds))
+        return boxes[-1]
+
+    yield build
+    for box in boxes:
+        box.close()
+
+
+@pytest.fixture
+def box(make):
+    box = make()
+    box.set_up()
+    return box
+
+
+def test_one_press_rips_a_known_disc(box, told):
+    disc = box.insert("one_match")
+    assert disc["lookup"] == "found" and len(disc["releases"]) == 1
+    assert box.rip() == 204
+    rip = box.state("finished")
+    assert {t["state"] for t in rip["tracks"]} == {"accurate"}
+    assert box.files("finished") == ["album/Ida Vance - Paper Moons"]
+    assert not list((box.folder / "output" / "working").iterdir())
+    assert told == ["Rip started", "Rip finished"]
+    # The disc is ejected, but the card keeps the result until the next disc.
+    box.until(lambda: box.drive()["state"] == "tray_open")
+    assert box.drive()["rip"]["id"] == rip["id"]
+    box.insert("one_match")
+    assert box.drive()["rip"] is None
+
+
+def test_choosing_between_releases(box, told):
+    disc = box.insert("several")
+    assert len(disc["releases"]) == 3 and told == ["Which release?"]
+    assert (box.rip(), box.reason) == (409, "choose_release")
+    assert box.rip(release_id="made up") == 409
+    assert box.rip(release_id=disc["releases"][1]["id"]) == 204
+    states = [t["state"] for t in box.state("finished")["tracks"]]
+    assert states.count("no_match") == 1 and states.count("not_in_database") == 1
+
+
+def test_unknown_and_unreachable_discs(box, told):
+    assert box.insert("unknown")["lookup"] == "none"
+    assert told == ["No release matches"]
+    assert box.rip() == 409
+    assert box.rip(unknown=True) == 204
+    assert box.state("finished")["title"] == "Unknown disc"
+    assert box.files("finished")[0].startswith("unknown/")
+    assert box.insert("offline")["lookup"] == "offline"
+    assert box.post(f"drives/{box.drive()['id']}/look-up") == 204
+    box.until(lambda: box.drive()["disc"]["lookup"] == "found")
+
+
+def test_a_cdr_is_only_ripped_when_allowed(box, told):
+    box.insert("cdr")
+    assert box.rip() == 204
+    box.until(lambda: box.drive()["disc"]["is_cdr"] and not box.drive()["rip"])
+    assert box.failed == [] and told == []
+    assert box.rip(allow_cdr=True) == 204
+    box.state("finished")
+    settings = {"cdr_without_asking": True}
+    assert box.client.put("/api/settings/ripping", json=settings).status_code == 204
+    box.insert("cdr")
+    assert box.rip() == 204
+    box.state("finished")
+
+
+def test_an_unreadable_track_stops_the_rip(box, told):
+    box.insert("scratched")
+    options = {"max_retries": 2}
+    assert box.rip(options=options) == 204
+    rip = box.state("failed")
+    assert rip["reason"] == "tracks_unreadable" and rip["has_files"]
+    states = [t["state"] for t in rip["tracks"]]
+    assert states == ["ripped"] * 3 + ["failed"] + ["waiting"] * 5
+    assert box.files("failed") == ["album/Oren Vale - Glasshouse"]
+    assert not list((box.folder / "output" / "failed").rglob("*.part"))
+    assert told[-1] == "Rip failed"
+    assert box.drive()["state"] == "disc_ready"  # a failed disc stays in
+    # A failed retry keeps both copies.
+    assert box.post(f"rips/{rip['id']}/retry", {"options": options}) == 204
+    box.until(lambda: len(box.failed) == 2)
+    assert len(box.files("failed")) == 2
+
+
+def test_keep_going_still_counts_as_failed(box):
+    box.insert("scratched")
+    assert box.rip(options={"max_retries": 1, "keep_going": True}) == 204
+    rip = box.state("failed")
+    states = [t["state"] for t in rip["tracks"]]
+    assert states.count("failed") == 1 and states.count("accurate") == 8
+    assert box.post(f"rips/{rip['id']}/keep") == 204
+    assert box.files("failed") == [] and len(box.files("finished")) == 1
+    assert box.failed == [] and box.drive()["rip"] is None
+    assert (box.post(f"rips/{rip['id']}/keep"), box.reason) == (409, "already_done")
+
+
+def test_a_successful_retry_deletes_the_failed_copy(box, monkeypatch):
+    box.insert("scratched")
+    box.rip(options={"max_retries": 1})
+    rip = box.state("failed")
+    disc = box.app.state.monitor._detector._discs["/dev/sr0"]
+    clean = type(disc)("one_match", disc.toc, disc.releases)
+    box.app.state.monitor._detector._discs["/dev/sr0"] = clean
+    assert box.post(f"rips/{rip['id']}/retry") == 204
+    box.state("finished")
+    box.until(lambda: box.failed == [])
+    assert box.files("failed") == [] and len(box.files("finished")) == 1
+
+
+def test_deleting_a_failed_rip(box):
+    box.insert("scratched")
+    box.rip(options={"max_retries": 1})
+    rip = box.state("failed")
+    assert box.client.delete(f"/api/rips/{rip['id']}").status_code == 204
+    assert box.files("failed") == [] and box.drive()["rip"] is None
+    assert box.drive()["disc"]["lookup"] == "found"
+
+
+def test_a_failed_rip_leaves_the_card_when_another_disc_goes_in(box):
+    box.insert("scratched")
+    box.rip(options={"max_retries": 1})
+    failed = box.state("failed")
+    box.post("simulation/SIM0000/open")
+    box.until(lambda: box.drive()["state"] == "tray_open" and not box.drive()["disc"])
+    assert box.drive()["rip"]["disc_in"] is None
+    assert (box.post(f"rips/{failed['id']}/retry"), box.reason) == (409, "no_disc")
+    box.insert("scratched")  # the same disc again
+    assert box.drive()["rip"]["id"] == failed["id"]
+    box.post("simulation/SIM0000/open")
+    box.until(lambda: box.drive()["state"] == "tray_open" and not box.drive()["disc"])
+    box.insert("one_match")
+    assert box.drive()["rip"] is None and [r.id for r in box.failed] == [failed["id"]]
+    # It can be retried from any drive that holds the disc.
+    box.set_up(1)
+    box.insert("scratched", 1)
+    assert (
+        box.post(f"rips/{failed['id']}/retry", {"options": {"max_retries": 1}}) == 204
+    )
+    box.state("failed", 1)
+
+
+# --- Things that go wrong
+
+
+@pytest.fixture
+def slow(make):
+    box = make(seconds=30)
+    box.set_up()
+    box.insert("one_match")
+    return box
+
+
+def reading(box) -> dict:
+    def begun():
+        rip = box.drive()["rip"]
+        return rip and rip["current_track"] and rip
+
+    return box.until(begun, 40)
+
+
+@pytest.fixture
+def quick_toc(monkeypatch):
+    """Tracks take long, but the table of contents doesn't."""
+    from gwhipper.simulation import SimulatedDisc
+
+    original = SimulatedDisc.for_whipper
+
+    def patched(self, seconds):
+        return original(self, 3)
+
+    monkeypatch.setattr(SimulatedDisc, "for_whipper", patched)
+
+
+def test_canceling_deletes_everything_ripped_so_far(quick_toc, slow, told):
+    assert slow.rip() == 204
+    rip = reading(slow)
+    slow.until(lambda: slow.drive()["rip"]["minutes_left"])
+    assert (slow.rip(), slow.reason) == (409, "already_ripping")
+    path = f"/api/drives/{slow.drive()['id']}"
+    assert slow.client.delete(path).status_code == 409
+    assert slow.post(f"rips/{rip['id']}/cancel") == 204
+    assert slow.drive()["rip"] is None and slow.failed == []
+    assert slow.drive()["disc"]["lookup"] == "found"
+    assert not list((slow.folder / "output" / "working").iterdir())
+    assert slow.files("finished") == slow.files("failed") == []
+    assert told == ["Rip started"]
+    assert slow.post(f"rips/{rip['id']}/cancel") == 409
+
+
+def test_unplugging_a_drive_interrupts_its_rip(quick_toc, slow, told):
+    slow.rip()
+    reading(slow)
+    slow.post("simulation/SIM0000/unplug")
+    rip = slow.state("interrupted")
+    assert rip["reason"] == "unplugged" and told[-1] == "Rip interrupted"
+    assert slow.drive()["state"] == "not_connected"
+    assert "ripping" not in {t["state"] for t in rip["tracks"]}
+
+
+def test_stopping_gwhipper_interrupts_rips(quick_toc, slow, make, told):
+    slow.rip()
+    slow.until(
+        lambda: (r := slow.drive()["rip"]) and r["tracks"][0]["state"] == "ripped", 30
+    )
+    slow.close()
+    slow.close = lambda: None
+    again = make()
+    (rip,) = again.failed
+    assert (rip.state, rip.reason) == (RipState.INTERRUPTED, "restarted")
+    assert rip.tracks[0].state is TrackState.RIPPED and rip.folder
+    assert again.files("failed") == ["album/Ida Vance - Paper Moons"]
+    assert not list((again.folder / "output" / "working").iterdir())
+    assert again.drive()["rip"]["state"] == "interrupted"
+    assert told[-1] == "Rip interrupted"
+
+
+def test_two_drives_rip_at_once(box):
+    box.set_up(1)
+    box.insert("one_match", 0)
+    box.insert("one_match", 1)
+    assert box.rip(0) == box.rip(1) == 204
+    box.state("finished", 0)
+    box.state("finished", 1)
+    assert len(box.files("finished")) == 2
+
+
+def test_the_same_album_twice_keeps_both(box):
+    box.set_up(1)
+    for n in (0, 1):
+        box.insert("several", n)
+        box.rip(n, release_id=box.drive(n)["disc"]["releases"][0]["id"])
+        box.state("finished", n)
+    names = ["album/Tomas Reyes Quartet - Night Ferry"]
+    assert box.files("finished") == [names[0], f"{names[0]} (2)"]
+
+
+def test_a_finished_rip_that_cant_be_moved_is_not_lost(box, monkeypatch):
+    move = folders_module.Folders._move
+
+    def refuse(self, *_):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(folders_module.Folders, "_move", refuse)
+    box.insert("one_match")
+    box.rip()
+    rip = box.state("failed")
+    assert rip["reason"] == "cant_move"
+    rip = box.until(lambda: (r := box.drive()["rip"]) and r["has_files"] and r)
+    assert (box.post(f"rips/{rip['id']}/keep"), box.reason) == (409, "cant_move")
+    monkeypatch.setattr(folders_module.Folders, "_move", move)
+    assert box.post(f"rips/{rip['id']}/keep") == 204
+    assert len(box.files("finished")) == 1
+
+
+def test_reasons_why_a_rip_cant_start(box, monkeypatch):
+    assert (box.rip(), box.reason) == (409, "no_disc")
+    box.insert("one_match", 1)
+    assert (box.rip(1), box.reason) == (409, "needs_setup")
+    monkeypatch.setattr(folders_module, "SPACE_NEEDED", 10**18)
+    box.insert("one_match")
+    assert (box.rip(), box.reason) == (409, "folder_full")
+    assert box.drive()["rip"] is None
+
+
+def test_whipper_missing(box, monkeypatch):
+    missing = manager_module.Whipper(("no-such-program",))
+    monkeypatch.setattr(box.app.state.manager, "_whipper", missing)
+    box.insert("one_match")
+    assert box.rip() == 204
+    rip = box.state("failed")
+    assert rip["reason"] == "whipper" and not rip["has_files"]
+    assert "couldn't be started" in rip["messages"][-1]
+    assert (box.post(f"rips/{rip['id']}/keep"), box.reason) == (409, "no_files")
+
+
+def test_an_old_lookup_is_dropped_when_the_disc_changes(box, monkeypatch):
+    import asyncio
+
+    service = box.app.state.manager._musicbrainz
+    original = type(service).look_up
+
+    async def slow_at_first(self, disc_id):
+        found = await original(self, disc_id)
+        if found and found[0].title == "Paper Moons":
+            await asyncio.sleep(0.5)
+        return found
+
+    monkeypatch.setattr(type(service), "look_up", slow_at_first)
+    box.post("simulation/SIM0000/one_match")
+    box.until(lambda: box.drive()["disc"])
+    box.post("simulation/SIM0000/open")
+    box.until(lambda: not box.drive()["disc"])
+    assert box.insert("one_match")["releases"][0]["title"] == "Harbour Lights"
+    time.sleep(0.6)
+    assert box.drive()["disc"]["releases"][0]["title"] == "Harbour Lights"
+
+
+def test_an_unreadable_disc(box, monkeypatch):
+    def broken(_):
+        raise OSError("scratched")
+
+    monkeypatch.setattr(box.app.state.monitor._detector, "read_toc", broken)
+    assert box.insert("one_match")["lookup"] == "unreadable"
+    assert box.rip(unknown=True) == 409
+
+
+def test_ejecting(box):
+    for choice, state in (("never", "disc_ready"), ("success", "tray_open")):
+        box.insert("one_match")
+        box.rip(options={"eject": choice})
+        box.state("finished")
+        time.sleep(0.2)
+        assert box.drive()["state"] == state
+        if choice == "never":
+            rip = box.drive()["rip"]
+            assert box.post(f"rips/{rip['id']}/clear") == 204
+            assert box.drive()["rip"] is None and box.drive()["disc"]
+            box.post("simulation/SIM0000/open")
+            box.until(lambda: not box.drive()["disc"])
+
+
+def test_order_of_drives(box):
+    box.set_up(1)
+    ids = [box.drive(1)["id"], box.drive(0)["id"]]
+    assert box.client.put("/api/drive-order", json={"drives": ids}).status_code == 204
+    assert [d["serial"] for d in box.get("drives")] == ["SIM0001", "SIM0000", "SIM0002"]
+
+
+def test_covers(box):
+    release = box.insert("one_match")["releases"][0]["id"]
+    reply = box.client.get(f"/api/covers/{release}")
+    assert reply.headers["content-type"] == "image/svg+xml"
+    assert "private" in reply.headers["cache-control"]
+    assert box.client.get("/api/covers/nope").status_code == 404

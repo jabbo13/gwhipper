@@ -1,17 +1,19 @@
 """Finds the optical drives on a Linux machine and reads their state.
 
-This only reads the kernel's hardware list and asks each drive for its state. It
-doesn't read discs, and doesn't involve whipper.
+This reads the kernel's hardware list, asks each drive for its state and its disc's
+table of contents, and ejects discs. It doesn't involve whipper.
 """
 
 import errno
 import os
 import re
+import subprocess
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from pathlib import Path
 from typing import Protocol
 
+from gwhipper.discs.toc import Toc, read_toc
 from gwhipper.drives.model import DetectedDrive, DriveState
 
 # From the kernel's include/uapi/linux/cdrom.h
@@ -29,10 +31,20 @@ _DATA_ONLY_DISCS = {101, 102, 103, 104}
 # Parts of a hardware path that are numbered in the order things were plugged in.
 _CHANGING_PARTS = re.compile(r"host\d+|target\d+:.*|\d+:\d+:\d+:\d+")
 _STATE_TIMEOUT = 3.0
+_EJECT_TIMEOUT = 30.0
 
 
 class Detector(Protocol):
     def detect(self) -> list[DetectedDrive]: ...
+
+    def hold(self, device: str) -> None:
+        """Leave a drive alone while whipper is using it."""
+
+    def release(self, device: str) -> None: ...
+
+    def read_toc(self, device: str) -> Toc: ...
+
+    def eject(self, device: str) -> None: ...
 
 
 def _read(path: Path) -> str:
@@ -71,11 +83,30 @@ class LinuxDetector:
         self._devices = device_dir
         self._pool = ThreadPoolExecutor(max_workers=16, thread_name_prefix="drive")
         self._asking: dict[str, Future[DriveState]] = {}
+        self._held: set[str] = set()
+
+    def hold(self, device: str) -> None:
+        self._held.add(device)
+
+    def release(self, device: str) -> None:
+        self._held.discard(device)
+
+    def read_toc(self, device: str) -> Toc:
+        return read_toc(device)
+
+    def eject(self, device: str) -> None:
+        subprocess.run(  # noqa: S603 - no shell, and gwhipper found the device itself
+            ["/usr/bin/eject", device],
+            check=True,
+            capture_output=True,
+            timeout=_EJECT_TIMEOUT,
+        )
 
     def detect(self) -> list[DetectedDrive]:
         found = [self._describe(p) for p in sorted(self._block.glob("sr[0-9]*"))]
+        held = set(self._held)
         for drive in found:
-            if drive.device not in self._asking:
+            if drive.device not in held and drive.device not in self._asking:
                 self._asking[drive.device] = self._pool.submit(read_state, drive.device)
         return [
             DetectedDrive(
@@ -85,7 +116,9 @@ class LinuxDetector:
                 drive.revision,
                 drive.serial,
                 drive.port,
-                self._answer(drive.device),
+                DriveState.DISC_READY
+                if drive.device in held
+                else self._answer(drive.device),
             )
             for drive in found
         ]
