@@ -63,6 +63,30 @@ test("one press rips a disc, and nothing moves", async ({ signedIn: page, server
   await expect(card(page).getByText("Rip finished")).toHaveCount(0);
 });
 
+test("a card shows the tray after a rip", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  for (const [disc, ending] of [
+    ["one_match", "Rip finished"],
+    ["scratched", "Rip failed"],
+  ] as const) {
+    await pretend(page, server, 1, disc);
+    await press(page, "Rip");
+    await expect(card(page).getByText(ending)).toBeVisible({ timeout: 20_000 });
+    // Only a successful rip ejects its disc.
+    if (disc === "scratched") {
+      await expect(card(page).getByText("Disc still in")).toBeVisible();
+      await expect(card(page).locator(".disc img")).toHaveCount(1);
+      await pretend(page, server, 1, "open");
+    }
+    await expect(card(page).getByText(/^Tray open/)).toBeVisible();
+    await expect(card(page).locator(".disc img")).toHaveCount(0);
+    await expectAccessible(page, `${ending}, tray open`);
+    await expect(card(page).getByText(ending)).toBeVisible();
+    await pretend(page, server, 1, "close");
+    await expect(card(page).getByText(/^No disc/)).toBeVisible();
+  }
+});
+
 test("listening to finished and failed rips", async ({ signedIn: page, server }) => {
   await setUp(page, server);
   await pretend(page, server, 1, "one_match");
@@ -316,8 +340,12 @@ test.describe("slower rips", () => {
     await setUp(page, server);
     const before = await places(page);
     await pretend(page, server, 1, "one_match");
+    await expect(card(page).getByText("Disc ready")).toBeVisible();
+    await expect(card(page).getByRole("button", { name: /^Rip for/ })).toBeVisible();
+    const idle = await card(page).evaluate((e) => getComputedStyle(e).backgroundColor);
     await press(page, "Rip");
     await expect(card(page).getByText(/^Ripping track 2 of/)).toBeVisible({ timeout: 20_000 });
+    await expect(card(page)).not.toHaveCSS("background-color", idle);
     await expect(card(page).getByText(/min left$/)).toBeVisible();
     await expect(page.getByText(/^1 ripping, done in \d+ min$/)).toBeVisible();
     expect(await places(page), "ripping").toEqual(before);
@@ -331,6 +359,7 @@ test.describe("slower rips", () => {
     await press(page, "Cancel rip");
     await dialog.getByRole("button", { name: "Cancel rip and delete tracks" }).click();
     await expect(card(page).getByText("Disc ready")).toBeVisible();
+    await expect(card(page)).toHaveCSS("background-color", idle);
     await expect(dialog).toBeHidden();
     await expect(card(page)).toBeFocused();
   });

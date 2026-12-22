@@ -105,6 +105,12 @@ export function needsYou(drive: Drive): boolean {
   return Boolean(drive.disc && (drive.disc.is_cdr || !["looking", "ready"].includes(discStatus(drive.disc))));
 }
 
+/** Whether a drive is busy with its disc: reading it, looking it up or ripping it. */
+export function isWorking(drive: Drive): boolean {
+  if (drive.rip) return drive.rip.state === "ripping";
+  return drive.state === "reading" || drive.disc?.lookup === "looking";
+}
+
 export const isUndecided = (rip: Rip) => rip.state === "failed" || rip.state === "interrupted";
 
 /** What there is to say about a disc that isn't being ripped. */
@@ -279,7 +285,8 @@ function progressWords(rip: Rip): { main: string; say: string } {
 
 /** A drive's news, for people who can't see it. Leaves out what changes all the time. */
 export function spokenWords(drive: Drive): string {
-  if (drive.rip) return ripWords[drive.rip.state];
+  if (drive.rip?.state === "ripping") return ripWords.ripping;
+  if (drive.rip) return `${ripWords[drive.rip.state]}. ${afterRip(drive.state)}`;
   if (drive.state !== "disc_ready" || !drive.disc) return stateWords[drive.state];
   return drive.disc.is_cdr ? "This is a CD-R" : discWords[discStatus(drive.disc)];
 }
@@ -315,6 +322,18 @@ export interface CardWords {
 }
 
 /** The most important thing to say about a drive, then the rest. */
+const afterRip = (state: DriveState) =>
+  state === "disc_ready" ? "Disc still in" : stateWords[state];
+
+/** What the drive itself is doing, once its card shows how a rip ended. */
+export function trayWords(drive: Drive): string | null {
+  if (!drive.rip || drive.rip.state === "ripping") return null;
+  const state = afterRip(drive.state);
+  return isUndecided(drive.rip) && !drive.rip.disc_in
+    ? `${state}. To retry, put the CD back in.`
+    : state;
+}
+
 export function cardWords(drive: Drive): CardWords {
   const { rip, disc } = drive;
   if (rip) {

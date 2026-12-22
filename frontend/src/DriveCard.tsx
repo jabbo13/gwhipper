@@ -10,9 +10,10 @@ import {
   discStatus,
   driveName,
   driveWhere,
-  isUndecided,
+  isWorking,
   needsYou,
   shownTracks,
+  trayWords,
 } from "./words";
 
 export type CardAction =
@@ -84,6 +85,7 @@ export function DriveCard({
   const card = useKeptFocus();
   const { rip, disc } = drive;
   const { main, album, artist, say } = cardWords(drive);
+  const tray = trayWords(drive);
   const { main: button, also } = cardButtons(drive);
   const look =
     drive.state === "cant_open" && !rip
@@ -92,7 +94,9 @@ export function DriveCard({
         ? "needs-you"
         : drive.state === "not_connected" && !rip
           ? "away"
-          : "";
+          : isWorking(drive)
+            ? "working"
+            : "";
   const releaseId = rip ? rip.release_id : (disc?.releases.length === 1 && disc.releases[0]?.id) || null;
   const asking = !rip && !drive.needs_setup && disc !== null && needsYou(drive);
   const press = (action: CardAction, words: ReactNode, className?: string, icon?: boolean) => (
@@ -120,6 +124,7 @@ export function DriveCard({
         <Disc
           state={drive.state}
           tracks={rip ? shownTracks(rip) : undefined}
+          isOut={tray !== null && !["disc_ready", "reading"].includes(drive.state)}
           releaseId={releaseId}
           icon={asking ? "question" : undefined}
         />
@@ -129,7 +134,12 @@ export function DriveCard({
             {album && <p className="album">{album}</p>}
             {artist && <p className="quiet one-line">{artist}</p>}
             {say && <p>{say}</p>}
-            {rip && isUndecided(rip) && !rip.disc_in && <p>To retry, put the CD back in.</p>}
+            {tray && (
+              <p className={drive.state === "tray_open" ? "tray-open" : undefined}>
+                {drive.state === "tray_open" && <Icon name="eject" />}
+                <span>{tray}</span>
+              </p>
+            )}
           </div>
           {detailed && !rip && <DriveDetails drive={drive} inCard />}
           <div className="card-foot">

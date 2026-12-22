@@ -212,6 +212,7 @@ same in both themes.
 
 - **Plum page** (`page`, #302342 / #f3f0f8): the background.
 - **Plum card** (`card`, #433257 / #ffffff): cards, pop-up windows and options.
+- **Working violet** (#5c3a92 / #dccaf5): cards of drives that are busy.
 - **Well** (`well`, #302342 / #eae4f2): text boxes and empty discs.
 - **Deep plum** (`rail`, #241935 / #3a1b52): the navigation, and the disc side of the sign-in page.
   It is the darkest surface, and never the page itself.
@@ -331,11 +332,13 @@ Plain and easy to press, at least 2.75rem high.
 The drive's name is at the top left, with its location or model below it, whatever the drive is doing.
 Then the disc, the status, the album and the buttons. The buttons are always at the bottom: at most one main
 button, with one or two quiet ones below it. Long names end in "…" on the card. "Show
-tracks" has them in full.
+tracks" has them in full. After a rip, the last line says what the drive is doing now, such as
+"Tray open" or "Disc still in".
 
 | Look | When | How it differs |
 |---|---|---|
-| Normal | Nothing is needed | Plum card, no outline |
+| Idle | Nothing is needed or happening, or a rip has finished | Plum card, no outline |
+| Working | Reading a disc, looking it up or ripping it | Violet card, brighter than the plum of an idle one. It turns back to plum when the work ends |
 | Needs someone | Setup, choosing a release, a disc that can't be looked up, a CD-R, a failed or interrupted rip, or "Not an audio CD" | The whole card is the highlight color. In the light theme it also has a dark outline |
 | Fault | "Can't open" | Normal card with a red outline, ring, icon and status |
 | Not connected | "Not connected" | Page color, dashed outline and dashed ring |
@@ -356,6 +359,8 @@ The picture that makes gwhipper recognizable: a ring, a disc and a hub in the mi
 - **During and after a rip:** the ring has one part for each track, as long as the track. A
   finished track is lilac, and the track being ripped is white (dark in the light theme). On a
   highlighted card, finished tracks are dark and a failed track is red.
+- **Tray open after a rip:** the cover makes way for a large eject symbol on a solid disc, inside the
+  ring of tracks. The picture always shows what is in the drive.
 - **Other states:** an icon replaces the hub.
 
 The disc is decoration. Screen readers skip it, because the words next to it say the same.
