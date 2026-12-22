@@ -57,6 +57,11 @@ class DriveStore:
                 ),
             )
 
+    def set_port(self, drive_id: str, port: str) -> None:
+        """Remember where a drive is now, to tell it from one with its serial."""
+        with self._database.change() as db:
+            db.execute("UPDATE drives SET port = ? WHERE id = ?", (port, drive_id))
+
     def remove(self, drive_id: str) -> bool:
         with self._database.change() as db:
             result = db.execute("DELETE FROM drives WHERE id = ?", (drive_id,))

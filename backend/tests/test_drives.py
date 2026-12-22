@@ -88,6 +88,23 @@ def test_a_saved_drive_keeps_its_settings_when_a_twin_arrives(world):
     ]
 
 
+def test_a_moved_drive_keeps_its_settings_when_a_twin_arrives(world):
+    _, store, _ = world
+    found = Fixed(drive())
+    monitor = DriveMonitor(found, store)
+    asyncio.run(monitor.refresh())
+    store.save(monitor.drives[0], DriveSettings(name="Top"))
+    moved = drive(port="usb1/1-9")
+    found.drives = [moved]
+    asyncio.run(monitor.refresh())
+    found.drives = [moved, drive(port="usb1/1-2", device="/dev/sr1")]
+    asyncio.run(monitor.refresh())
+    assert [(d.port, d.settings.name) for d in monitor.drives] == [
+        ("usb1/1-9", "Top"),
+        ("usb1/1-2", ""),
+    ]
+
+
 # --- Reading Linux's hardware list
 
 

@@ -63,6 +63,8 @@ class DriveMonitor:
         views = []
         for drive in saved:
             now = connected.pop(drive.id, None)
+            if now and now.port != drive.port:
+                self._store.set_port(drive.id, now.port)
             source = now or drive
             views.append(
                 DriveView(
