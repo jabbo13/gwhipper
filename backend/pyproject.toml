@@ -10,6 +10,9 @@ dependencies = [
     "uvicorn>=0.58.0",
 ]
 
+[project.scripts]
+gwhipper = "gwhipper.__main__:main"
+
 [dependency-groups]
 dev = ["httpx>=0.29.0", "mypy>=2.5.0", "pytest>=9.2.0", "ruff>=0.17.8"]
 

@@ -1,0 +1,145 @@
+import { type FormEvent, useId, useState } from "react";
+import { api, type Drive, type DriveType } from "./api";
+import { Dialog } from "./Dialog";
+import { Field, useFocusOnError } from "./Field";
+import { driveName, errorWords, modelName, offsetListUrl, showOffset, typeWords } from "./words";
+
+const LIMIT = 5000;
+
+/** Accepts "+6", "6" and "-102". Nothing typed means not set. */
+export function parseOffset(text: string): number | null | undefined {
+  const plain = text.trim().replace("−", "-");
+  if (!plain) return null;
+  if (!/^[+-]?\d{1,4}$/.test(plain)) return undefined;
+  const value = Number(plain);
+  return Math.abs(value) <= LIMIT ? value : undefined;
+}
+
+export function DriveDialog({ drive, onClose }: { drive: Drive; onClose: () => void }) {
+  const [name, setName] = useState(drive.name);
+  const [location, setLocation] = useState(drive.location);
+  const [type, setType] = useState<DriveType | "">(drive.type ?? "");
+  const [offset, setOffset] = useState(
+    drive.read_offset === null ? "" : showOffset(drive.read_offset),
+  );
+  const [offsetError, setOffsetError] = useState<{ text: string } | null>(null);
+  const [problem, setProblem] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const form = useFocusOnError(offsetError);
+  const typeId = useId();
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true);
+    setProblem("");
+    try {
+      await action();
+      onClose();
+    } catch (error) {
+      setProblem(errorWords(error));
+      setBusy(false);
+    }
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const readOffset = parseOffset(offset);
+    if (readOffset === undefined) {
+      setOffsetError({ text: "Enter a whole number, such as +6 or -102." });
+      return;
+    }
+    setOffsetError(null);
+    await run(() =>
+      api.saveDrive(drive.id, { name, location, type: type || null, read_offset: readOffset }),
+    );
+  }
+
+  return (
+    <Dialog title={`Set up ${driveName(drive)}`} onClose={onClose}>
+      <form ref={form} onSubmit={submit} noValidate>
+        <Field
+          label="Read offset"
+          hint={
+            <>
+              A small timing correction that accurate rips need. Every drive of the same model uses
+              the same number. Find <strong>{modelName(drive)}</strong> on{" "}
+              <a href={offsetListUrl} target="_blank" rel="noreferrer">
+                AccurateRip's list of drive offsets (opens in a new tab)
+              </a>
+              , then enter the number shown there.
+            </>
+          }
+          error={offsetError?.text}
+          value={offset}
+          onChange={(e) => setOffset(e.target.value)}
+          autoComplete="off"
+          maxLength={6}
+        />
+        <Field
+          label="Name (optional)"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={60}
+          autoComplete="off"
+        />
+        <Field
+          label="Location (optional)"
+          hint="Where to find it, such as “Rack 2, top left”."
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          maxLength={100}
+          autoComplete="off"
+        />
+        <div className="field">
+          <label htmlFor={typeId}>Type (optional)</label>
+          <select
+            id={typeId}
+            value={type}
+            onChange={(e) => setType(e.target.value as DriveType | "")}
+          >
+            <option value="">Not chosen</option>
+            {Object.entries(typeWords).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div role="alert">{problem && <p className="error">{problem}</p>}</div>
+        <div className="actions">
+          <button type="submit" className="primary" disabled={busy}>
+            Save
+          </button>
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+          {drive.saved && !confirming && (
+            <button type="button" onClick={() => setConfirming(true)}>
+              Remove drive…
+            </button>
+          )}
+        </div>
+        {confirming && (
+          <div className="card" role="alert">
+            <p>
+              Remove this drive and forget its settings? If it's still connected, it will be listed
+              again as a new drive.
+            </p>
+            <div className="actions">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(() => api.removeDrive(drive.id))}
+              >
+                Remove drive
+              </button>
+              <button type="button" onClick={() => setConfirming(false)}>
+                Keep drive
+              </button>
+            </div>
+          </div>
+        )}
+      </form>
+    </Dialog>
+  );
+}
