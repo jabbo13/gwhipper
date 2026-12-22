@@ -23,7 +23,7 @@ test("first-time setup, signing out and signing in, by keyboard only", async ({
   await page.keyboard.type("short");
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("New password")).toBeFocused();
-  await expect(page.getByText("Use at least 12 characters.")).toBeVisible();
+  await expect(page.getByText("Use at least 8 characters.")).toBeVisible();
   await expectAccessible(page, "setup with an error");
 
   await page.keyboard.press("ControlOrMeta+a");

@@ -13,7 +13,7 @@ from argon2.exceptions import InvalidHashError, VerificationError
 
 from gwhipper.database import Database
 
-MIN_PASSWORD = 12
+MIN_PASSWORD = 8
 MAX_PASSWORD = 1024
 SESSION_SECONDS = 90 * 24 * 60 * 60
 _CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # none that look alike

@@ -54,9 +54,9 @@ def test_setup_code_can_be_typed_loosely_and_works_once(auth):
 
 def test_short_password_is_refused_and_setup_stays_open(auth):
     with pytest.raises(PasswordTooShort):
-        auth.set_up(auth.setup_code, "elevenchars", "a")
+        auth.set_up(auth.setup_code, "7 chars", "a")
     assert auth.setup_needed
-    assert auth.set_up(auth.setup_code, "twelve chars", "a")
+    assert auth.set_up(auth.setup_code, "8 chars!", "a")
 
 
 def test_nothing_readable_is_stored(auth, database):

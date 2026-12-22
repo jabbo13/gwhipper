@@ -46,6 +46,8 @@ Decisions from the milestone 2 interview. In progress.
 ## Sign-in
 
 - Each browser stays signed in for 90 days, or until signing out.
+- Passwords need at least 8 characters, with no other rules. How strong to make one
+  is up to the person choosing it.
 
 ## Chosen without the maintainer, to be reviewed
 
@@ -61,7 +63,6 @@ Made while building overnight on 22 December 2026. All are easy to change.
 | Mistyped Docker settings | gwhipper refuses to start and names the setting, rather than guessing |
 | Identical serial numbers | If two connected drives report the same one, they are told apart by port |
 | How often drives are checked | Every 2 seconds |
-| Password | At least 12 characters, no other rules |
 | Wrong passwords | After 5 in a row, wait 30 seconds, doubling up to 15 minutes |
 | Forgotten password | A command run in the container clears it and prints a new setup code |
 | Turning sign-in off | `GWHIPPER_DISABLE_LOGIN=true` in the Docker configuration, with a permanent warning on every page |
