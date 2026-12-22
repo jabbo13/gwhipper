@@ -1,0 +1,183 @@
+/* Plain on purpose. The real design is chosen in milestone 3. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f4f5f7, #15181c);
+  --card: light-dark(#ffffff, #1f242a);
+  --text: light-dark(#1b1f24, #eceff2);
+  --quiet: light-dark(#4a535e, #b4bdc7);
+  --line: light-dark(#76808c, #808b97);
+  --action: light-dark(#1f5fa8, #8fc1f5);
+  --on-action: light-dark(#ffffff, #10151b);
+  --bad: light-dark(#a3231c, #ffb0a8);
+  --notice: light-dark(#fff3cf, #3d3310);
+  font: 100%/1.5 system-ui, sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+}
+header,
+main {
+  max-width: 70rem;
+  margin-inline: auto;
+  padding: 1rem;
+}
+main.narrow {
+  max-width: 32rem;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.brand {
+  font-weight: 700;
+}
+h1 {
+  font-size: 1.75rem;
+}
+h1:focus {
+  outline: none;
+}
+h2 {
+  font-size: 1.2rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+a {
+  color: var(--action);
+}
+:focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  min-height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--card);
+  padding: 0.5rem 0.875rem;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+button.primary {
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--on-action);
+}
+.field {
+  margin-block: 1rem;
+}
+.field label {
+  font-weight: 600;
+}
+.field input,
+.field select {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+[aria-invalid="true"] {
+  border: 2px solid var(--bad);
+}
+.hint,
+dt {
+  color: var(--quiet);
+}
+.error {
+  color: var(--bad);
+  font-weight: 600;
+}
+.notice {
+  max-width: 68rem;
+  margin: 0.5rem auto;
+  padding: 0.75rem 1rem;
+  background: var(--notice);
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.card,
+dialog {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+.drives {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+}
+.drives .card {
+  height: 100%;
+}
+.state-not_connected {
+  border-style: dashed;
+  background: var(--page);
+  color: var(--quiet);
+}
+.state {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.symbol {
+  display: inline-block;
+  width: 1.5em;
+}
+dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+dialog {
+  width: min(36rem, calc(100vw - 2rem));
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+details {
+  margin-top: 1rem;
+}
+summary {
+  cursor: pointer;
+  padding-block: 0.5rem;
+}
+pre {
+  overflow-x: auto;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

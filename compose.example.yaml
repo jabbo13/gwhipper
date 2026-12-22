@@ -1,0 +1,54 @@
+# Example Docker configuration for gwhipper.
+#
+# 1. Copy this file to compose.yaml.
+# 2. Change the lines marked CHANGE to match your machine.
+# 3. Run: docker compose up -d
+# 4. Run: docker logs gwhipper
+#    It shows the setup code that you need the first time.
+
+services:
+  gwhipper:
+    container_name: gwhipper
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    init: true
+
+    # Open http://<this machine's address>:8080 in a browser.
+    ports:
+      - "8080:8080"
+
+    # CHANGE: one line for each drive. To list your drives, run: ls /dev/sr*
+    # Connect the drives before starting gwhipper.
+    devices:
+      - /dev/sr0:/dev/sr0
+
+    # CHANGE if needed: the number of the group that may use your drives.
+    # To see it, run: stat -c %g /dev/sr0
+    group_add:
+      - "24"
+
+    # gwhipper's settings are kept here.
+    volumes:
+      - config:/config
+
+    # environment:
+    #   # Turns sign-in off. Anyone on your network could then use gwhipper.
+    #   GWHIPPER_DISABLE_LOGIN: "true"
+    #   # Only needed with sign-in off and your own domain name.
+    #   GWHIPPER_ALLOWED_HOSTS: "cds.example.com"
+
+    # Limits that keep gwhipper away from the rest of your machine.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    mem_limit: 1g
+
+volumes:
+  config:

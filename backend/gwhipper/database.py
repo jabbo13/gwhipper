@@ -1,0 +1,69 @@
+"""The SQLite database and its numbered changes over time."""
+
+import sqlite3
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+# Never edit an entry that has been released. Add a new one instead.
+MIGRATIONS = [
+    """
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+    CREATE TABLE sessions (
+        token_hash TEXT PRIMARY KEY,
+        expires_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE drives (
+        id TEXT PRIMARY KEY,
+        vendor TEXT NOT NULL,
+        model TEXT NOT NULL,
+        revision TEXT NOT NULL,
+        serial TEXT,
+        port TEXT NOT NULL,
+        name TEXT NOT NULL,
+        location TEXT NOT NULL,
+        type TEXT,
+        read_offset INTEGER,
+        added_at INTEGER NOT NULL DEFAULT (unixepoch())
+    ) STRICT;
+    """,
+]
+
+
+class DatabaseTooNew(Exception):
+    pass
+
+
+class Database:
+    def __init__(self, path: Path | str) -> None:
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(path, check_same_thread=False, autocommit=False)
+        self._db.row_factory = sqlite3.Row
+        version = self._db.execute("PRAGMA user_version").fetchone()[0]
+        if version > len(MIGRATIONS):
+            self._db.close()
+            raise DatabaseTooNew(
+                "This database was made by a newer version of gwhipper. Nothing was "
+                "changed. Use that version again, or restore an older backup."
+            )
+        for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
+            with self.change() as db:
+                for statement in script.split(";"):
+                    if statement.strip():
+                        db.execute(statement)
+                db.execute(f"PRAGMA user_version = {number:d}")
+
+    @contextmanager
+    def change(self) -> Iterator[sqlite3.Connection]:
+        """Run changes that all succeed or all fail."""
+        with self._lock, self._db:
+            yield self._db
+
+    def rows(self, query: str, *values: object) -> list[sqlite3.Row]:
+        with self.change() as db:
+            return db.execute(query, values).fetchall()
+
+    def close(self) -> None:
+        with self._lock:
+            self._db.close()

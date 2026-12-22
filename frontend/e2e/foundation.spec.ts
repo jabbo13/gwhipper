@@ -1,0 +1,190 @@
+import type { Page } from "@playwright/test";
+import { expect, expectAccessible, PASSWORD, Server, test } from "./fixtures";
+
+const card = (page: Page, name: string) => page.getByRole("article", { name });
+const pretend = async (page: Page, serial: string, action: string) => {
+  const { origin } = new URL(page.url());
+  const reply = await page.request.post(`${origin}/api/simulation/${serial}/${action}`);
+  expect(reply.status()).toBe(204);
+};
+
+test("first-time setup, signing out and signing in, by keyboard only", async ({
+  page,
+  server,
+}) => {
+  await page.goto(server.url);
+  await expect(page.getByRole("heading", { name: "Set up gwhipper" })).toBeFocused();
+  await expectAccessible(page, "setup");
+
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Setup code")).toBeFocused();
+  await page.keyboard.type("WRONG");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("short");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("New password")).toBeFocused();
+  await expect(page.getByText("Use at least 8 characters.")).toBeVisible();
+  await expectAccessible(page, "setup with an error");
+
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(PASSWORD);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(PASSWORD);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("That code isn't right.")).toBeVisible();
+  await expect(page.getByLabel("Setup code")).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(server.setupCode.toLowerCase());
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("heading", { name: "Drives", level: 1 })).toBeFocused();
+  await expect(page).toHaveTitle("Drives - gwhipper");
+  await page.getByRole("button", { name: "Sign out" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeFocused();
+  await expectAccessible(page, "sign-in");
+
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("not my password");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("That password isn't right.")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(PASSWORD);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Drives", level: 1 })).toBeVisible();
+});
+
+test("every drive status is shown in words, live, and announced", async ({ signedIn: page }) => {
+  const drive = card(page, "SIMULAT DVD-RW TOWER 24");
+  await expect(drive.getByText("No disc")).toBeVisible();
+  await expect(drive.getByText("Needs setup.")).toBeVisible();
+  for (const [action, words] of [
+    ["insert", "Disc ready"],
+    ["insert-data", "Not an audio CD"],
+    ["open", "Tray open"],
+    ["close", "No disc"],
+  ] as const) {
+    await pretend(page, "SIM0002", action);
+    await expect(drive.getByText(words, { exact: true })).toBeVisible();
+    await expect(page.getByTestId("announcements")).toHaveText(
+      `SIMULAT DVD-RW TOWER 24: ${words}.`,
+    );
+    await expectAccessible(page, words);
+  }
+});
+
+test("setting up one of two identical drives, then unplugging it", async ({ signedIn: page }) => {
+  await expect(card(page, "SIMULAT BD-RE SLIM 10")).toHaveCount(2);
+  const opener = page.getByRole("button", { name: "Set up SIMULAT BD-RE SLIM 10" }).first();
+  await opener.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Read offset")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: /AccurateRip/ })).toHaveAttribute(
+    "href",
+    "http://www.accuraterip.com/driveoffsets.htm",
+  );
+  await expectAccessible(page, "drive settings");
+
+  await dialog.getByLabel("Read offset").fill("six");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByLabel("Read offset")).toBeFocused();
+  await expect(dialog.getByText("Enter a whole number, such as +6 or -102.")).toBeVisible();
+
+  await dialog.getByLabel("Read offset").fill("+6");
+  await dialog.getByLabel("Name (optional)").fill("Top drive");
+  await dialog.getByLabel("Location (optional)").fill("Rack 2, top left");
+  await dialog.getByLabel("Type (optional)").selectOption({ label: "External, slim" });
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  const top = card(page, "Top drive");
+  await expect(top.getByText("+6")).toBeVisible();
+  await expect(top.getByText("Rack 2, top left")).toBeVisible();
+  await expect(top.getByText("Needs setup.")).toBeHidden();
+  // Its identical twin is untouched.
+  await expect(card(page, "SIMULAT BD-RE SLIM 10")).toHaveCount(1);
+
+  await pretend(page, "SIM0000", "unplug");
+  await expect(top.getByText("Not connected")).toBeVisible();
+  await expectAccessible(page, "not connected");
+  await pretend(page, "SIM0001", "unplug");
+  await expect(card(page, "SIMULAT BD-RE SLIM 10")).toHaveCount(0); // never saved
+  await pretend(page, "SIM0000", "plug");
+  await expect(top.getByText("No disc")).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit Top drive" }).click();
+  await expect(dialog.getByLabel("Read offset")).toHaveValue("+6");
+  await dialog.getByRole("button", { name: "Remove drive…" }).click();
+  await expectAccessible(page, "confirming removal");
+  await dialog.getByRole("button", { name: "Remove drive", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(top).toHaveCount(0);
+  await expect(card(page, "SIMULAT BD-RE SLIM 10")).toHaveCount(1);
+});
+
+test("Escape closes the settings, keeps the focus and saves nothing", async ({
+  signedIn: page,
+}) => {
+  const opener = page.getByRole("button", { name: "Set up SIMULAT DVD-RW TOWER 24" });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Name (optional)").fill("Oops");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(opener).toBeFocused();
+  await expect(page.getByText("Oops")).toHaveCount(0);
+});
+
+test("settings and sign-in survive a restart, and the page reconnects", async ({
+  signedIn: page,
+  server,
+}) => {
+  await page.getByRole("button", { name: "Set up SIMULAT DVD-RW TOWER 24" }).click();
+  await page.getByLabel("Name (optional)").fill("Tower");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(card(page, "Tower")).toBeVisible();
+  await server.stop();
+  await expect(page.getByText("Connection lost. Reconnecting…")).toBeVisible();
+  await expectAccessible(page, "connection lost");
+  await server.start();
+  await expect(page.getByText("Connection lost. Reconnecting…")).toBeHidden({ timeout: 15_000 });
+  await expect(card(page, "Tower")).toBeVisible();
+});
+
+test("changing the password signs out other browsers", async ({
+  signedIn: page,
+  server,
+  browser,
+}) => {
+  const other = await browser.newPage();
+  await other.goto(server.url);
+  await other.getByLabel("Password").fill(PASSWORD);
+  await other.getByRole("button", { name: "Sign in" }).click();
+  await expect(other.getByRole("heading", { name: "Drives", level: 1 })).toBeVisible();
+
+  await page.getByRole("button", { name: "Change password" }).click();
+  const dialog = page.getByRole("dialog");
+  await expectAccessible(page, "change password");
+  await dialog.getByLabel("Current password").fill(PASSWORD);
+  await dialog.getByLabel("New password", { exact: true }).fill("a different password");
+  await dialog.getByLabel("Repeat the new password").fill("a different password");
+  await dialog.getByRole("button", { name: "Change password" }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(other.getByRole("heading", { name: "Sign in" })).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByRole("heading", { name: "Drives", level: 1 })).toBeVisible();
+  await other.close();
+});
+
+test("sign-in turned off shows a lasting warning", async ({ page }) => {
+  const server = new Server();
+  try {
+    await server.start({ GWHIPPER_DISABLE_LOGIN: "true" });
+    await page.goto(server.url);
+    await expect(page.getByText("Sign-in is turned off.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+    await expectAccessible(page, "sign-in turned off");
+  } finally {
+    await server.cleanUp();
+  }
+});

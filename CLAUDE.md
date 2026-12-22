@@ -1,9 +1,11 @@
 # gwhipper
 
 "Guided Whipper", an unofficial web interface for the whipper CD ripper. One
-Docker container, for anyone with a Linux machine and a CD drive.
+Docker container, for anyone with a Linux machine and a drive that
+reads audio CDs.
 
-Status: milestone 1. No application code exists yet.
+Status: milestone 2 (foundation). Sign-in, drive detection and a plain live status
+page exist. Ripping does not.
 
 ## Working with the maintainer
 
@@ -17,6 +19,8 @@ Status: milestone 1. No application code exists yet.
 
 - **Build for the community.** Never assume one person's hardware, paths or
   workflow.
+- **Use whipper's and MusicBrainz's terms** in screens, documentation and code, as
+  listed in `GLOSSARY.md`. Never invent a replacement word.
 - **Accessibility is a core requirement:** WCAG 2.2 AA. Every task works by
   keyboard and screen reader. Never show status by color alone, and never rely
   on dragging or hovering.
