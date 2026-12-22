@@ -333,13 +333,14 @@ The drive's name is at the top left, with its location or model below it, whatev
 Then the disc, the status, the album and the buttons. The buttons are always at the bottom: at most one main
 button, with one or two quiet ones below it. Long names end in "…" on the card. "Show
 tracks" has them in full. After a rip, the last line says what the drive is doing now, such as
-"Tray open" or "Disc still in". "Tray open" is bold, with the eject symbol. The cover stays.
+"Tray open" or "Disc still in". "Tray open" is bold, with the eject symbol. The cover stays. Folders
+never go on a card. They open in a dialog, so that cards stay short.
 
 | Look | When | How it differs |
 |---|---|---|
 | Idle | Nothing is needed or happening, or a rip has finished | Plum card, no outline |
 | Working | Reading a disc, looking it up or ripping it | Violet card, brighter than the plum of an idle one. It turns back to plum when the work ends |
-| Needs someone | Setup, choosing a release, a disc that can't be looked up, a CD-R, a failed or interrupted rip, or "Not an audio CD" | The whole card is the highlight color. In the light theme it also has a dark outline |
+| Needs someone | Setup, choosing a release, a disc that can't be looked up, a CD-R, an album that may already be in the library, a failed or interrupted rip, or "Not an audio CD" | The whole card is the highlight color. In the light theme it also has a dark outline |
 | Fault | "Can't open" | Normal card with a red outline, ring, icon and status |
 | Not connected | "Not connected" | Page color, dashed outline and dashed ring |
 

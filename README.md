@@ -47,11 +47,14 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
   compare them and choose, and gwhipper tells whipper which one to use.
 - **Alerts** when a rip starts, ends or needs you, through any network service that
   [Apprise](https://github.com/caronc/apprise) supports.
+- **Your music library.** Finished rips go straight into it, in the folder arrangement you choose, or in
+  your own pattern of whipper's naming codes. If the library seems to have an album already, gwhipper
+  tells you before you rip it. It compares folder names only, so it can miss one or be wrong.
 - **Failed rips set aside** until you retry them, keep them anyway or delete them.
 - **A player** for listening to ripped tracks in the browser.
 
 gwhipper isn't a library manager. It never changes, moves or overwrites music you already have. If an
-album's folder name is taken, the new rip gets a number, such as "Artist - Album (2)".
+album's folder name is taken, the new rip gets a number, such as "Album (2004) (2)".
 
 | Choosing between releases | Checking a finished rip |
 |---|---|
@@ -62,8 +65,7 @@ album's folder name is taken, the new rip gets a number, such as "Artist - Album
 | ![The same dashboard in the light theme](docs/images/dashboard-light.png) | <img src="docs/images/phone.png" alt="The dashboard on a phone, with one drive below the other" width="260"> |
 
 **Not built yet:** a guide for adding missing CDs to MusicBrainz, typing in album details by hand,
-Discogs lookup, automatic ripping, choosing how files are named, a history of rips, and a warning before
-you rip an album you already have.
+Discogs lookup, automatic ripping, and a history of rips.
 
 ## Install
 
@@ -71,18 +73,18 @@ You need a 64-bit Linux PC with a drive that reads audio CDs, and
 [Docker with Compose](https://docs.docker.com/compose/install/). There is no ready-made image yet, so
 Docker builds one from the source code.
 
-1. Download gwhipper and make a folder for your rips:
+1. Download gwhipper and make two folders, one for your music library and one for everything else:
 
    ```sh
    git clone https://github.com/jabbo13/gwhipper.git
    cd gwhipper
-   mkdir rips
+   mkdir music rips
    cp compose.example.yaml compose.yaml
    ```
 
 2. Open `compose.yaml` and change the lines marked `CHANGE` to match your machine: your drives, the
-   group that may use them, your user number and the folder for your rips. The file says how to find
-   each one.
+   group that may use them, your user number and your folders. If you already have a music library, use its
+   folder instead of `music`. The file says how to find each one.
 
 3. Build and start it:
 
@@ -105,7 +107,8 @@ model. gwhipper shows your drive's model and links to
 **Good to know**
 
 - Connect your drives before you start gwhipper. After adding or reconnecting one, restart it.
-- Finished rips go to `rips/finished`.
+- Finished rips go to your music library. Discs that MusicBrainz doesn't have go to `rips/unknown`, and
+  failed rips to `rips/failed`.
 - If you forget your password, run `docker exec gwhipper gwhipper forget-password`, then
   `docker restart gwhipper`. The log then shows a new setup code. Your drives and settings are kept.
 

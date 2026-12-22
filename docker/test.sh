@@ -24,7 +24,7 @@ echo "Simulated drives: ${drives[*]}"
 shared=${drives[0]}; hidden=${drives[1]}
 
 # The only changes are the ones that the example asks people to make.
-mkdir -p rips
+mkdir -p music rips
 sed -e "s#1000:1000#$(id -u):$(id -g)#" \
     -e "s#/dev/sr0:/dev/sr0#/dev/$shared:/dev/$shared#" \
     -e "s#\"24\"#\"$(stat -c %g "/dev/$shared")\"#" compose.example.yaml > "$FILE"
@@ -52,9 +52,17 @@ pass "has every program that whipper needs"
 # a "usage" message, and otherwise only finds out that there is no audio CD.
 output=$(whipper --eject=never \
     --drive-auto-close=no cd "--device=/dev/$shared" rip --offset=6 --max-retries=5 \
-    --release-id=none --unknown --cover-art=complete --keep-going --cdr) || true
+    --release-id=none --unknown --cover-art=complete --keep-going --cdr \
+    "--track-template=album/%t. %n" "--disc-template=album/%A - %d") || true
 grep -qiE 'usage:|unrecognized|invalid|ModuleNotFound|ImportError' <<<"$output" && fail "whipper's options: $output"
 pass "whipper accepts gwhipper's options ($(tail -1 <<<"$output"))"
+# whipper names the music files. These settings and patterns must do what gwhipper expects.
+named=$(in_box sh -c 'mkdir -p /tmp/n/whipper && printf "[main]\npath_filter_vfat = True\n" > /tmp/n/whipper/whipper.conf \
+    && XDG_CONFIG_HOME=/tmp/n HOME=/tmp/n /opt/whipper/bin/python -c "
+from whipper.common import config, program
+p = program.Program(config.Config())
+print(p.getPath(\".\", \"album/%t. %n\", \"x\", None, track_number=1), p._filter.filter(\"a?b:c/d\"))"')
+expect "whipper names files as gwhipper expects" "$named" "album/01. Unknown Track 1 a_b_c_d"
 
 ask() { curl --silent --show-error --cookie "$JAR" --cookie-jar "$JAR" "$@"; }
 http() { ask --output /dev/null --write-out '%{http_code}' "$@"; }
@@ -67,7 +75,8 @@ field() { ask $URL/api/drives | python3 -c "import json, sys; print(next(d['$2']
 [ "$(field "$shared" state)" != cant_open ] && pass "opens the shared drive ($(field "$shared" state))" || fail "the shared drive can't be opened"
 expect "says when a drive isn't shared" "$(field "$hidden" state)" cant_open
 folders=$(ask $URL/api/folders)
-expect "rips can be saved" "$(python3 -c 'import json, sys; print([f["problem"] for f in json.load(sys.stdin).values()])' <<<"$folders")" "[None, None]"
+expect "rips can be saved" "$(python3 -c 'import json, sys; print([f["problem"] for f in json.load(sys.stdin).values()])' <<<"$folders")" "[None, None, None]"
+grep -q '"path":"/library"' <<<"$folders" && pass "uses the music library" || fail "the library isn't used: $folders"
 expect "the database is private" "$(in_box stat -c %a /config/gwhipper.db)" 600
 expect "saves a drive" "$(http --request PUT --json '{"name": "Kept", "read_offset": 6}' "$URL/api/drives/$(field "$shared" id)")" 200
 

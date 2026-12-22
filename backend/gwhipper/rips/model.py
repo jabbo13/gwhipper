@@ -4,6 +4,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
+from gwhipper.library.names import Names
 from gwhipper.settings import RipOptions
 
 
@@ -50,6 +51,7 @@ class Track(BaseModel):
     artist: str
     seconds: int
     state: TrackState = TrackState.WAITING
+    file: str | None = None  # known once whipper starts on it
 
 
 class Rip(BaseModel):
@@ -67,7 +69,8 @@ class Rip(BaseModel):
     options: RipOptions
     cdr: bool = False
     reason: Reason | None = None
-    folder: str | None = None  # inside the finished or failed folder
+    folder: str | None = None  # inside the library, or the failed or unknown folder
+    names: Names | None = None  # what it should be called. None for the oldest rips
     messages: tuple[str, ...] = ()  # the last things whipper said
     on_card: bool = True  # shown on its drive's card
     started_at: int = 0

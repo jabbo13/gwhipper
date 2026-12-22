@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 import {
   CancelDialog,
   DeleteDialog,
+  HaveDialog,
   OptionsDialog,
   ProblemDialog,
   ReleaseDialog,
@@ -16,7 +17,15 @@ import {
   TracksDialog,
 } from "./RipDialogs";
 import { useSettings } from "./useSettings";
-import { connectedWords, discSize, errorWords, nameAmong, needsYou, waitingWords } from "./words";
+import {
+  alreadyHave,
+  connectedWords,
+  discSize,
+  errorWords,
+  nameAmong,
+  needsYou,
+  waitingWords,
+} from "./words";
 
 /** More names than this no longer fit in the space kept for them. */
 const NAMES_SHOWN = 3;
@@ -63,8 +72,10 @@ export function Dashboard({
   function act(drive: Drive, action: CardAction) {
     const allow_cdr = drive.disc?.is_cdr ?? false;
     const { rip } = drive;
-    if (action === "rip") void attempt(() => api.startRip(drive.id, { allow_cdr }));
-    else if (action === "unknown") {
+    const already_have = Boolean(drive.disc && alreadyHave(drive.disc));
+    if (action === "rip") {
+      void attempt(() => api.startRip(drive.id, { allow_cdr, already_have }));
+    } else if (action === "unknown") {
       void attempt(() => api.startRip(drive.id, { unknown: true, allow_cdr }));
     } else if (action === "look-up") void attempt(() => api.lookUp(drive.id));
     else if (action === "clear" && rip) void attempt(() => api.clearRip(rip.id));
@@ -141,7 +152,26 @@ function CardDialog({
   const disc = open.drive.disc;
   if (now && disc && !now.rip && now.disc?.id === disc.id) {
     const allow_cdr = disc.is_cdr;
-    const start = (choice: StartRip) => api.startRip(now.id, { ...choice, allow_cdr });
+    // What the page shows now, so that nobody rips past a warning they didn't see.
+    const have = now.disc.already_have;
+    const start = (choice: StartRip) =>
+      api.startRip(now.id, {
+        ...choice,
+        allow_cdr,
+        already_have: Boolean(choice.release_id && have[choice.release_id]),
+      });
+    const only = disc.releases[0];
+    const folder = alreadyHave(now.disc);
+    if (action === "have" && only && folder) {
+      return (
+        <HaveDialog
+          release={only}
+          folder={folder}
+          onRip={() => start({ release_id: only.id })}
+          onClose={onClose}
+        />
+      );
+    }
     if (action === "release") {
       const { options } = open;
       const changed = options && JSON.stringify(sorted(options)) !== JSON.stringify(sorted(usual));
@@ -170,6 +200,7 @@ function CardDialog({
             artist: release?.artist ?? "",
             size: discSize(disc.track_count, disc.seconds),
           }}
+          have={release ? have[release.id] : undefined}
           start={open.options}
           action="Rip with these options"
           onBack={

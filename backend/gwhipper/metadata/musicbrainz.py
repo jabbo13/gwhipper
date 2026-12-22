@@ -17,6 +17,7 @@ from gwhipper.metadata.model import Release, ReleaseTrack
 # repository is public.
 USER_AGENT = f"gwhipper/{__version__}"
 _ADDRESS = "https://musicbrainz.org/ws/2/discid/"
+_VARIOUS_ARTISTS = "89ad4ac3-39f7-470e-963a-56509c546377"
 _INCLUDE = "artist-credits+recordings+release-groups+labels"
 _SECONDS_BETWEEN = 1.1
 # Seconds to wait each time it says it is busy. About a minute in total.
@@ -33,6 +34,22 @@ def _credit(credits: Iterable[dict[str, Any]] | None) -> str:
     )
 
 
+def _sort_credit(credits: Iterable[dict[str, Any]] | None) -> str:
+    return "".join(
+        f"{(c.get('artist') or {}).get('sort-name') or c.get('name', '')}"
+        f"{c.get('joinphrase') or ''}"
+        for c in credits or ()
+    )
+
+
+def _kind(group: dict[str, Any] | None) -> str:
+    """The most exact type, which is also the one that whipper uses."""
+    group = group or {}
+    return next(iter(group.get("secondary-types") or ()), "") or (
+        group.get("primary-type") or ""
+    )
+
+
 def _unique(values: Iterable[str | None]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(value for value in values if value))
 
@@ -45,13 +62,19 @@ def read_release(data: dict[str, Any], disc_id: str) -> Release | None:
             break
     else:
         return None
-    artist = _credit(data.get("artist-credit"))
+    credits = data.get("artist-credit") or ()
+    artist = _credit(credits)
     areas = [(e.get("area") or {}).get("name") for e in data.get("release-events", ())]
     info = data.get("label-info") or ()
     return Release(
         id=data["id"],
         title=data["title"],
         artist=artist,
+        sort_artist=_sort_credit(credits),
+        various=any(
+            (c.get("artist") or {}).get("id") == _VARIOUS_ARTISTS for c in credits
+        ),
+        kind=_kind(data.get("release-group")),
         date=data.get("date") or "",
         countries=_unique(areas) or _unique([data.get("country")]),
         labels=_unique((i.get("label") or {}).get("name") for i in info),
@@ -61,6 +84,7 @@ def read_release(data: dict[str, Any], disc_id: str) -> Release | None:
         comment=data.get("disambiguation") or "",
         disc_number=medium.get("position") or 1,
         disc_total=len(media),
+        disc_title=medium.get("title") or "",
         tracks=tuple(
             ReleaseTrack(
                 title=track["title"],

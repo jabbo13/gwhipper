@@ -8,7 +8,9 @@ from gwhipper.rips.model import TrackState
 _READING = re.compile(
     r"(Reading|Verifying) track (\d+) of \d+(?: \(try (\d+)\))?.*?(\d+) %"
 )
-_STARTED = re.compile(r"ripping track (\d+) of \d+(?: \(try (\d+)\))?:")
+_STARTED = re.compile(
+    r"ripping track (\d+) of \d+(?: \(try (\d+)\))?:(?: (.+\.flac)$)?"
+)
 _RIPPED = re.compile(r"CRCs match for track (\d+)")
 _GAVE_UP = re.compile(r"giving up on track (\d+) after")
 _DIFFERED = re.compile(r"CRCs did not match for track (\d+)")
@@ -22,6 +24,7 @@ class Progress:
 
     def __init__(self) -> None:
         self.tracks: dict[int, TrackState] = {}
+        self.files: dict[int, str] = {}
         self.current: int | None = None
         self.attempt = 1
         self.fraction = 0.0  # of the current track
@@ -57,6 +60,8 @@ class Progress:
             self.fraction = 0.0
             self.tracks[self.current] = TrackState.RIPPING
             self.looked_up = True
+            if found[3]:
+                self.files[self.current] = found[3]
         elif found := _RIPPED.search(line):
             self._end(int(found[1]), TrackState.RIPPED)
         elif found := _GAVE_UP.search(line):

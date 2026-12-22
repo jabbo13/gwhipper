@@ -4,9 +4,9 @@
 Docker container, for anyone with a Linux machine and a drive that
 reads audio CDs.
 
-Status: milestone 4 (ripping). Rips, MusicBrainz lookup, failed rips, settings and
-alerts work. The MusicBrainz guide, Discogs, automatic ripping, the naming editor
-and history don't exist yet.
+Status: milestone 5 (music library). Rips, MusicBrainz lookup, failed rips, settings,
+alerts, album names and the "You may already have this" warning work. The MusicBrainz
+guide, Discogs, automatic ripping and history don't exist yet.
 
 ## Working with the maintainer
 
@@ -30,8 +30,9 @@ and history don't exist yet.
   or users must not escape the output folders.
 - **Secrets** never go in the repository, logs or chat. Never read
   `gwhipper.env`. Keep `gwhipper.sh` out of the repository.
-- **Not a library manager.** gwhipper moves finished rips to a chosen folder. It
-  never scans, edits or organizes what is already there.
+- **Not a library manager.** gwhipper moves finished rips to a chosen folder, usually
+  the user's music library. It may read folder names there, only to warn about an
+  album that is already there. It never changes, moves or overwrites what is there.
 - **License:** GPL-3.0-or-later. Check that new dependencies are compatible.
 
 ## Design decisions

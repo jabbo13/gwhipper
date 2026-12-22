@@ -16,7 +16,7 @@ export function Choices<T extends string>({
   hint?: string;
   words: Record<T, string>;
   /** What each choice does, shown inside it. */
-  help?: Record<T, string>;
+  help?: Record<T, ReactNode>;
   value: T;
   onChoose: (value: T) => void;
   swatches?: boolean;

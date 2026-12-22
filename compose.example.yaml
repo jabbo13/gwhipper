@@ -2,7 +2,8 @@
 #
 # 1. Copy this file to compose.yaml.
 # 2. Change the lines marked CHANGE to match your machine.
-# 3. Make the folder for your rips: mkdir rips
+# 3. Make the two folders: mkdir music rips
+#    Skip "music" if you use the folder of a library you already have.
 # 4. Run: docker compose up -d
 # 5. Run: docker logs gwhipper
 #    It shows the setup code that you need the first time.
@@ -35,8 +36,14 @@ services:
     user: "1000:1000"
 
     volumes:
-      # CHANGE if needed: where your rips go. Change the part before the colon.
-      # The folder must exist, and belong to the user above.
+      # In the next two lines, change the part before the colon. Both folders must
+      # exist, and the user above must be able to write to them.
+      #
+      # CHANGE: your music library. Finished rips go here. It may already hold your
+      # other music: gwhipper only adds albums, and never changes what is there.
+      - ./music:/library
+      # CHANGE if needed: everything else, such as rips that are still running, failed
+      # rips, and discs without names.
       - ./rips:/output
       # gwhipper's settings are kept here.
       - config:/config

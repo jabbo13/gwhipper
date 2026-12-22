@@ -24,7 +24,7 @@ def _state(track: dict[str, Any]) -> TrackState:
 
 def read_log(files: Path) -> dict[int, TrackState] | None:
     """How each track turned out. None if there is no readable log."""
-    for path in files.glob("*/*/*.log"):
+    for path in files.glob("**/*.log"):
         try:
             log = yaml.safe_load(path.read_text(encoding="utf-8"))
             return {int(n): _state(track) for n, track in log["Tracks"].items()}

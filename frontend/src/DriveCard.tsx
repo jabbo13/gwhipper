@@ -19,6 +19,7 @@ import {
 export type CardAction =
   | "settings"
   | "rip"
+  | "have"
   | "options"
   | "release"
   | "unknown"
@@ -55,6 +56,9 @@ function cardButtons(drive: Drive): { main?: Button; also: Button[] } {
   const options: Button = ["options", "Rip options"];
   if (status === "several") {
     return { main: ["release", disc.is_cdr ? "Rip anyway" : "Choose release"], also: [settings] };
+  }
+  if (status === "have") {
+    return { main: ["rip", "Rip anyway"], also: [options, settings] };
   }
   if (status === "ready") {
     return { main: ["rip", disc.is_cdr ? "Rip anyway" : "Rip"], also: [options, settings] };
@@ -98,6 +102,8 @@ export function DriveCard({
             ? "working"
             : "";
   const releaseId = rip ? rip.release_id : (disc?.releases.length === 1 && disc.releases[0]?.id) || null;
+  const ready = !rip && !drive.needs_setup && drive.state === "disc_ready";
+  const explain = ready && disc !== null && !disc.is_cdr && discStatus(disc) === "have";
   const asking = !rip && !drive.needs_setup && disc !== null && needsYou(drive);
   const press = (action: CardAction, words: ReactNode, className?: string, icon?: boolean) => (
     <button key={action} type="button" className={className} onClick={() => onAction(action)}>
@@ -130,6 +136,7 @@ export function DriveCard({
         <div className="card-text">
           <div className="card-state">
             <p className="main-words">{main}</p>
+            {explain && press("have", "Show folder", "link about")}
             {album && <p className="album">{album}</p>}
             {artist && <p className="quiet one-line">{artist}</p>}
             {say && <p>{say}</p>}

@@ -44,6 +44,10 @@ _Avoid_: Needs attention, error
 A **Rip** that was cut short from outside, because the **Drive** was unplugged or gwhipper was restarted. Set aside like a **Failed rip**.
 _Avoid_: Paused, aborted
 
+**Music library**:
+The folder that finished **Rips** go to. It may already hold the user's other music.
+_Avoid_: Collection, output folder
+
 **Unknown disc**:
 A **Disc** that is ripped without a **Release**, so its files get placeholder names.
 _Avoid_: Unidentified disc, untitled

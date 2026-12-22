@@ -55,6 +55,9 @@ export interface Disc {
   lookup: "looking" | "found" | "none" | "offline" | "unreadable";
   releases: Release[];
   is_cdr: boolean;
+  /** The folder in the library that may already hold a release, by its ID. */
+  already_have: Record<string, string>;
+  checking_library: boolean;
 }
 
 export type Eject = "success" | "failure" | "always" | "never";
@@ -116,6 +119,7 @@ export interface StartRip {
   release_id?: string;
   unknown?: boolean;
   allow_cdr?: boolean;
+  already_have?: boolean;
   options?: RipOptions;
 }
 
@@ -133,6 +137,7 @@ export type AlertKind =
   | "several_match"
   | "none_match"
   | "cdr"
+  | "already_have"
   | "disc_problem";
 export type AlertSwitches = Record<AlertKind, boolean>;
 export type Introduction = "releases" | "accuraterip";
@@ -142,12 +147,37 @@ export interface DashboardLook {
   columns: number | null;
 }
 
+export type Arrangement = "artist_album_year" | "artist_album" | "whipper" | "custom";
+
+export interface Naming {
+  arrangement: Arrangement;
+  /** The custom patterns, in whipper's codes. */
+  folder: string;
+  files: string;
+  windows_names: boolean;
+}
+
+export type PatternProblem =
+  | "empty"
+  | "unknown_code"
+  | "bad_character"
+  | "bad_folder"
+  | "no_folders"
+  | "needs_album"
+  | "needs_track";
+
+export interface NamesPreview {
+  problem: { field: "folder" | "files"; problem: PatternProblem } | null;
+  examples: Partial<Record<"album" | "several_discs" | "compilation", string>>;
+}
+
 export interface Settings {
   ripping: RipSettings;
   alerts: AlertSwitches;
   alert_service: string | null;
   hidden_introductions: Introduction[];
   dashboard: DashboardLook;
+  naming: Naming;
 }
 
 export interface Folder {
@@ -155,6 +185,8 @@ export interface Folder {
   problem: "missing" | "not_writable" | "full" | null;
   free_bytes: number;
 }
+
+export type Folders = Record<"library" | "failed" | "unknown", Folder>;
 
 export type Theme = "dark" | "light" | "device";
 export type Highlight = "yellow" | "orange" | "lime" | "mint" | "pink";
@@ -180,6 +212,7 @@ export type SimulatedAction =
   | "cdr"
   | "scratched"
   | "offline"
+  | "insert-again"
   | "insert-data"
   | "open"
   | "close"
@@ -238,8 +271,10 @@ export const api = {
   keepRip: (id: number) => request<void>("POST", `/rips/${id}/keep`),
   deleteRip: (id: number) => request<void>("DELETE", `/rips/${id}`),
   settings: () => request<Settings>("GET", "/settings"),
-  folders: () => request<{ finished: Folder; failed: Folder }>("GET", "/folders"),
+  folders: () => request<Folders>("GET", "/folders"),
   saveRipping: (ripping: RipSettings) => request<void>("PUT", "/settings/ripping", ripping),
+  saveNaming: (naming: Naming) => request<void>("PUT", "/settings/naming", naming),
+  previewNames: (naming: Naming) => request<NamesPreview>("POST", "/names/preview", naming),
   saveAlerts: (alerts: AlertSwitches) => request<void>("PUT", "/settings/alerts", alerts),
   saveIntroductions: (hidden: Introduction[]) =>
     request<void>("PUT", "/settings/introductions", { hidden }),

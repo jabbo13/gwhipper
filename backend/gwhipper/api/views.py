@@ -24,6 +24,9 @@ class DiscOut(BaseModel):
     lookup: Lookup
     releases: list[Release]
     is_cdr: bool
+    # The folder in the library that may already hold a release, by its ID.
+    already_have: dict[str, str]
+    checking_library: bool
 
     @classmethod
     def of(cls, disc: Disc) -> Self:
@@ -35,6 +38,8 @@ class DiscOut(BaseModel):
             # Their track names aren't shown, and could be a lot of text.
             releases=[r.model_copy(update={"tracks": ()}) for r in disc.releases],
             is_cdr=disc.is_cdr,
+            already_have=disc.already_have,
+            checking_library=disc.checking_library,
         )
 
 

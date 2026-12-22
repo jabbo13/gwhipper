@@ -144,11 +144,12 @@ export function ReleaseDialog({
             </a>
           </p>
         )}
+        <div role="status">{chosen && <HaveNotice folder={drive.disc?.already_have[chosen.id]} />}</div>
         {changedOptions && <p>The rip options you changed are kept for this rip.</p>}
         {notice}
         <div className="actions foot">
           <button type="submit" className="primary" disabled={busy}>
-            Rip this release
+            {chosen && drive.disc?.already_have[chosen.id] ? "Rip anyway" : "Rip this release"}
           </button>
           <button type="button" onClick={() => withChoice(onOptions)}>
             Rip options
@@ -165,6 +166,59 @@ export function ReleaseDialog({
   );
 }
 
+/** Says that the library may already have the album. */
+function HaveNotice({ folder }: { folder: string | undefined }) {
+  if (!folder) return null;
+  return (
+    <div className="notice in-dialog">
+      <Icon name="question" />
+      <p>
+        <strong>You may already have this.</strong> In your library: {folder}. Ripping it anyway
+        makes a new folder and changes nothing in the old one.
+      </p>
+    </div>
+  );
+}
+
+/** The folder that was found, which is too long for a card. */
+export function HaveDialog({
+  release,
+  folder,
+  onRip,
+  onClose,
+}: {
+  release: Release;
+  folder: string;
+  onRip: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const { run, busy, notice } = useAction(onClose);
+  return (
+    <Dialog title="You may already have this" onClose={onClose}>
+      <Album releaseId={release.id} title={release.title} artist={release.artist}>
+        {releaseFacts(release)}
+      </Album>
+      <p className="after-about">Your music library has this folder:</p>
+      <p>
+        <code>{folder}</code>
+      </p>
+      <p className="after-about">
+        It may be another edition. Ripping it anyway makes a new folder and changes nothing in the
+        old one.
+      </p>
+      {notice}
+      <div className="actions foot">
+        <button type="button" className="primary" disabled={busy} onClick={() => run(onRip)}>
+          Rip anyway
+        </button>
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
 function Fact({ name, value }: { name: string; value: string }) {
   return (
     <span className="fact">
@@ -177,6 +231,7 @@ function Fact({ name, value }: { name: string; value: string }) {
 export function OptionsDialog({
   title,
   album,
+  have,
   start,
   action,
   onRip,
@@ -185,6 +240,8 @@ export function OptionsDialog({
 }: {
   title: string;
   album: { releaseId: string | null; title: string; artist: string; size: string };
+  /** The folder in the library that may already hold this album. */
+  have?: string | undefined;
   start?: RipOptions | undefined;
   action: string;
   onRip: (options: RipOptions) => Promise<void>;
@@ -210,6 +267,7 @@ export function OptionsDialog({
       <Album releaseId={album.releaseId} title={album.title} artist={album.artist}>
         {album.size}
       </Album>
+      <HaveNotice folder={have} />
       <p className="after-about">
         These apply to this rip only. Your usual settings stay the same.
       </p>
@@ -351,7 +409,9 @@ export function TracksDialog({
     rip.state === "ripping"
       ? "Whether tracks are accurate is checked at the end."
       : finished
-        ? `Rip finished. ${outcomeWords(rip.tracks)}.`
+        ? `Rip finished. ${outcomeWords(rip.tracks)}.${
+            rip.release_id ? "" : " It needs names, so it's in the unknown folder."
+          }`
         : `${reasonWords(rip)}.`;
   return (
     <Dialog title={`Tracks in ${name}`} wide onClose={onClose}>

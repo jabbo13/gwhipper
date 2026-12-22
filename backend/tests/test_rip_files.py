@@ -12,18 +12,25 @@ def folders(tmp_path):
     return Folders(tmp_path)
 
 
-def work(folders, rip_id=1, name="Artist - Title", files=("01. A.flac",)):
-    album = folders.prepare(rip_id).files / "album" / name
+ALBUM = "Artist/Title (2014)"
+
+
+def work(folders, rip_id=1, files=("01. A.flac",)):
+    album = folders.prepare(rip_id).files / "album"
     album.mkdir(parents=True)
     for file in files:
         (album / file).write_text(f"rip {rip_id}")
     return album
 
 
+def names(folder):
+    return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*.flac"))
+
+
 def test_a_finished_rip_moves_and_leaves_nothing_behind(folders):
     work(folders, files=("01. A.flac", "cover.jpg", "02. B.flac.part"))
-    assert folders.finish(1) == "album/Artist - Title"
-    done = folders.finished / "album" / "Artist - Title"
+    assert folders.finish(1, ALBUM, True) == ALBUM
+    done = folders.library / ALBUM
     assert {p.name for p in done.iterdir()} == {"01. A.flac", "cover.jpg"}
     assert not list(folders.working.iterdir())
 
@@ -31,19 +38,42 @@ def test_a_finished_rip_moves_and_leaves_nothing_behind(folders):
 def test_nothing_is_ever_overwritten(folders):
     for rip_id in (1, 2, 3):
         work(folders, rip_id)
-        folders.finish(rip_id)
-    names = sorted(p.name for p in (folders.finished / "album").iterdir())
-    assert names == ["Artist - Title", "Artist - Title (2)", "Artist - Title (3)"]
-    first = folders.finished / "album" / "Artist - Title" / "01. A.flac"
-    assert first.read_text() == "rip 1"
+        folders.finish(rip_id, ALBUM, True)
+    found = names(folders.library)
+    assert found == [f"{ALBUM}{n}/01. A.flac" for n in (" (2)", " (3)", "")]
+    assert (folders.library / ALBUM / "01. A.flac").read_text() == "rip 1"
+
+
+def test_a_later_disc_joins_its_album(folders):
+    before = folders.library / ALBUM / "Disc 1"
+    before.mkdir(parents=True)
+    (before / "mine.flac").write_text("mine")
+    for rip_id, disc in ((1, 2), (2, 1)):
+        work(folders, rip_id)
+        folders.finish(rip_id, f"{ALBUM}/Disc {disc}", True)
+    found = {p.name for p in (folders.library / ALBUM).iterdir()}
+    assert found == {"Disc 1", "Disc 1 (2)", "Disc 2"}
+    assert [p.name for p in before.iterdir()] == ["mine.flac"]
+
+
+def test_a_library_of_its_own(tmp_path):
+    folders = Folders(tmp_path / "output", tmp_path / "music")
+    work(folders, 1)
+    work(folders, 2)
+    assert folders.finish(1, ALBUM, known=True) == ALBUM
+    assert folders.finish(2, "Unknown Artist - x", known=False)
+    assert names(tmp_path / "music") == [f"{ALBUM}/01. A.flac"]
+    assert names(folders.unknown) == ["Unknown Artist - x/01. A.flac"]
+    assert folders.in_library(ALBUM) and not folders.in_library("Gone")
+    assert not folders.in_library("../output") and not folders.in_library("")
 
 
 def other_disk(monkeypatch):
-    """Renaming works within the finished folder, but not into it."""
+    """Renaming works within the library, but not into it."""
     rename = Path.rename
 
     def refuse(self, target):
-        if self.parent.parent.name == "files":
+        if self.parent.name == "files":
             raise OSError(errno.EXDEV, "another disk")
         return rename(self, target)
 
@@ -53,13 +83,12 @@ def other_disk(monkeypatch):
 def test_moving_to_another_disk(folders, monkeypatch):
     other_disk(monkeypatch)
     work(folders)
-    assert folders.finish(1) == "album/Artist - Title"
-    album = folders.finished / "album"
-    assert [p.name for p in album.iterdir()] == ["Artist - Title"]
-    assert (album / "Artist - Title" / "01. A.flac").read_text() == "rip 1"
+    assert folders.finish(1, ALBUM, True) == ALBUM
+    assert [p.name for p in (folders.library / "Artist").iterdir()] == ["Title (2014)"]
+    assert (folders.library / ALBUM / "01. A.flac").read_text() == "rip 1"
 
 
-def test_a_copy_that_fails_halfway_leaves_the_original(folders, monkeypatch):
+def test_a_copy_that_fails_halfway_leaves_no_trace(folders, monkeypatch):
     other_disk(monkeypatch)
 
     def full(*_, **__):
@@ -67,35 +96,38 @@ def test_a_copy_that_fails_halfway_leaves_the_original(folders, monkeypatch):
 
     monkeypatch.setattr(folders_module.shutil, "copyfile", full)
     album = work(folders)
-    with pytest.raises(OSError):
-        folders.finish(1)
+    (folders.library / "Empty").mkdir(parents=True)
+    for wanted in (ALBUM, "Empty/Title"):
+        with pytest.raises(OSError):
+            folders.finish(1, wanted, True)
     assert (album / "01. A.flac").exists() and folders.has_work(1)
-    assert not list((folders.finished / "album").iterdir())
+    # A folder that was there before stays, even if it's empty.
+    assert [p.name for p in folders.library.rglob("*")] == ["Empty"]
 
 
 def test_a_rip_without_music_is_not_kept(folders):
     work(folders, files=("Artist - Title.toc",))
-    assert folders.set_aside(1) is None
-    assert not (folders.failed / "album").exists()
+    assert folders.set_aside(1, ALBUM) is None
+    assert not folders.failed.exists()
 
 
 def test_keeping_and_deleting_failed_rips(folders):
-    work(folders, 1)
-    work(folders, 2, name="Other")
-    work(folders, 3)
-    kept, deleted, partial = (folders.set_aside(n) for n in (1, 2, 3))
-    assert folders.keep(kept, incomplete=False) == "album/Artist - Title"
-    assert folders.keep(partial, incomplete=True).endswith("(2) (incomplete)")
+    for rip_id in (1, 2, 3, 4):
+        work(folders, rip_id)
+    kept, deleted, partial = (folders.set_aside(n, ALBUM) for n in (1, 2, 3))
+    unknown = folders.set_aside(4, "Unknown Artist - x")
+    assert folders.keep(kept, ALBUM, True, incomplete=False) == ALBUM
+    # The number it had among the failed rips doesn't follow it.
+    assert folders.keep(partial, ALBUM, True, True) == f"{ALBUM} (incomplete)"
+    folders.keep(unknown, "Unknown Artist - x", False, False)
     folders.delete(deleted)
-    assert (folders.finished / "album" / "Artist - Title").is_dir()
+    assert len(names(folders.library)) == 2 and len(names(folders.unknown)) == 1
     assert not list(folders.failed.iterdir())
 
 
-@pytest.mark.parametrize(
-    "folder", ["", "album", "../finished", "album/..", "/etc/x", "a/b/c", ".."]
-)
+@pytest.mark.parametrize("folder", ["", ".", "../finished", "album/..", "/etc/x", ".."])
 def test_only_folders_of_failed_rips_can_be_deleted(folders, folder):
-    keep = folders.finished / "album" / "Precious"
+    keep = folders.library / "album" / "Precious"
     keep.mkdir(parents=True)
     folders.failed.mkdir()
     with pytest.raises(ValueError):
@@ -113,21 +145,27 @@ def test_folder_problems(folders, monkeypatch, tmp_path):
 
 def test_a_track_can_only_come_from_its_own_rip(tmp_path):
     folders = Folders(tmp_path)
-    album = folders.finished / "album" / "A - B"
+    album = folders.library / "A" / "B"
     album.mkdir(parents=True)
-    (album / "01. A - One.flac").write_text("one")
+    (album / "One 01.flac").write_text("one")
+    (album / "02. A - Two.flac").write_text("two")
     (album / "02. A - Two.flac.part").write_text("unfinished")
     (tmp_path / "secret.flac").write_text("secret")
-    found = folders.track(1, "album/A - B", False, 1)
-    assert found and found.read_text() == "one"
-    assert folders.track(1, "album/A - B", False, 2) is None
-    assert folders.track(1, "album/Gone", False, 1) is None
-    assert folders.track(1, None, False, 1) is None
-    for bad in ("../album", "/etc/x", "album/../..", "album"):
-        with pytest.raises(ValueError):
-            folders.track(1, bad, False, 1)
+
+    def track(folder, number, name=None):
+        return folders.track(1, folder, folders.library, number, name)
+
+    assert track("A/B", 1, "One 01.flac").read_text() == "one"
+    assert track("A/B", 2).read_text() == "two"  # from before names were kept
+    assert track("A/B", 1) is None and track("A/B", 2, "02. A - Two.flac.part") is None
+    assert track("A/Gone", 2) is None and track(None, 2) is None
+    assert track("A/B", 1, "../../../secret.flac") is None
+    for bad in ("../album", "/etc/x", "A/../..", ""):
+        if bad:
+            with pytest.raises(ValueError):
+                track(bad, 1)
     try:
         (album / "03. A - Link.flac").symlink_to(tmp_path / "secret.flac")
     except OSError:
         return  # Windows doesn't let everyone make links
-    assert folders.track(1, "album/A - B", False, 3) is None
+    assert track("A/B", 3) is None

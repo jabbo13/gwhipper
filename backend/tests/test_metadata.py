@@ -167,3 +167,20 @@ def test_covers_are_kept_and_checked(tmp_path):
 
     asyncio.run(scenario())
     assert len(asked) == 2
+
+
+def test_details_that_names_are_made_of():
+    credit = [
+        {"name": "The Ones", "joinphrase": " & ", "artist": {"sort-name": "Ones, The"}},
+        {"name": "Two", "joinphrase": ""},
+    ]
+    group = {"primary-type": "Album", "secondary-types": ["Live"]}
+    data = release(**{"artist-credit": credit, "release-group": group})
+    found = musicbrainz_module.read_release(data, DISC_ID)
+    assert (found.sort_artist, found.kind) == ("Ones, The & Two", "Live")
+    assert not found.various
+    everyone = {"id": "89ad4ac3-39f7-470e-963a-56509c546377"}
+    credit = [{"name": "Various Artists", "artist": everyone}]
+    data = release(**{"artist-credit": credit, "release-group": None})
+    found = musicbrainz_module.read_release(data, DISC_ID)
+    assert found.various and found.kind == ""

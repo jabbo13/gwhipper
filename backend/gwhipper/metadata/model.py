@@ -16,6 +16,9 @@ class Release(BaseModel):
     id: str
     title: str
     artist: str
+    sort_artist: str = ""
+    various: bool = False  # a compilation of several artists
+    kind: str = ""  # such as "Album" or "Compilation"
     date: str = ""
     countries: tuple[str, ...] = ()
     labels: tuple[str, ...] = ()
@@ -25,4 +28,5 @@ class Release(BaseModel):
     comment: str = ""  # MusicBrainz calls this the disambiguation
     disc_number: int = 1
     disc_total: int = 1
+    disc_title: str = ""  # MusicBrainz calls this the title of the medium
     tracks: tuple[ReleaseTrack, ...] = ()
