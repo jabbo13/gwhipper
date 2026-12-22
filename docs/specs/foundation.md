@@ -30,6 +30,8 @@ Decisions from the milestone 2 interview. In progress.
   serial number when it returns, even on a different port.
 - It goes away only when someone chooses "Remove drive". Its past rips stay in
   the history.
+- A drive that nobody has set up leaves the dashboard when it's unplugged. Saving
+  anything about it, even just a name, makes its card stay.
 
 ## Interrupted rips
 
@@ -66,7 +68,6 @@ Made while building overnight on 22 December 2026. All are easy to change.
 
 | Topic | Choice |
 |---|---|
-| Drives nobody has set up | They leave the dashboard when unplugged, because there are no settings to keep |
 | Read offset | Whole numbers from -5000 to +5000. It can be left empty, and the drive then still needs setup |
 | Changing the password | Signs out every other browser within about 5 seconds |
 | Addresses with sign-in off | Only local names and IP addresses work, unless `GWHIPPER_ALLOWED_HOSTS` lists others. This stops a hostile website from posing as gwhipper |
