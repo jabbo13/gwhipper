@@ -39,18 +39,20 @@ grep -q 'NoNewPrivs: 1' <<<"$status" && pass "can't gain privileges" || fail "$s
 in_box touch /opt/gwhipper/x 2>/dev/null && fail "program files can be changed" || pass "program files can't be changed"
 in_box test -e /var/run/docker.sock && fail "Docker's control socket is visible" || pass "no access to Docker"
 
-version=$(in_box whipper --version 2>&1)
+# whipper needs a folder for its settings, even to say its version. gwhipper gives
+# each rip its own.
+whipper() { docker exec --env HOME=/tmp/w --workdir /output gwhipper whipper "$@" 2>&1; }
+version=$(whipper --version) || fail "whipper doesn't start: $version"
 grep -q g71251a0b <<<"$version" && pass "has the chosen whipper ($version)" || fail "another whipper: $version"
 for tool in cd-paranoia cdrdao flac sox eject; do
     in_box sh -c "command -v $tool" >/dev/null || fail "$tool is missing"
 done
 pass "has every program that whipper needs"
-in_box python3 -c 'import os; os.makedirs("/tmp/w", exist_ok=True)'
 # Every option that gwhipper uses must exist. whipper stops at an unknown one with
 # a "usage" message, and otherwise only finds out that there is no audio CD.
-output=$(docker exec --env HOME=/tmp/w --workdir /output gwhipper whipper --eject=never \
+output=$(whipper --eject=never \
     --drive-auto-close=no cd "--device=/dev/$shared" rip --offset=6 --max-retries=5 \
-    --release-id=none --unknown --cover-art=complete --keep-going --cdr 2>&1) || true
+    --release-id=none --unknown --cover-art=complete --keep-going --cdr) || true
 grep -qiE 'usage:|unrecognized|invalid|ModuleNotFound|ImportError' <<<"$output" && fail "whipper's options: $output"
 pass "whipper accepts gwhipper's options ($(tail -1 <<<"$output"))"
 
