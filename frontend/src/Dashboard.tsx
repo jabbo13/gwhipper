@@ -62,6 +62,9 @@ interface Open {
   details?: DetailsDraft | undefined;
   /** Where "Back" leads. */
   from?: "release" | "find" | "details" | undefined;
+  /** The windows that led to searching and to typing details, if any. */
+  findFrom?: "release" | undefined;
+  detailsFrom?: "release" | "find" | undefined;
   /** Rip options set so far, for someone who goes back to the releases. */
   options?: RipOptions | undefined;
 }
@@ -234,8 +237,8 @@ function CardDialog({
           others={
             <OtherWays
               title={disc.releases.length === 1 ? "Not this one?" : "None of these?"}
-              onFind={() => go({ action: "find" })}
-              onDetails={() => go({ action: "details" })}
+              onFind={() => go({ action: "find", findFrom: "release" })}
+              onDetails={() => go({ action: "details", detailsFrom: "release" })}
               onAdd={() => go({ action: "add", from: "release" })}
             />
           }
@@ -255,8 +258,9 @@ function CardDialog({
             start({ release_id: id, disc_number, ...chosen }, anyway)
           }
           onOptions={(search) => go({ action: "options", search, from: "find" })}
-          onDetails={(search) => go({ action: "details", search })}
+          onDetails={(search) => go({ action: "details", search, detailsFrom: "find" })}
           onAdd={(search) => go({ action: "add", search, from: "find" })}
+          onBack={open.findFrom && ((search) => go({ action: "release", search }))}
           onClose={onClose}
         />
       );
@@ -280,6 +284,10 @@ function CardDialog({
           changedOptions={changed}
           onSave={(details, anyway) => start({ details, ...chosen }, anyway)}
           onOptions={(details) => go({ action: "options", details, from: "details" })}
+          back={open.detailsFrom === "find" ? "Back to search" : "Back to releases"}
+          onBack={
+            open.detailsFrom && ((details) => go({ action: open.detailsFrom ?? "release", details }))
+          }
           onClose={onClose}
         />
       );

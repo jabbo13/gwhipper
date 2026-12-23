@@ -360,7 +360,8 @@ outline, because a bright color alone doesn't stand out enough on a pale page.
 The picture that makes gwhipper recognizable: a ring, a disc and a hub in the middle.
 
 - **Disc ready:** a filled disc with two streaks of light.
-- **Reading disc, and looking it up on MusicBrainz:** a filled disc, and a ring in twelve parts. A wave
+- **Reading disc, looking it up on MusicBrainz, analyzing the drive, and a rip that hasn't got to its first
+  track:** a filled disc, and a ring in twelve parts. A wave
   of light goes round it every 1.8 seconds. It stays still for people who have asked their device for
   less motion.
 - **No disc:** an empty disc.
@@ -368,7 +369,8 @@ The picture that makes gwhipper recognizable: a ring, a disc and a hub in the mi
 - **Known release:** its cover fills the disc.
 - **During and after a rip:** the ring has one part for each track, as long as the track. A
   finished track is lilac, and the track being ripped is white (dark in the light theme). On a
-  highlighted card, finished tracks are dark and a failed track is red.
+  highlighted card, finished tracks are dark and a failed track is red. During the rip, the current track
+  pulses and the same wave passes over the finished ones, so the ring never looks stuck.
 - **Other states:** an icon replaces the hub.
 
 The disc is decoration. Screen readers skip it, because the words next to it say the same.
@@ -396,6 +398,11 @@ It is always visible, never only on hover.
 A **switch** is a square box with a check mark, for something that is on or off. In "Rip
 options", a choice that differs from the usual one says so, and offers to undo it.
 
+### Explanations
+
+A hint below a label is one or two short sentences. Anything longer goes behind an info button next to the
+label, which opens it in place with a click or the keyboard, never by hovering.
+
 ### Introductions
 
 A short explanation for people new to ripping, on the well color, inside the window where it
@@ -414,7 +421,9 @@ color remain, and screen readers hear "Drives (ripping)".
 
 The plum card color, a 1px border, at most 38rem wide, or 52rem for the track list. Used for one drive's settings,
 choosing a release, rip options, tracks, questions before something is lost, and changing the
-password. Before a drive is removed, the question appears in the same
+password. The wide ones have a dismiss icon next to their title, which stays in view while the rest
+scrolls. A window that was opened from another one has a button back to it, and what was typed is kept.
+"You may already have this" is on the highlight color, and is said once, not again in the next window. Before a drive is removed, the question appears in the same
 window, inside a red outline.
 
 ## Do's and Don'ts

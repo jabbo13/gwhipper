@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, expectAccessible, type Server, test } from "./fixtures";
+import { expect, expectAccessible, Server, test } from "./fixtures";
 
 const card = (page: Page, n = 1) => page.getByRole("article", { name: `Drive ${n}` });
 const press = (page: Page, name: string, n = 1) =>
@@ -57,7 +57,7 @@ test("one press rips a disc, and nothing moves", async ({ signedIn: page, server
   await expect(dialog.getByRole("cell", { name: "Accurate", exact: true }).first()).toBeVisible();
   await expectAccessible(page, "tracks");
   await dialog.getByLabel("Don't show this again").check();
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await dialog.getByRole("button", { name: "Close this window" }).click();
   await press(page, "Show tracks");
   await expect(dialog.getByText("What is AccurateRip?")).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -317,6 +317,50 @@ test("changing your mind about the release keeps the rip options", async ({
   expect(drive.rip.release_id).toBe(drive.disc.releases[2].id);
 });
 
+test("Back leads through every window, and keeps what was typed", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "several");
+  await press(page, "Choose release");
+  const dialog = page.getByRole("dialog");
+  const go = (name: string) => dialog.getByRole("button", { name }).click();
+  const at = (name: RegExp) => expect(dialog.getByRole("heading", { level: 2, name })).toBeVisible();
+  await go("Enter details myself");
+  await dialog.getByLabel("Album").fill("Night Ferry");
+  await expectAccessible(page, "details with a way back");
+  await go("Back to releases");
+  await at(/^Choose the release/);
+  await go("Find release");
+  await dialog.getByLabel("Artist").fill("Tomas Reyes");
+  await go("Enter details myself");
+  await expect(dialog.getByLabel("Album")).toHaveValue("Night Ferry");
+  await go("Back to search");
+  await expect(dialog.getByLabel("Artist")).toHaveValue("Tomas Reyes");
+  await go("Back to releases");
+  await at(/^Choose the release/);
+});
+
+test("the ring moves during a whole rip", async ({ page }) => {
+  const slow = new Server();
+  try {
+    await slow.start({ GWHIPPER_SIMULATED_TRACK_MS: "3000", GWHIPPER_DISABLE_LOGIN: "true" });
+    await page.goto(slow.url);
+    await setUp(page, slow);
+    await pretend(page, slow, 1, "one_match");
+    await press(page, "Rip");
+    await expect(card(page).getByText("Starting")).toBeVisible();
+    await expect(card(page).locator(".wave")).toHaveCount(12);
+    await expect(card(page).getByText("Ripping track 2 of 6")).toBeVisible({ timeout: 20_000 });
+    const moves = (part: string) =>
+      card(page).locator(part).first().evaluate((e) => getComputedStyle(e).animationName);
+    expect(await moves(".segment.now")).toBe("pulse");
+    expect(await moves(".segment.done")).toBe("pass");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await moves(".segment.now")).toBe("none");
+  } finally {
+    await slow.cleanUp();
+  }
+});
+
 test("options for one rip leave the usual settings alone", async ({ signedIn: page, server }) => {
   await setUp(page, server);
   await pretend(page, server, 1, "one_match");
@@ -546,8 +590,10 @@ test("a disc that may already be in the library", async ({ signedIn: page, serve
   await expect(card(page).getByText("You may already have this")).toBeVisible();
   expect(await places(page)).toEqual(before);
   await expectAccessible(page, "already have");
+  // The card has just said so. The options don't repeat it.
   await press(page, "Rip options");
-  await expect(page.getByRole("dialog").getByText("You may already have this.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rip with these options" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("You may already have this.")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await press(page, "Show folder");
   const found = page.getByRole("dialog", { name: "You may already have this" });

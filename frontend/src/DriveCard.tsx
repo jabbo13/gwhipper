@@ -12,6 +12,7 @@ import {
   discStatus,
   driveName,
   driveWhere,
+  hasBegun,
   isAnalyzing,
   isDone,
   isWorking,
@@ -123,6 +124,7 @@ export function DriveCard({
   const tray = trayWords(drive);
   const { main: button, also } = cardButtons(drive);
   const ejects = canEject(drive);
+  const ringShowsTracks = rip && !isAnalyzing(drive) && (rip.state !== "ripping" || hasBegun(rip));
   const look =
     drive.state === "cant_open" && !rip
       ? "problem"
@@ -164,10 +166,10 @@ export function DriveCard({
       <div className="card-body">
         <Disc
           state={drive.state}
-          tracks={rip ? shownTracks(rip) : undefined}
+          tracks={ringShowsTracks ? shownTracks(rip) : undefined}
           releaseId={releaseId}
           icon={asking ? "question" : undefined}
-          busy={!rip && isWorking(drive)}
+          busy={isWorking(drive)}
           finished={look === "finished"}
         />
         <div className="card-text">

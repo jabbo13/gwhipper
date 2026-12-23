@@ -39,7 +39,8 @@ export function Disc({
   tracks?: Track[] | undefined;
   releaseId?: string | null;
   icon?: IconName | undefined;
-  /** Whether the disc is being read or looked up. A wave then goes round the ring. */
+  /** Whether something is being done with the disc. A wave then goes round the ring, or
+   * round the tracks that are done, and the current track pulses. */
   busy?: boolean;
   /** Whether a rip has just ended well. */
   finished?: boolean;
@@ -50,7 +51,8 @@ export function Disc({
     <div className={`disc disc-${look}`} aria-hidden="true">
       <svg viewBox="0 0 120 120">
         {tracks ? (
-          <Segments tracks={tracks} />
+          // All of them start over when a track is done, so that they stay in step.
+          <Segments key={tracks.filter((t) => t.state === "ripped").length} tracks={tracks} busy={busy} />
         ) : busy ? (
           <Wave />
         ) : (
@@ -94,7 +96,7 @@ function Wave() {
   ));
 }
 
-function Segments({ tracks }: { tracks: Track[] }) {
+function Segments({ tracks, busy }: { tracks: Track[]; busy: boolean }) {
   const total = tracks.reduce((sum, track) => sum + track.seconds, 0) || 1;
   const parts = tracks.map((track, n) => {
     const before = tracks.slice(0, n).reduce((sum, t) => sum + t.seconds, 0);
@@ -108,7 +110,7 @@ function Segments({ tracks }: { tracks: Track[] }) {
   return parts.map(({ number, look, start, length }) => (
     <circle
       key={number}
-      className={`segment ${look}`}
+      className={`segment ${look} ${busy ? "busy" : ""}`}
       cx="60"
       cy="60"
       r="55"
@@ -116,6 +118,7 @@ function Segments({ tracks }: { tracks: Track[] }) {
       strokeDasharray={`${length} 100`}
       strokeDashoffset={-start}
       transform="rotate(-90 60 60)"
+      style={busy && look === "done" ? { animationDelay: `${(start / 100 - 1) * WAVE_SECONDS}s` } : undefined}
     />
   ));
 }

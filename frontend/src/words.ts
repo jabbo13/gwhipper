@@ -468,9 +468,12 @@ export function reasonWords(rip: Rip): string {
 }
 
 /** whipper pauses between tracks. The next one counts as current, so that there always is one. */
+/** Whether whipper has got to the tracks. Before that, it reads the table of contents. */
+export const hasBegun = (rip: Rip) =>
+  rip.current_track !== null || rip.tracks.some((t) => t.state !== "waiting");
+
 function currentTrack(rip: Rip): number | undefined {
-  const begun = rip.current_track !== null || rip.tracks.some((t) => t.state !== "waiting");
-  if (rip.state !== "ripping" || !begun) return undefined;
+  if (rip.state !== "ripping" || !hasBegun(rip)) return undefined;
   return rip.current_track ?? rip.tracks.find((t) => t.state === "waiting")?.number;
 }
 
@@ -482,8 +485,7 @@ export function shownTracks(rip: Rip): Track[] {
 /** How far a rip is, for its card. */
 function progressWords(rip: Rip): { main: string; say: string } {
   const count = rip.tracks.length;
-  const begun = rip.current_track !== null || rip.tracks.some((t) => t.state !== "waiting");
-  if (!begun) return { main: "Starting", say: "Reading the disc takes a few minutes" };
+  if (!hasBegun(rip)) return { main: "Starting", say: "Reading the disc takes a few minutes" };
   const next = currentTrack(rip);
   if (next === undefined) return { main: "Almost done", say: "Checking AccurateRip" };
   const main = rip.minutes_left === null ? "Ripping" : `${rip.minutes_left} min left`;

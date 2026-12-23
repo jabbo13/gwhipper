@@ -43,6 +43,7 @@ export function FindDialog({
   onOptions,
   onDetails,
   onAdd,
+  onBack,
   onClose,
 }: {
   driveId: string;
@@ -54,6 +55,8 @@ export function FindDialog({
   onOptions: (search: Search) => void;
   onDetails: (search: Search) => void;
   onAdd: (search: Search) => void;
+  /** Returns to the releases that match, if it was opened from there. */
+  onBack?: ((search: Search) => void) | undefined;
   onClose: () => void;
 }) {
   const [search, setSearch] = useState(start);
@@ -202,6 +205,11 @@ export function FindDialog({
               Rip options
             </button>
           </>
+        )}
+        {onBack && (
+          <button type="button" onClick={() => onBack(search)}>
+            Back to releases
+          </button>
         )}
         <button type="button" onClick={onClose}>
           Cancel
@@ -379,6 +387,8 @@ export function DetailsDialog({
   changedOptions = false,
   onSave,
   onOptions,
+  back = "Back to releases",
+  onBack,
   onClose,
 }: {
   title: string;
@@ -390,6 +400,9 @@ export function DetailsDialog({
   /** `anyway` means that someone saw that the library may have the album. */
   onSave: (details: Details, anyway: boolean) => Promise<void>;
   onOptions?: (draft: DetailsDraft) => void;
+  back?: string | undefined;
+  /** Returns to the window that it was opened from. What was typed is kept. */
+  onBack?: ((draft: DetailsDraft) => void) | undefined;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(() => start ?? draftOf(rip?.details ?? null, count));
@@ -562,6 +575,11 @@ export function DetailsDialog({
           {onOptions && (
             <button type="button" onClick={() => withDetails(() => onOptions(draft))}>
               Rip options
+            </button>
+          )}
+          {onBack && (
+            <button type="button" onClick={() => onBack(draft)}>
+              {back}
             </button>
           )}
           <button type="button" onClick={onClose}>

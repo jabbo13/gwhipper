@@ -117,18 +117,23 @@ export function DriveDialog({
           label="Read offset"
           hint={
             <>
-              A small timing correction that accurate rips need. Every drive of the same model uses
-              the same number. Search for <strong>{drive.model.trim() || modelName(drive)}</strong> on{" "}
+              Find your drive{maker && <>, listed under <strong>{maker}</strong>,</>} on{" "}
               <a href={offsetListUrl} target="_blank" rel="noreferrer">
-                AccurateRip's list of drive offsets (opens in a new tab)
+                AccurateRip's list (opens in a new tab)
               </a>
-              . {maker && (
-                <>
-                  It lists {drive.vendor.trim()} drives as <strong>{maker}</strong>.{" "}
-                </>
-              )}
-              Enter the number exactly as shown there, <strong>including the plus or minus sign</strong>,
-              such as +6 or -102. A number without a sign counts as plus.
+              . Include the plus or minus sign, such as +6 or -102.
+            </>
+          }
+          more={
+            <>
+              <p>
+                <strong>What is a read offset?</strong> A small timing correction that accurate rips
+                need. Every drive of the same model uses the same number.
+              </p>
+              <p>
+                Search the list for <strong>{drive.model.trim() || modelName(drive)}</strong>, and enter
+                the number exactly as it is shown there. A number without a sign counts as plus.
+              </p>
             </>
           }
           error={offsetError?.text}
