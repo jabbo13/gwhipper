@@ -51,6 +51,7 @@ test("finding the release, by keyboard only", async ({ signedIn: page, server })
   await page.keyboard.press("Enter");
   await expect(dialog.getByRole("radio")).toHaveCount(2);
   await expect(dialog.getByRole("radio").nth(1)).toBeDisabled();
+  await expect(dialog.getByRole("button").last()).toHaveText("Cancel");
   await expect(dialog.getByText("10. Your CD has 7, so this isn't it")).toBeVisible();
   await dialog.getByRole("button", { name: "Choose a release first" }).focus();
   await page.keyboard.press("Enter");

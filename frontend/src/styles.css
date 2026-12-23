@@ -1071,6 +1071,12 @@ fieldset > .releases {
   padding-top: 1rem;
   border-top: 1px solid var(--line);
 }
+/* So that the main button doesn't look like one of the other ways. */
+.other-ways ~ .foot {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
 .other-ways .actions,
 .paste {
   margin-top: 0.75rem;

@@ -425,6 +425,8 @@ The plum card color, a 1px border, at most 38rem wide, or 52rem for the track li
 choosing a release, rip options, tracks, questions before something is lost, and changing the
 password. The wide ones have a dismiss icon next to their title, which stays in view while the rest
 scrolls. A window that was opened from another one has a button back to it, and what was typed is kept.
+"Cancel" is always in the bottom row, with the main button. Other ways to go on, such as "None of these?",
+are above that row, with a line between them.
 "You may already have this" is on the highlight color, and is said once, not again in the next window. Before a drive is removed, the question appears in the same
 window, inside a red outline.
 

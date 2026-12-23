@@ -148,6 +148,7 @@ export function ReleaseDialog({
             </a>
           </p>
         )}
+        {others}
         <div role="status">{chosen && <HaveNotice folder={drive.disc?.already_have[chosen.id]} />}</div>
         {changedOptions && <p>The rip options you changed are kept for this rip.</p>}
         {notice}
@@ -168,7 +169,6 @@ export function ReleaseDialog({
           </button>
         </div>
       </form>
-      {others}
     </Dialog>
   );
 }

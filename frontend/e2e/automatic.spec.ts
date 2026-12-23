@@ -97,6 +97,7 @@ test("the barcode on the disc, without automatic ripping", async ({ signedIn: pa
   await expect(dialog.getByRole("radio")).toHaveCount(3);
   await expect(dialog.getByRole("radio").first()).toBeChecked();
   await expect(dialog.getByText("Same as your CD")).toHaveCount(1);
+  await expect(dialog.getByRole("button").last()).toHaveText("Cancel");
   await expectAccessible(page, "one release with the same barcode");
   await dialog.getByRole("radio").nth(1).check();
   await dialog.getByRole("button", { name: "Rip this release" }).click();
