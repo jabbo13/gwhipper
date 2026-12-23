@@ -17,7 +17,14 @@ const names = new Intl.DisplayNames(["en"], { type: "region", fallback: "code" }
 
 export const countryName = (code: string) => others[code] ?? (code ? names.of(code) ?? code : "");
 
-/** Every country, by name. */
-export const countries: [string, string][] = [...CODES.split(" "), ...Object.keys(others)]
-  .map((code): [string, string] => [code, countryName(code)])
+const named = (code: string): [string, string] => [code, countryName(code)];
+
+/** The ones that people are most likely to choose, the likeliest first. */
+const LIKELY = ["US", "GB", "CA", "DE", "JP"];
+export const likelyCountries = LIKELY.map(named);
+
+/** All the others, by name. */
+export const otherCountries = [...CODES.split(" "), ...Object.keys(others)]
+  .filter((code) => !LIKELY.includes(code))
+  .map(named)
   .sort((a, b) => a[1].localeCompare(b[1], "en"));

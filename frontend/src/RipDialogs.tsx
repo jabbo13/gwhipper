@@ -488,7 +488,7 @@ export function TracksDialog({
   const finished = isDone(rip);
   const summary =
     rip.state === "ripping"
-      ? "Whether tracks are accurate is checked at the end."
+      ? "Whether tracks are accurate is checked at the end. You can listen to them after that."
       : finished
         ? `Rip finished. ${outcomeWords(rip.tracks)}.${
             rip.state === "pending" ? " It waits under Pending until every track has its names." : ""

@@ -17,7 +17,8 @@ want to swap discs and only come to the screen when something needs them.
 
 Many CDs have their barcode stored on the disc. gwhipper compares it with the barcodes that
 MusicBrainz lists for the matching releases. If that doesn't settle it, the **preferred country**
-can. It is one country, and nothing is chosen at first.
+can. It is one country, and nothing is chosen at first. The list starts with the likeliest ones: the
+United States, the United Kingdom, Canada, Germany and Japan.
 
 | What gwhipper finds | What it does |
 |---|---|
