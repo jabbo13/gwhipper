@@ -7,7 +7,7 @@ straight to their music library, so the finished folder is treated as one.
 
 - The music library gets its own clearly labeled line in the example Docker
   configuration. A second line is for everything else: `working`, `failed` and
-  `unknown`.
+  `pending`.
 - Only finished rips reach the library, and failed rips that someone chooses to keep.
 - gwhipper adds new folders to the library. It never changes, moves, overwrites or
   deletes what is already there.
@@ -63,10 +63,7 @@ gwhipper warns when either is true, whatever the edition or year:
 
 ## Unknown discs
 
-- They go to `unknown`, not to the library. The card says "Rip finished" and "Needs
-  names". "Show tracks" says where the files are.
-- Typing in the details comes with the MusicBrainz guide. gwhipper can then name and tag
-  the files and move them to the library without ripping the disc again.
+See [unrecognized-cds.md](unrecognized-cds.md).
 
 ## Smaller details
 

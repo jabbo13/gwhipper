@@ -9,6 +9,7 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "fastapi>=0.168.4",
     "httpx>=0.29.0",
+    "mutagen>=1.48.1",
     "pyyaml>=6",
     "uvicorn>=0.58.0",
 ]
@@ -47,4 +48,5 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 [tool.mypy]
 strict = true
 platform = "linux"
+untyped_calls_exclude = ["mutagen"]
 packages = ["gwhipper"]

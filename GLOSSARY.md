@@ -49,8 +49,12 @@ The folder that finished **Rips** go to. It may already hold the user's other mu
 _Avoid_: Collection, output folder
 
 **Unknown disc**:
-A **Disc** that is ripped without a **Release**, so its files get placeholder names.
+A **Disc** that is ripped without a **Release**. Someone enters its details by hand.
 _Avoid_: Unidentified disc, untitled
+
+**Pending**:
+A finished **Rip** of an **Unknown disc** that still needs track titles, so it isn't in the **Music library** yet.
+_Avoid_: Incomplete (that means missing tracks), unfinished
 
 **AccurateRip**:
 A shared database of other people's rips. A track is "accurate" when it is identical to theirs.

@@ -10,12 +10,12 @@ Decisions from the milestone 4 interview and the approved sketches.
 - **Several match:** the card is highlighted and asks "Which release?". Nothing is
   selected at first. The list shows label, catalog number, barcode, date, country
   and packaging, to compare with the case.
-- **None matches:** it can be ripped as an unknown disc.
+- **None matches:** see [unrecognized-cds.md](unrecognized-cds.md), which replaces ripping it as an
+  unknown disc.
 - **MusicBrainz is busy:** gwhipper keeps trying for about a minute.
 - **MusicBrainz can't be reached:** the card says so, and offers to look it up again
-  or to rip it as an unknown disc.
-- The guide for adding a disc to MusicBrainz, typing details by hand, Discogs and
-  automatic ripping come in milestone 5.
+  or to enter its details.
+- Discogs and automatic ripping come later.
 
 ## Starting
 
@@ -52,8 +52,8 @@ Decisions from the milestone 4 interview and the approved sketches.
 
 ## Afterwards
 
-- **Finished:** the files move to the music library, or to the unknown
-  folder if the disc has no release. The card says how the
+- **Finished:** the files move to the music library, or to the
+  pending folder if the album still needs track titles. The card says how the
   tracks compare with AccurateRip: Accurate, Doesn't match, or Not in the
   database. All three count as finished. gwhipper doesn't suggest changing the read
   offset. The card stays until the next disc goes in, or until "Clear".
@@ -73,7 +73,7 @@ Decisions from the milestone 4 interview and the approved sketches.
 ## Files
 
 - Two folders are shared with the container: the music library, and one for everything
-  else, with `working`, `failed` and `unknown` inside it.
+  else, with `working`, `failed` and `pending` inside it.
 - Names, the music library and unknown discs: see [library.md](library.md).
 - Nothing is ever overwritten. A name that is taken gets a number, such as
   "Album (2004) (2)".

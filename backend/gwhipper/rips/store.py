@@ -7,7 +7,7 @@ from sqlite3 import Row
 from gwhipper.database import Database
 from gwhipper.rips.model import Rip, RipState
 
-_JSON = ("tracks", "options", "messages", "names")
+_JSON = ("tracks", "options", "messages", "names", "album")
 
 
 def _rip(row: Row) -> Rip:
@@ -54,10 +54,10 @@ class RipStore:
         return [_rip(row) for row in rows]
 
     def folders_of(self, disc_id: str) -> list[str]:
-        """Where earlier rips of this disc went, if it had a release. Newest first."""
+        """Where earlier rips of this disc went in the library. Newest first."""
         rows = self._database.rows(
             "SELECT folder FROM rips WHERE disc_id = ? AND state IN (?, ?) "
-            "AND release_id IS NOT NULL AND folder IS NOT NULL ORDER BY id DESC",
+            "AND folder IS NOT NULL ORDER BY id DESC",
             disc_id,
             RipState.FINISHED,
             RipState.KEPT,

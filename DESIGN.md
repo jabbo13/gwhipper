@@ -428,5 +428,5 @@ window, inside a red outline.
 - **Don't** use the highlight for faults, or fault red for a drive that only needs a disc swapped.
 - **Don't** make the page near-black.
 - **Don't** add a free color picker.
-- **Don't** add a count or a highlight to "Failed rips" in the navigation.
+- **Don't** add a count or a highlight to "Failed rips" or "Pending" in the navigation.
 - **Don't** show invented history before that feature exists.

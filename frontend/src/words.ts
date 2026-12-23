@@ -113,6 +113,55 @@ export function isWorking(drive: Drive): boolean {
   return drive.state === "reading" || drive.disc?.lookup === "looking";
 }
 
+/** Whether whipper is done and nothing went wrong. */
+export const isDone = (rip: Rip) => rip.state === "finished" || rip.state === "pending";
+
+/** What someone still has to type, or null if nothing. */
+export function missingNames(rip: Rip): "details" | "titles" | "artists" | null {
+  if (!rip.details) return rip.state === "pending" ? "details" : null;
+  const { tracks, various } = rip.details;
+  if (tracks.some((t) => !t.title)) return "titles";
+  return various && tracks.some((t) => !t.artist) ? "artists" : null;
+}
+
+export const addWords = { details: "Enter details", titles: "Add track titles", artists: "Add artists" };
+const needWords = {
+  details: "Needs an album name and artist",
+  titles: "Needs track titles",
+  artists: "Needs track artists",
+};
+
+/** How much of a pending album has been typed. */
+export function enteredWords(rip: Rip): string {
+  const missing = missingNames(rip);
+  if (!rip.details || missing === "details") return needWords.details;
+  if (!missing) return "Every title entered";
+  const { tracks } = rip.details;
+  const count = tracks.filter((t) => (missing === "titles" ? t.title : t.artist)).length;
+  return count === 0 ? `No ${missing} entered` : `${count} of ${tracks.length} ${missing} entered`;
+}
+
+/** Whether every track was ripped. */
+export const isWhole = (rip: Rip) =>
+  rip.tracks.every((track) => track.state !== "waiting" && track.state !== "failed");
+
+/** How many releases a search found. */
+export function foundWords(count: number, more: boolean): string {
+  if (count === 0) return "No releases found";
+  if (more) return `The first ${count} releases found`;
+  return `${plural(count, "release")} found`;
+}
+
+/** The day of a rip, such as "today" or "on March 4, 2026". */
+export function dayWords(seconds: number, now = new Date()): string {
+  const then = new Date(seconds * 1000);
+  const midnight = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  const days = Math.round((midnight(now).getTime() - midnight(then).getTime()) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  return `on ${then.toLocaleDateString("en", { dateStyle: "long" })}`;
+}
+
 export const isUndecided = (rip: Rip) => rip.state === "failed" || rip.state === "interrupted";
 
 /** What there is to say about a disc that isn't being ripped. */
@@ -141,6 +190,7 @@ const discWords: Record<ReturnType<typeof discStatus>, string> = {
 const ripWords: Record<Rip["state"], string> = {
   ripping: "Ripping",
   finished: "Rip finished",
+  pending: "Rip finished",
   failed: "Rip failed",
   interrupted: "Rip interrupted",
 };
@@ -197,7 +247,7 @@ export const alertWords: Record<AlertKind, [string, string]> = {
   failed: ["A rip fails", "You decide what to do with it."],
   interrupted: ["A rip is interrupted", "For example, a drive was unplugged."],
   several_match: ["Several releases match", "The rip waits until you choose."],
-  none_match: ["No release matches", "You decide whether to rip it as an unknown disc."],
+  none_match: ["No release matches", "The rip waits until you find the release or enter its details."],
   cdr: ["A disc is a CD-R", "The rip waits until you choose “Rip anyway”."],
   already_have: [
     "You may already have the album",
@@ -321,6 +371,7 @@ export function reasonWords(rip: Rip): string {
     reads_differ: `${which} read differently each time`,
     no_details: "whipper couldn't get this release from MusicBrainz",
     cant_move: "The files couldn't be moved",
+    cant_name: "The files couldn't be named",
     whipper: "whipper stopped with an error",
     unplugged: "The drive was unplugged",
     restarted: "gwhipper was restarted",
@@ -356,7 +407,11 @@ function progressWords(rip: Rip): { main: string; say: string } {
 /** A drive's news, for people who can't see it. Leaves out what changes all the time. */
 export function spokenWords(drive: Drive): string {
   if (drive.rip?.state === "ripping") return ripWords.ripping;
-  if (drive.rip) return `${ripWords[drive.rip.state]}. ${afterRip(drive.state)}`;
+  if (drive.rip) {
+    const missing = drive.rip.state === "pending" && missingNames(drive.rip);
+    const needs = missing ? `${needWords[missing]}. ` : "";
+    return `${ripWords[drive.rip.state]}. ${needs}${afterRip(drive.state)}`;
+  }
   if (drive.state !== "disc_ready" || !drive.disc) return stateWords[drive.state];
   return drive.disc.is_cdr ? "This is a CD-R" : discWords[discStatus(drive.disc)];
 }
@@ -409,15 +464,16 @@ export function cardWords(drive: Drive): CardWords {
   if (rip) {
     const album = { album: rip.title, artist: rip.artist };
     if (rip.state === "ripping") return { ...album, ...progressWords(rip) };
-    if (rip.state === "finished" && !rip.release_id) {
-      return { main: ripWords.finished, album: "Needs names", say: outcomeWords(rip.tracks) };
+    const missing = missingNames(rip);
+    if (rip.state === "pending") {
+      return { ...album, main: ripWords.pending, say: missing ? needWords[missing] : "Pending" };
     }
     const say = rip.state === "finished" ? outcomeWords(rip.tracks) : reasonWords(rip);
     return { ...album, main: ripWords[rip.state], say };
   }
   const state = stateWords[drive.state];
   const working = drive.state !== "cant_open" && drive.state !== "not_connected";
-  const only = disc?.releases.length === 1 ? disc.releases[0] : undefined;
+  const only = disc?.wanted ?? (disc?.releases.length === 1 ? disc.releases[0] : undefined);
   const album = only && { album: only.title, artist: only.artist };
   if (drive.needs_setup && working) return { ...album, main: "Needs setup", say: state };
   if (drive.state !== "disc_ready" || !disc) return { main: state, say: cardHelp[drive.state] };
@@ -474,6 +530,12 @@ export function errorWords(error: unknown, wrong = "That isn't right. Try again.
       return "That disc is no longer in the drive. Put it back and try again.";
     case "needs_setup":
       return "Set the drive's read offset first. Accurate rips need it.";
+    case "tracks_differ":
+      return "That release doesn't have as many tracks as this disc.";
+    case "musicbrainz_unreachable":
+      return "Can't reach MusicBrainz. Try again, or enter the details yourself.";
+    case "needs_details":
+      return "Enter the album and artist first.";
     case "choose_release":
       return "Several releases match this disc. Choose one first.";
     case "already_have":

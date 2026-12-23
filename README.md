@@ -45,6 +45,9 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
   even for identical drives.
 - **Choosing the release on the page.** It looks the disc up on MusicBrainz first. If several releases match, you
   compare them and choose, and gwhipper tells whipper which one to use.
+- **CDs that MusicBrainz doesn't recognize.** Search MusicBrainz for the release, add the disc to it
+  yourself, or type the details. gwhipper then names and tags the files. Albums that still need track
+  titles wait on their own page.
 - **Alerts** when a rip starts, ends or needs you, through any network service that
   [Apprise](https://github.com/caronc/apprise) supports.
 - **Your music library.** Finished rips go straight into it, in the folder arrangement you choose, or in
@@ -64,8 +67,7 @@ album's folder name is taken, the new rip gets a number, such as "Album (2004) (
 |---|---|
 | ![The same dashboard in the light theme](docs/images/dashboard-light.png) | <img src="docs/images/phone.png" alt="The dashboard on a phone, with one drive below the other" width="260"> |
 
-**Not built yet:** a guide for adding missing CDs to MusicBrainz, typing in album details by hand,
-Discogs lookup, automatic ripping, and a history of rips.
+**Not built yet:** Discogs lookup, automatic ripping, and a history of rips.
 
 ## Install
 
@@ -107,8 +109,8 @@ model. gwhipper shows your drive's model and links to
 **Good to know**
 
 - Connect your drives before you start gwhipper. After adding or reconnecting one, restart it.
-- Finished rips go to your music library. Discs that MusicBrainz doesn't have go to `rips/unknown`, and
-  failed rips to `rips/failed`.
+- Finished rips go to your music library. Rips that still need track titles wait in
+  `rips/pending`, and failed rips in `rips/failed`.
 - If you forget your password, run `docker exec gwhipper gwhipper forget-password`, then
   `docker restart gwhipper`. The log then shows a new setup code. Your drives and settings are kept.
 

@@ -9,7 +9,7 @@ export const settingsPages = [
   "sign-in",
 ] as const;
 export type SettingsPageName = (typeof settingsPages)[number];
-export type Route = { page: "drives" } | { page: "failed" } | {
+export type Route = { page: "drives" } | { page: "failed" | "pending" } | {
   page: "settings";
   section: SettingsPageName;
 };
@@ -21,7 +21,7 @@ function listen(changed: () => void) {
 
 function read(address: string): Route {
   const [page, section] = address.replace(/^#\//, "").split("/");
-  if (page === "failed") return { page };
+  if (page === "failed" || page === "pending") return { page };
   if (page !== "settings") return { page: "drives" };
   return { page, section: settingsPages.find((name) => name === section) ?? "ripping" };
 }

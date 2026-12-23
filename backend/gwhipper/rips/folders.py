@@ -40,7 +40,8 @@ class Folders:
         self.working = root / "working"
         self.library = library or root / "finished"
         self.failed = root / "failed"
-        self.unknown = root / "unknown"  # finished, but without names
+        self.pending = root / "pending"  # finished, but without all their names
+        self._unknown = root / "unknown"  # what it was called before milestone 6
         self._moving = threading.Lock()
 
     def check(self, folder: Path) -> tuple[FolderProblem | None, int]:
@@ -61,11 +62,24 @@ class Folders:
 
     def problem(self) -> FolderProblem | None:
         """The first reason why a rip can't start."""
-        for folder in (self.working, self.library, self.failed, self.unknown):
+        for folder in (self.working, self.library, self.failed, self.pending):
             found, _ = self.check(folder)
             if found:
                 return found
         return None
+
+    def adopt_unknown(self) -> None:
+        """Bring along what is in the folder from before milestone 6."""
+        if not self._unknown.is_dir():
+            return
+        try:
+            self.pending.mkdir(parents=True, exist_ok=True)
+            for album in self._unknown.iterdir():
+                if not os.path.lexists(self.pending / album.name):
+                    album.rename(self.pending / album.name)
+            self._unknown.rmdir()
+        except OSError as error:
+            log.warning("The unknown folder couldn't be emptied: %s", error)
 
     def _place(self, rip_id: int) -> Path:
         return self.working / f"rip-{rip_id:d}"
@@ -123,14 +137,14 @@ class Folders:
                 return folder
         return None
 
-    def _done(self, known: bool) -> Path:
+    def _done(self, named: bool) -> Path:
         """Where a rip goes that is finished or kept."""
-        return self.library if known else self.unknown
+        return self.library if named else self.pending
 
     def finish(
-        self, rip_id: int, wanted: str, known: bool, incomplete: bool = False
+        self, rip_id: int, wanted: str, named: bool, incomplete: bool = False
     ) -> str | None:
-        return self._collect(rip_id, self._done(known), wanted, incomplete)
+        return self._collect(rip_id, self._done(named), wanted, incomplete)
 
     def set_aside(self, rip_id: int, wanted: str) -> str | None:
         return self._collect(rip_id, self.failed, wanted)
@@ -148,18 +162,40 @@ class Folders:
         self.clean_up(rip_id)
         return name
 
-    def keep(self, folder: str, wanted: str, known: bool, incomplete: bool) -> str:
+    def keep(self, folder: str, wanted: str, named: bool, incomplete: bool) -> str:
         """Move a failed rip where finished ones go, marked if tracks are missing."""
-        source = self._inside(self.failed, folder)
-        name = self._move(source, self._done(known), wanted, incomplete)
-        self._tidy(source.parent, self.failed)
+        return self._pass_on(self.failed, folder, self._done(named), wanted, incomplete)
+
+    def complete(self, folder: str, wanted: str, incomplete: bool) -> str:
+        """Move a pending rip to the library."""
+        return self._pass_on(self.pending, folder, self.library, wanted, incomplete)
+
+    def _pass_on(
+        self, top: Path, folder: str, target: Path, wanted: str, incomplete: bool
+    ) -> str:
+        source = self._inside(top, folder)
+        name = self._move(source, target, wanted, incomplete)
+        self._tidy(source.parent, top)
         return name
 
-    def delete(self, folder: str) -> None:
-        source = self._inside(self.failed, folder)
+    def delete(self, folder: str, pending: bool = False) -> None:
+        top = self.pending if pending else self.failed
+        source = self._inside(top, folder)
         if source.exists():
             shutil.rmtree(source)
-        self._tidy(source.parent, self.failed)
+        self._tidy(source.parent, top)
+
+    def is_pending(self, folder: str) -> bool:
+        """Is it still there? People may have moved it themselves."""
+        try:
+            return self._inside(self.pending, folder).is_dir()
+        except (OSError, ValueError):
+            return False
+
+    def album(self, rip_id: int, folder: str | None, place: Path) -> Path | None:
+        """A rip's own folder. Without a name for it, it couldn't be moved."""
+        found = self._inside(place, folder) if folder else self._album(rip_id)
+        return found if found and found.is_dir() else None
 
     def in_library(self, folder: str) -> bool:
         """Is this rip still where gwhipper put it?"""
@@ -177,9 +213,8 @@ class Folders:
         name: str | None,
     ) -> Path | None:
         """The music file of one track. Its name isn't known for the oldest rips."""
-        # Without a folder, it couldn't be moved.
-        album = self._inside(place, folder) if folder else self._album(rip_id)
-        if not album or not album.is_dir():
+        album = self.album(rip_id, folder, place)
+        if not album:
             return None
         start = f"{number:02d}. "
         found = [

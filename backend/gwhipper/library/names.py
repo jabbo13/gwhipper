@@ -162,6 +162,35 @@ def name_rip(release: Release, disc_id: str, settings: NamingSettings) -> Names:
     return Names(folder="/".join(parts), files=_without_gaps(files, values).strip())
 
 
+def disc_file(release: Release) -> str:
+    """What the cue sheet, playlist and log are called."""
+    title = album_values(release, "")["d"] + _disc_words(release)
+    return folder_name(f"{release.artist} - {title}", windows=True)
+
+
+def _disc_words(release: Release) -> str:
+    """whipper adds this in the names of files."""
+    if release.disc_total < 2:
+        return ""
+    return f" (Disc {release.disc_number} of {release.disc_total})"
+
+
+def track_file(
+    pattern: str,
+    release: Release,
+    disc_id: str,
+    windows: bool,
+    track: tuple[int, str, str, str],
+) -> str:
+    """The name of a music file, without ".flac". A track is its number, title, artist
+    and artist for sorting."""
+    number, title, artist, sort_artist = track
+    values = album_values(release, disc_id)
+    values["d"] += _disc_words(release)
+    values |= {"t": f"{number:02d}", "n": title, "a": artist, "s": sort_artist}
+    return folder_name(fill_in(pattern, values, windows), windows)
+
+
 def name_unknown(disc_id: str) -> Names:
     """Discs without a release. These are whipper's own names."""
     return Names(
@@ -220,10 +249,7 @@ def examples(settings: NamingSettings) -> dict[str, str]:
     for kind, (release, (title, artist, sort_artist)) in _EXAMPLES.items():
         disc_id = "MFr3Z.h6OFIgoi0cOBukNENz0PE-"
         names = name_rip(release, disc_id, settings)
-        values = album_values(release, disc_id)
-        if release.disc_total > 1:  # whipper adds this in the names of files
-            values["d"] += f" (Disc {release.disc_number} of {release.disc_total})"
-        values |= {"t": "01", "n": title, "a": artist, "s": sort_artist}
-        file = fill_in(names.files, values, settings.windows_names)
+        track = (1, title, artist, sort_artist)
+        file = track_file(names.files, release, disc_id, settings.windows_names, track)
         shown[kind] = f"{names.folder}/{file}.flac"
     return shown

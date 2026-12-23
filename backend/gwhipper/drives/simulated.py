@@ -61,6 +61,10 @@ class SimulatedDetector:
                 raise OSError("There is no disc in this simulated drive")
             return self._discs[device]
 
+    def disc_in(self, serial: str) -> SimulatedDisc:
+        with self._lock:
+            return self._discs[self._drives[serial].device]
+
     def read_toc(self, device: str) -> Toc:
         return self.disc(device).toc
 

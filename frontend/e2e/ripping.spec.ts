@@ -272,7 +272,7 @@ test("discs that need an answer say what to do", async ({ signedIn: page, server
   const before = await places(page);
   await pretend(page, server, 1, "unknown");
   await expect(card(page).getByText("No release matches")).toBeVisible();
-  await expect(card(page).getByRole("button", { name: /^Rip as unknown disc/ })).toBeVisible();
+  await expect(card(page).getByRole("button", { name: /^Find release/ })).toBeVisible();
   await pretend(page, server, 2, "offline");
   await expect(card(page, 2).getByText("Can't look up disc")).toBeVisible();
   expect(await places(page), "unknown and offline").toEqual(before);
@@ -502,15 +502,6 @@ test("a disc that may already be in the library", async ({ signedIn: page, serve
   await expectAccessible(page, "already have, several releases");
   await dialog.getByRole("button", { name: "Rip anyway" }).click();
   await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 20_000 });
-});
-
-test("an unknown disc says that it needs names", async ({ signedIn: page, server }) => {
-  await setUp(page, server);
-  await pretend(page, server, 1, "unknown");
-  await press(page, "Rip as unknown disc");
-  await expect(card(page).getByText("Needs names")).toBeVisible({ timeout: 20_000 });
-  await press(page, "Show tracks");
-  await expect(page.getByRole("dialog").getByText(/it's in the unknown folder/)).toBeVisible();
 });
 
 test("choosing how albums are named", async ({ signedIn: page }) => {

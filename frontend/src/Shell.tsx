@@ -3,6 +3,7 @@ import { api, type Appearance, type Settings, type Status } from "./api";
 import { Dashboard } from "./Dashboard";
 import { FailedRips } from "./FailedRips";
 import { Icon, type IconName } from "./Icon";
+import { PendingRips } from "./PendingRips";
 import { useRoute } from "./route";
 import { SettingsPage } from "./SettingsPage";
 import { useDrives } from "./useDrives";
@@ -20,7 +21,7 @@ export function Shell({
   onSignedOut: () => void;
 }) {
   const route = useRoute();
-  const { drives, failedRips, connected, announcement } = useDrives(onSignedOut);
+  const { drives, failedRips, pendingRips, connected, announcement } = useDrives(onSignedOut);
   // Seen from every page. Without a connection, nobody knows.
   const ripping = connected && drives?.some((drive) => drive.rip?.state === "ripping");
   const [problem, setProblem] = useState("");
@@ -78,6 +79,9 @@ export function Shell({
           <NavLink to="failed" current={route.page} icon="failed">
             Failed rips
           </NavLink>
+          <NavLink to="pending" current={route.page} icon="pending">
+            Pending
+          </NavLink>
           <NavLink to="settings" current={route.page} icon="settings">
             Settings
           </NavLink>
@@ -107,6 +111,8 @@ export function Shell({
               />
             ) : route.page === "failed" ? (
               <FailedRips rips={failedRips} drives={drives} />
+            ) : route.page === "pending" ? (
+              <PendingRips rips={pendingRips} />
             ) : (
               <Dashboard drives={drives} connected={connected} simulated={status.simulated} />
             )}
