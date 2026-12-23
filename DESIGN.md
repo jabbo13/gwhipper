@@ -421,12 +421,15 @@ color remain, and screen readers hear "Drives (ripping)".
 
 ### Pop-up windows
 
-The plum card color, a 1px border, at most 38rem wide, or 52rem for the track list. Used for one drive's settings,
-choosing a release, rip options, tracks, questions before something is lost, and changing the
-password. The wide ones have a dismiss icon next to their title, which stays in view while the rest
-scrolls. A window that was opened from another one has a button back to it, and what was typed is kept.
-"You may already have this" is on the highlight color, and is said once, not again in the next window. Before a drive is removed, the question appears in the same
-window, inside a red outline.
+The plum card color, a 1px border, at most 38rem wide, or 52rem for the track list. Used for one
+drive's settings, choosing a release, rip options, tracks, questions before something is lost, and
+changing the password. Every one that can be dismissed without stopping a rip, an analysis or other
+work has a small dismiss icon in the top right, in addition to a "Cancel" or other closing button at
+the end. Both do the same. The icon stays in view with the title while the rest scrolls. It isn't
+focused when a window opens, except in the wide ones, whose first control can be far down. A window
+that was opened from another one has a button back to it, and what was typed is kept. "You may
+already have this" is on the highlight color, and is said once, not again in the next window. Before
+a drive is removed, the question appears in the same window, inside a red outline.
 
 ## Do's and Don'ts
 

@@ -317,7 +317,7 @@ test.describe("a long analysis", () => {
       await dialog.getByRole("button", { name: "Analyze drive" }).click();
       await expect(dialog.getByRole("heading", { name: "Analyzing Top drive" })).toBeVisible();
       await expectAccessible(page, "analyzing");
-      await dialog.getByRole("button", { name: "Close" }).click();
+      await dialog.getByRole("button", { name: "Close this window" }).click();
       const top = card(page, "Top drive");
       await expect(top.getByText("Analyzing drive")).toBeVisible();
       await expect(top.getByRole("button", { name: /^(Rip|Eject)/ })).toHaveCount(0);

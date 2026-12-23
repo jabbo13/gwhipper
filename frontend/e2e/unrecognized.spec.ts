@@ -78,6 +78,10 @@ test("adding the disc to MusicBrainz, then checking again", async ({ signedIn: p
   await onCard(page, "Find release").click();
   const dialog = dialogOf(page);
   await dialog.getByRole("button", { name: "Add to MusicBrainz" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await onCard(page, "Find release").click();
+  await dialog.getByRole("button", { name: "Add to MusicBrainz" }).click();
   const link = dialog.getByRole("link", { name: /Open MusicBrainz/ });
   await expect(link).toHaveAttribute("href", /^https:\/\/musicbrainz\.org\//);
   await expect(link).toHaveAttribute("target", "_blank");

@@ -318,6 +318,9 @@ export function AddDialog({
         <button type="button" onClick={onBack}>
           Back
         </button>
+        <button type="button" onClick={onClose}>
+          Cancel
+        </button>
       </div>
     </Dialog>
   );
