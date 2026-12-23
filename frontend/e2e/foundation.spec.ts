@@ -186,7 +186,8 @@ test("an open page loads the new version after an update", async ({ signedIn: pa
   await page.waitForTimeout(1500);
   expect(await isOld()).toBe(true);
   await page.keyboard.press("Escape");
-  await expect.poll(isOld, { timeout: 10_000 }).toBe(false);
+  // Unlike evaluate, this keeps going when the page loads again in the middle of it.
+  await page.waitForFunction(() => !("old" in window), undefined, { timeout: 10_000 });
   await expect(page.getByRole("button", { name: /^Set up/ }).first()).toBeVisible();
 });
 
