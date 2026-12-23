@@ -57,6 +57,8 @@ class SavedDrive:
     serial: str | None
     port: str
     settings: DriveSettings
+    # Whether whipper can defeat its audio cache. None until it was analyzed.
+    defeats_cache: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,7 @@ class DriveView:
     state: DriveState
     settings: DriveSettings
     saved: bool
+    defeats_cache: bool | None = None
 
     @property
     def needs_setup(self) -> bool:

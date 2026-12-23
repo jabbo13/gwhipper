@@ -35,6 +35,13 @@ test("ripping starts when a CD is put in", async ({ signedIn: page, server }) =>
   await page.reload();
   await expect(page.getByRole("checkbox", { name: "Rip automatically" })).toBeChecked();
   await expect(page.getByRole("combobox", { name: "Preferred country" })).toHaveValue("US");
+  const options = page.getByRole("combobox", { name: "Preferred country" }).locator("option");
+  const names = await options.allTextContents();
+  expect(names.slice(0, 7)).toEqual([
+    "No preference", "United States", "United Kingdom", "Canada", "Germany", "Japan", "Afghanistan",
+  ]);
+  await expect(options.nth(5).locator("+ hr")).toHaveCount(1);
+  expect(new Set(names).size).toBe(names.length);
 
   await toDrives(page);
   await expect(card(page).getByText("Insert an audio CD to rip it automatically.")).toBeVisible();

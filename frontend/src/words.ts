@@ -72,6 +72,17 @@ export const typeWords: Record<DriveType, string> = {
 
 export const offsetListUrl = "http://www.accuraterip.com/driveoffsets.htm";
 
+/** AccurateRip lists the drives of these makers under another name. Its page says so. */
+const accurateRipMakers: Record<string, string> = {
+  "HL-DT-ST": "LG Electronics",
+  MATSHITA: "Panasonic",
+  JLMS: "Lite-ON",
+};
+
+export function makerOnAccurateRip(drive: Drive): string | undefined {
+  return accurateRipMakers[drive.vendor.trim().toUpperCase()];
+}
+
 export function modelName(drive: Drive): string {
   return `${drive.vendor} ${drive.model}`.trim() || "Unknown model";
 }
@@ -101,16 +112,37 @@ export function actionWords(drive: Drive): string {
   return drive.needs_setup && drive.state !== "not_connected" ? "Set up" : "Drive settings";
 }
 
-/** Is this drive waiting for a person? */
+/** Whether someone still has to set the drive up. They may have left it for later. */
+export const isUntouched = (drive: Drive) => drive.needs_setup && drive.state !== "not_connected";
+
+/** Whether whipper is looking at how the drive handles its audio cache. */
+export const isAnalyzing = (drive: Drive) => drive.analysis?.state === "running";
+
+/** What was found about a drive's audio cache, for its settings. */
+export function cacheWords(defeats: boolean | null): string {
+  if (defeats === null) return "Not analyzed yet";
+  return defeats ? "whipper can defeat it" : "whipper can't defeat it";
+}
+
+export const cacheHelp = (defeats: boolean) =>
+  defeats
+    ? "When it reads a track twice to check it, the second reading really comes from the disc."
+    : "A track that was read twice may still have errors. Rely on AccurateRip's results for this drive.";
+
+/** Is this drive waiting for a person? One that nobody has set up yet isn't: it may be left for later. */
 export function needsYou(drive: Drive): boolean {
+  if (isAnalyzing(drive)) return false;
   if (drive.rip) return isUndecided(drive.rip);
   if (drive.state === "not_connected") return false;
-  if (drive.needs_setup || drive.state === "not_audio" || drive.state === "cant_open") return true;
+  if (drive.state === "cant_open") return true;
+  if (drive.needs_setup) return false;
+  if (drive.state === "not_audio") return true;
   return Boolean(drive.disc && (drive.disc.is_cdr || !["looking", "ready"].includes(discStatus(drive.disc))));
 }
 
-/** Whether a drive is busy with its disc: reading it, looking it up or ripping it. */
+/** Whether a drive is busy with its disc: reading it, looking it up, ripping it or being analyzed. */
 export function isWorking(drive: Drive): boolean {
+  if (isAnalyzing(drive)) return true;
   if (drive.rip) return drive.rip.state === "ripping";
   return drive.state === "reading" || drive.disc?.lookup === "looking";
 }
@@ -478,8 +510,12 @@ export function releaseFacts(release: Release): string {
   return [origin, packaging].filter(Boolean).join(". ");
 }
 
-export function waitingWords(count: number, namesFollow: boolean): string {
-  if (count === 0) return "Nothing needs you right now";
+export function waitingWords(count: number, namesFollow: boolean, drives: Drive[]): string {
+  if (count === 0) {
+    const connected = drives.filter((drive) => drive.state !== "not_connected");
+    const isNew = connected.length > 0 && connected.every(isUntouched);
+    return isNew ? "Set up a drive to start ripping" : "Nothing needs you right now";
+  }
   const words = count === 1 ? "1 drive needs you" : `${count} drives need you`;
   return namesFollow ? `${words}:` : words;
 }
@@ -492,7 +528,9 @@ export function connectedWords(drives: Drive[]): string {
     return `${rips.length} ripping${soonest < Infinity ? `, ${next} in ${soonest} min` : ""}`;
   }
   const count = drives.filter((d) => d.state !== "not_connected").length;
-  return count === 1 ? "1 drive connected" : `${count} drives connected`;
+  const untouched = drives.filter(isUntouched).length;
+  const words = count === 1 ? "1 drive connected" : `${count} drives connected`;
+  return untouched ? `${words}, ${untouched} not set up` : words;
 }
 
 export interface CardWords {
@@ -553,6 +591,7 @@ export function chosenWords(rip: Rip): string {
 /** "Automatic" means that a rip starts when a disc is put in. */
 export function cardWords(drive: Drive, automatic = false): CardWords {
   const { rip, disc } = drive;
+  if (isAnalyzing(drive)) return { main: "Analyzing drive", say: "This can take a few minutes." };
   if (rip) {
     const album = { album: rip.title, artist: rip.artist };
     if (rip.state === "ripping") return { ...album, ...progressWords(rip) };
@@ -619,9 +658,11 @@ export function errorWords(error: unknown, wrong = "That isn't right. Try again.
     case "drive_not_found":
       return "That drive is no longer connected.";
     case "already_ripping":
-      return "This drive is ripping. Wait until it's done, or cancel the rip.";
+      return "This drive is busy. Wait until it's done, or cancel what it's doing.";
     case "already_done":
       return "That's no longer possible, because the rip has already moved on.";
+    case "cant_eject":
+      return "The drive didn't open. Try its own button.";
     case "no_disc":
       return "That disc is no longer in the drive. Put it back and try again.";
     case "needs_setup":

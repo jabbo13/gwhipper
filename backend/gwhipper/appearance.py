@@ -30,7 +30,7 @@ class Appearance(BaseModel):
     highlight: Highlight
 
 
-DEFAULT = Appearance(theme=Theme.DARK, highlight=Highlight.YELLOW)
+DEFAULT = Appearance(theme=Theme.DARK, highlight=Highlight.LIME)
 
 
 def load(database: Database) -> Appearance:

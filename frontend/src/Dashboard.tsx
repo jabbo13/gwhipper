@@ -1,5 +1,6 @@
 import { type CSSProperties, useState } from "react";
 import { api, type Drive, type Release, type RipOptions, type StartRip } from "./api";
+import { AnalyzeDialog } from "./AnalyzeDialog";
 import { Demo } from "./Demo";
 import { Disc } from "./Disc";
 import { type CardAction, cardId, DriveCard } from "./DriveCard";
@@ -98,6 +99,7 @@ export function Dashboard({
         await api.lookUp(drive.id);
       });
     }
+    else if (action === "eject") void attempt(() => api.eject(drive.id));
     else if (action === "clear" && rip) void attempt(() => api.clearRip(rip.id));
     else if (action === "keep" && rip) void attempt(() => api.keepRip(rip.id));
     else setOpen({ action, drive });
@@ -156,10 +158,20 @@ function CardDialog({
   const name = nameAmong(open.drive, drives);
   const usual = useSettings().settings.ripping.options;
   if (action === "settings") {
-    return <DriveDialog drive={open.drive} name={name} onClose={onClose} />;
+    return (
+      <DriveDialog
+        drive={open.drive}
+        name={name}
+        onAnalyze={() => onChange({ ...open, action: "analyze" })}
+        onClose={onClose}
+      />
+    );
   }
 
   const now = drives.find((drive) => drive.id === open.drive.id);
+  if (now && action === "analyze") {
+    return <AnalyzeDialog drive={now} name={nameAmong(now, drives)} onClose={onClose} />;
+  }
   const rip = now?.rip?.id === open.drive.rip?.id ? now?.rip : null;
   if (rip) {
     if (action === "tracks") return <TracksDialog rip={rip} name={name} onClose={onClose} />;
@@ -337,7 +349,7 @@ function Summary({ drives, connected }: { drives: Drive[] | null; connected: boo
     <div className="summary">
       {drives && drives.length > 0 && (
         <div className="headline">
-          <p>{waitingWords(waiting.length, named.length > 0)}</p>
+          <p>{waitingWords(waiting.length, named.length > 0, drives)}</p>
           {named.length > 0 && (
             <div className="names">
               {named.map((drive, n) => (

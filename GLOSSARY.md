@@ -72,6 +72,10 @@ _Avoid_: Verified, perfect
 How many times whipper tries a track before giving up on it.
 _Avoid_: Attempts, tries
 
+**Audio cache**:
+The memory in which many **Drives** keep music that they have just read. whipper analyzes each drive to find out whether it can defeat the cache, so that reading a track again really reads the **Disc**.
+_Avoid_: Buffer, caching behavior (on screens)
+
 **Read offset**:
 The fixed timing correction, in samples, that a **Drive** model needs for accurate **Rips**.
 _Avoid_: Drive offset, correction

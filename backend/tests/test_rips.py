@@ -218,6 +218,27 @@ def test_canceling_deletes_everything_ripped_so_far(quick_toc, slow, told):
     assert slow.post(f"rips/{rip['id']}/cancel") == 409
 
 
+def test_whippers_output_can_be_followed(quick_toc, slow):
+    slow.rip()
+    address = f"/api/rips/{reading(slow)['id']}/output"
+    output = slow.until(lambda: (o := slow.client.get(address).json())["now"] and o)
+    assert (
+        "Reading track 1 of" in output["now"] or "Verifying track 1 of" in output["now"]
+    )
+    assert any("ripping track 1 of" in line for line in output["lines"])
+    assert slow.client.get("/api/rips/999/output").status_code == 404
+
+
+def test_whippers_output_after_a_rip(box):
+    box.set_up()
+    box.insert("one_match")
+    box.rip()
+    rip = box.state("finished")
+    output = box.client.get(f"/api/rips/{rip['id']}/output").json()
+    assert output["lines"] and output["now"] == ""
+    assert len(rip["messages"]) <= 60
+
+
 def test_unplugging_a_drive_interrupts_its_rip(quick_toc, slow, told):
     slow.rip()
     reading(slow)
@@ -642,3 +663,95 @@ def test_rips_from_before_names_were_saved(box):
     box.client.portal.call(box.app.state.manager._reload)
     assert box.post(f"rips/{rip}/keep") == 204
     assert box.files("finished") == ["album/Old name"]
+
+
+def test_ejecting_a_disc_that_nobody_wants_to_rip(box, monkeypatch):
+    eject = f"drives/{box.drive()['id']}/eject"
+    assert box.post(eject) == 409 and box.reason == "no_disc"
+    # It needs no setup, and works for any kind of disc.
+    for kind in ("several", "insert-data"):
+        box.post(f"simulation/SIM0000/{kind}")
+        box.until(lambda: box.drive()["state"] in ("disc_ready", "not_audio"))
+        assert box.post(eject) == 204
+        box.until(lambda: box.drive()["state"] == "tray_open")
+
+    def stuck(_):
+        raise OSError("it won't open")
+
+    box.post("simulation/SIM0000/insert-data")
+    box.until(lambda: box.drive()["state"] == "not_audio")
+    monkeypatch.setattr(box.app.state.monitor._detector, "eject", stuck)
+    assert box.post(eject) == 409 and box.reason == "cant_eject"
+
+
+def test_a_rip_keeps_its_disc(quick_toc, slow):
+    slow.rip()
+    reading(slow)
+    assert slow.post(f"drives/{slow.drive()['id']}/eject") == 409
+    assert slow.reason == "already_ripping"
+    assert slow.drive()["state"] != "tray_open"
+
+
+def analyze(box) -> None:
+    """Run a whole analysis with the disc that is in."""
+    number = box.client.post(f"/api/drives/{box.drive()['id']}/analysis").json()
+
+    def ended():
+        now = box.drive()["analysis"]
+        return now["number"] == number["number"] and now["state"] != "running"
+
+    box.until(ended)
+
+
+def test_analyzing_a_drive(box, told):
+    address = f"drives/{box.drive()['id']}/analysis"
+    assert box.drive()["defeats_cache"] is None
+    assert box.post(address) == 409 and box.reason == "no_disc"
+    # The pretend whipper finds something else with each of these.
+    for kind, answer in (("one_match", True), ("several", False)):
+        box.insert(kind)
+        analyze(box)
+        assert box.drive()["analysis"]["state"] == "done"
+        assert box.drive()["defeats_cache"] is answer
+    # A failed one keeps what was known, and tells someone.
+    box.insert("scratched")
+    analyze(box)
+    assert box.drive()["analysis"]["state"] == "failed"
+    assert box.drive()["defeats_cache"] is False
+    assert told[-1] == "Can't analyze drive"
+
+
+def test_the_log_says_what_the_analysis_found(box):
+    def cache_line():
+        rip = box.state("finished")
+        log = box.client.get(f"/api/history/{rip['id']}").json()["log"]
+        return next(line.strip() for line in log.splitlines() if "cache" in line)
+
+    box.insert("one_match")
+    box.rip()
+    assert cache_line() == "Defeat audio cache: null"
+    box.insert("one_match")
+    analyze(box)
+    box.rip(already_have=True)
+    assert cache_line() == "Defeat audio cache: True"
+
+
+def test_an_analysis_has_the_drive_to_itself(quick_toc, slow):
+    drive = f"drives/{slow.drive()['id']}"
+    assert slow.post(f"{drive}/analysis") == 200
+    assert slow.drive()["analysis"]["state"] == "running"
+    for action in ("analysis", "eject"):
+        assert slow.post(f"{drive}/{action}") == 409
+        assert slow.reason == "already_ripping"
+    assert slow.rip() == 409
+    assert slow.client.delete(f"/api/{drive}/analysis").status_code == 204
+    assert slow.drive()["analysis"]["state"] == "canceled"
+    assert slow.drive()["defeats_cache"] is None
+    assert slow.client.delete(f"/api/{drive}/analysis").status_code == 409
+    assert slow.rip() == 204  # it is free again
+
+
+def test_unplugging_a_drive_stops_its_analysis(quick_toc, slow):
+    assert slow.post(f"drives/{slow.drive()['id']}/analysis") == 200
+    slow.post("simulation/SIM0000/unplug")
+    slow.until(lambda: slow.drive()["analysis"]["state"] == "canceled")

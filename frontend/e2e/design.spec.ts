@@ -27,8 +27,11 @@ test("a card moves only when its drive is first set up", async ({
   const untouched = await places(page);
   await page.getByRole("button", { name: /^Set up/ }).last().click();
   await page.getByLabel("Read offset").fill("+6");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("2 drives need you")).toBeVisible();
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await page.getByRole("button", { name: "Do this later" }).click();
+  // The others may be left for later, so they aren't highlighted or counted.
+  await expect(page.getByText("Nothing needs you right now")).toBeVisible();
+  await expect(page.getByText("3 drives connected, 2 not set up")).toBeVisible();
 
   // Drives that are set up come first. The page follows the card there.
   const saved = page.getByRole("article").first();
@@ -41,7 +44,7 @@ test("a card moves only when its drive is first set up", async ({
 
   await edit.click();
   await page.getByLabel("Name (optional)").fill("Tower");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(saved.getByRole("heading", { name: "Tower" })).toBeVisible();
   expect(await places(page), "saved again").toEqual(before);
 
@@ -176,6 +179,13 @@ test("identical drives are told apart in words", async ({ signedIn: page }) => {
 
 test("the summary leads to the drive that needs someone", async ({ signedIn: page, server }) => {
   await prepare(page, server.url);
+  const drives = await (await page.request.get(`${server.url}/api/drives`)).json();
+  const save = (name: string) =>
+    page.request.put(`${server.url}/api/drives/${drives[2].id}`, {
+      data: { name, location: "", type: null, read_offset: 6 },
+    });
+  await save("");
+  await page.request.post(`${server.url}/api/simulation/SIM0002/insert-data`);
   await expect(page.getByText("2 drives need you")).toBeVisible();
   // One of them has no name of its own, so the names aren't listed.
   // Only for keyboards and screen readers, so it appears once it has the focus.
@@ -183,11 +193,8 @@ test("the summary leads to the drive that needs someone", async ({ signedIn: pag
   await page.keyboard.press("Enter");
   await expect(page.getByRole("article", { name: "Drive 2" })).toBeFocused();
 
-  const drives = await (await page.request.get(`${server.url}/api/drives`)).json();
   const long = "A drive with a really rather long name that keeps on going";
-  await page.request.put(`${server.url}/api/drives/${drives[2].id}`, {
-    data: { name: long, location: "", type: null, read_offset: null },
-  });
+  await save(long);
   await expect(page.getByRole("button", { name: long, exact: true })).toBeVisible();
   const link = page.getByRole("button", { name: "Drive 2", exact: true });
   // A short name is never cut to make room for a long one.
@@ -195,7 +202,7 @@ test("the summary leads to the drive that needs someone", async ({ signedIn: pag
   await link.click();
   await expect(page.getByRole("article", { name: "Drive 2" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Drive settings for Drive 2" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Eject for Drive 2" })).toBeFocused();
 });
 
 test("appearance is saved for every browser, by keyboard only", async ({
@@ -210,7 +217,7 @@ test("appearance is saved for every browser, by keyboard only", async ({
   await page.getByRole("link", { name: "Appearance" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: "Yellow" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Lime" })).toBeChecked();
   await expectAccessible(page, "settings");
 
   await page.getByRole("radio", { name: "Dark" }).focus();
@@ -219,14 +226,14 @@ test("appearance is saved for every browser, by keyboard only", async ({
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: "Lime" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Pink" })).toBeChecked();
   await expect(page.getByText("Saved.")).toBeVisible();
 
   const other = await browser.newPage();
   await other.goto(server.url);
   await expect(other.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(other.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(other.locator("html")).toHaveAttribute("data-highlight", "lime");
+  await expect(other.locator("html")).toHaveAttribute("data-highlight", "pink");
   await other.close();
 
   await page.goBack();
@@ -237,11 +244,11 @@ test("appearance is saved for every browser, by keyboard only", async ({
 test("a choice that can't be saved is undone and explained", async ({ signedIn: page, server }) => {
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("link", { name: "Appearance" }).click();
-  await expect(page.getByRole("radio", { name: "Yellow" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Lime" })).toBeChecked();
   await server.stop();
   await page.getByText("Pink", { exact: true }).click();
   await expect(page.getByText("Can't reach gwhipper.")).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Yellow" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Lime" })).toBeChecked();
 });
 
 for (const theme of ["dark", "light"]) {
@@ -277,4 +284,36 @@ test("one drive fills the page, and no drives says what to do", async ({ page })
   } finally {
     await server.cleanUp();
   }
+});
+
+test("a wave goes round the disc while it is read and looked up", async ({ signedIn: page, server }) => {
+  await page.request.post(`${server.url}/api/simulation/SIM0001/one_match`);
+  const loaded = async () => {
+    const drives = await (await page.request.get(`${server.url}/api/drives`)).json();
+    return drives.find((drive: { disc: { lookup: string } | null }) => drive.disc?.lookup === "found");
+  };
+  await expect.poll(loaded).toBeTruthy();
+  const ready = { ...(await loaded()), needs_setup: false };
+  const shown = [
+    { ...ready, id: "a", name: "Reading", state: "reading", disc: null },
+    { ...ready, id: "b", name: "Looking", disc: { ...ready.disc, lookup: "looking", releases: [] } },
+    { ...ready, id: "c", name: "Ready" },
+  ];
+  await page.route("**/api/events", (route) => {
+    const body = `retry: 60000\nevent: update\ndata: ${JSON.stringify({ drives: shown, failed_rips: [], pending_rips: [] })}\n\n`;
+    return route.fulfill({ contentType: "text/event-stream", body });
+  });
+  const moving = (name: string) =>
+    page.getByRole("article", { name }).locator(".wave").evaluateAll((parts) => {
+      return parts.filter((part) => part.getAnimations().length > 0).length;
+    });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.reload();
+  await expect(page.getByRole("article", { name: "Ready" })).toBeVisible();
+  expect([await moving("Reading"), await moving("Looking"), await moving("Ready")]).toEqual([12, 12, 0]);
+  await expectAccessible(page, "discs being read");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.getByRole("article", { name: "Reading" }).locator(".wave")).toHaveCount(12);
+  expect([await moving("Reading"), await moving("Looking")]).toEqual([0, 0]);
 });

@@ -8,6 +8,7 @@ import { useFocusOnError } from "./Field";
 import { Icon, type IconName } from "./Icon";
 import { Introduction } from "./Introduction";
 import { fromDraft, RETRIES_ERROR, RipFields, toDraft } from "./RipFields";
+import { LiveOutput } from "./OutputText";
 import { usePlayer } from "./usePlayer";
 import { useSettings } from "./useSettings";
 import {
@@ -151,10 +152,15 @@ export function ReleaseDialog({
         {changedOptions && <p>The rip options you changed are kept for this rip.</p>}
         {notice}
         <div className="actions foot">
-          <button type="submit" className="primary" disabled={busy}>
-            {chosen && drive.disc?.already_have[chosen.id] ? "Rip anyway" : "Rip this release"}
+          {/* Pressing them too early still works: it says what is missing and goes there. */}
+          <button type="submit" className="primary" disabled={busy} aria-disabled={!chosen}>
+            {!chosen
+              ? "Choose a release first"
+              : drive.disc?.already_have[chosen.id]
+                ? "Rip anyway"
+                : "Rip this release"}
           </button>
-          <button type="button" onClick={() => withChoice(onOptions)}>
+          <button type="button" aria-disabled={!chosen} onClick={() => withChoice(onOptions)}>
             Rip options
           </button>
           <button type="button" onClick={onClose}>
@@ -206,6 +212,9 @@ export function ReleaseChoice({
           <span className="quiet">{releaseFacts(release)}</span>
           <Fact name="Label" value={release.labels.join(", ")} />
           <Fact name="Catalog number" value={release.catalog_numbers.join(", ")} />
+          {release.disc_total > 1 && (
+            <Fact name="Disc" value={`${release.disc_number} of ${release.disc_total}`} />
+          )}
           <Fact name="Barcode" value={release.barcode}>
             {same && (
               <strong className="same">
@@ -478,16 +487,18 @@ export function TracksDialog({
   onClose: () => void;
 }) {
   const finished = isDone(rip);
+  // Someone who is watching a rip keeps its output when it ends.
+  const [watching] = useState(rip.state === "ripping");
   const summary =
     rip.state === "ripping"
-      ? "Whether tracks are accurate is checked at the end."
+      ? "Whether tracks are accurate is checked at the end. You can listen to them after that."
       : finished
         ? `Rip finished. ${outcomeWords(rip.tracks)}.${
             rip.state === "pending" ? " It waits under Pending until every track has its names." : ""
           }`
         : `${reasonWords(rip)}.`;
   return (
-    <Dialog title={`Tracks in ${name}`} wide onClose={onClose}>
+    <Dialog title={watching ? `Rip progress in ${name}` : `Tracks in ${name}`} wide onClose={onClose}>
       <Album
         releaseId={rip.release_id}
         title={rip.title}
@@ -507,6 +518,7 @@ export function TracksDialog({
         </Introduction>
       )}
       <Tracks rip={rip} />
+      {watching && <LiveOutput rip={rip} />}
       <div className="actions foot">
         <button type="button" className="primary" onClick={onClose}>
           Close

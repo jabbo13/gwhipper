@@ -41,7 +41,10 @@ class Progress:
         self.is_cdr = False
         self.no_details = False
         self.reads_differ = False
-        self.messages: deque[str] = deque(maxlen=60)
+        self.messages: deque[str] = deque(maxlen=500)
+        self.now = (
+            ""  # the line that whipper keeps rewriting, such as "Reading ... 40 %"
+        )
         self._rest = {"out": "", "log": ""}
 
     def feed(self, stream: str, text: str) -> None:
@@ -53,6 +56,8 @@ class Progress:
                 self._line(stream, line)
 
     def _line(self, stream: str, line: str) -> None:
+        is_progress = _ONLY_PROGRESS.search(line)
+        self.now = line[:500] if is_progress else ""
         if stream == "out" and (found := _READING.match(line)):
             action, number, attempt, percent = found.groups()
             if int(number) == self.current:
@@ -60,7 +65,7 @@ class Progress:
                 done = _ONE_READ * int(percent) / 100
                 self.fraction = done + (_ONE_READ if action == "Verifying" else 0)
             return
-        if _ONLY_PROGRESS.search(line):
+        if is_progress:
             return
         self.messages.append(line[:500])
         if stream == "out":

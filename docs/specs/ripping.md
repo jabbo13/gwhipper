@@ -28,6 +28,20 @@ Decisions from the milestone 4 interview and the approved sketches.
   to, and 2 GB of free space.
 - **CD-R:** gwhipper asks before ripping one. A setting skips the question.
 
+## Analyzing a drive
+
+- After someone saves a new drive's read offset, a second window asks for "a relatively popular CD
+  that has a good chance of being in the AccurateRip database", as whipper's guide does, and
+  runs `whipper drive analyze` with it. It finds out whether whipper can defeat the
+  drive's audio cache.
+- "Do this later" is possible, and a drive that was never analyzed can still rip. Its settings say "Not analyzed yet",
+  and can start the analysis at any time.
+- While that window waits for a CD, automatic ripping leaves the CD alone.
+- The analysis goes on if the window is closed. The drive can't rip or eject until it ends.
+- The answer is kept with the drive and written in the log of every rip, as "Defeat audio cache".
+  It doesn't change how whipper rips.
+- If the analysis fails, the last answer is kept and an alert is sent.
+
 ## Settings
 
 | Setting | Usual | Choices |
@@ -42,6 +56,9 @@ Decisions from the milestone 4 interview and the approved sketches.
 - With "Keep going", a rip that skipped a track still counts as failed.
 - gwhipper ejects the disc itself. whipper's own "failure" choice doesn't eject
   after an unreadable track.
+
+- A card has "Eject" whenever a disc is in, except while it is read, looked up or ripped. It works before a drive is set up, too. gwhipper only opens trays: most slim drives
+  can only be closed by hand.
 
 ## During a rip
 
@@ -91,6 +108,16 @@ Decisions from the milestone 4 interview and the approved sketches.
   CD-R, the library may already have the album, and a disc can't be used (can't be read or looked up, or isn't an audio CD).
 - No alert for a canceled rip or for a disc that is ready.
 - An alert that can't be sent never affects the rip.
+
+## Following a rip
+
+- During a rip, the card's button is "See rip progress". Afterwards it is "Show tracks".
+- That window also has whipper's output, folded away at first: the last 500 lines, exactly as whipper
+  printed them. The percentage that whipper keeps rewriting is one line of its own.
+- It is fetched once a second, only while it is unfolded. It follows the newest line until someone
+  scrolls up. Screen readers can read it, but it isn't announced.
+- Names in it come from MusicBrainz, so it is only ever shown as plain text.
+- gwhipper keeps the last 60 lines of a rip that has ended, next to whipper's log.
 
 ## Listening
 

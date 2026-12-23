@@ -99,6 +99,7 @@ class DriveMonitor:
                     state=now.state if now else DriveState.NOT_CONNECTED,
                     settings=drive.settings,
                     saved=True,
+                    defeats_cache=drive.defeats_cache,
                 )
             )
         for drive_id, new in sorted(connected.items(), key=lambda d: _by_port(d[1])):

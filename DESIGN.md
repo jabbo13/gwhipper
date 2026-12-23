@@ -118,8 +118,8 @@ components:
     rounded: "{rounded.card}"
     padding: "{spacing.card-padding}"
   drive-card-needs-someone:
-    backgroundColor: "{colors.hot-yellow}"
-    textColor: "{colors.on-hot-yellow}"
+    backgroundColor: "{colors.hot-lime}"
+    textColor: "{colors.on-hot-lime}"
     rounded: "{rounded.card}"
     padding: "{spacing.card-padding}"
   drive-card-fault:
@@ -197,9 +197,9 @@ same in both themes.
 
 | Choice | Card | Text | Ring | Disc |
 |---|---|---|---|---|
-| **Yellow** (default) | #ffd54a | #2b2000 | #a07c0c | #ffedb0 |
+| **Yellow** | #ffd54a | #2b2000 | #a07c0c | #ffedb0 |
 | **Orange** | #ffac7d | #2f1007 | #b45322 | #ffd9c4 |
-| **Lime** | #c5e65c | #1b2600 | #66800f | #e7f6b9 |
+| **Lime** (default) | #c5e65c | #1b2600 | #66800f | #e7f6b9 |
 | **Mint** | #72dfc0 | #04291f | #1c7d63 | #c9f5e8 |
 | **Pink** | #ff9dbb | #36071a | #b83c66 | #ffd9e5 |
 
@@ -232,7 +232,10 @@ same in both themes.
 Never use it for a button, a link, decoration or good news. The only other place it
 appears is Settings, where the color is chosen and previewed.
 
-**The Set Choice Rule.** Yellow is the default. Orange, lime, mint and pink are the options.
+**The Left for Later Rule.** A drive that nobody has set up looks idle and isn't counted, because
+people may use their other drives first. Its card says "Needs setup" and has a "Set up" button.
+
+**The Set Choice Rule.** Lime is the default. Yellow, orange, mint and pink are the options.
 There is no free color picker, so that text always stays readable. A new option needs
 all four colors and must pass the readability tests in both themes.
 
@@ -324,7 +327,8 @@ Plain and easy to press, at least 2.75rem high.
   has an icon when it is the only one.
 - **Deletes something:** a 2px red border, and words that say what is deleted.
 - **States:** the background shifts slightly under the pointer. A button that is waiting is
-  faded to 60%. Keyboard focus is a 3px outline, 2px away from the button. The focus
+  faded to 60%. So is a button that needs a choice first, and its words say so: "Choose a release
+  first". Pressing it goes to the choice. Keyboard focus is a 3px outline, 2px away from the button. The focus
   outline is the same for everything that can be used.
 
 ### Drive cards
@@ -333,14 +337,17 @@ The drive's name is at the top left, with its location or model below it, whatev
 Then the disc, the status, the album and the buttons. The buttons are always at the bottom: at most one main
 button, with one or two quiet ones below it. Long names end in "…" on the card. "Show
 tracks" has them in full. After a rip, the last line says what the drive is doing now, such as
-"Tray open" or "Disc still in". "Tray open" is bold, with the eject symbol. The cover stays. Folders
+"Tray open" or "Disc still in". "Tray open" is bold, with a small drawing of an open
+tray. The eject symbol is only for the
+"Eject" button, at the right end of the main button's row. Without a main button, it has its word too. The cover stays. Folders
 never go on a card. They open in a dialog, so that cards stay short.
 
 | Look | When | How it differs |
 |---|---|---|
-| Idle | Nothing is needed or happening, or a rip has finished | Plum card, no outline |
+| Idle | Nothing is needed or happening, or nobody has set the drive up yet | Plum card, no outline |
 | Working | Reading a disc, looking it up or ripping it | Violet card, brighter than the plum of an idle one. It turns back to plum when the work ends |
-| Needs someone | Setup, choosing a release, a disc that can't be looked up, a CD-R, an album that may already be in the library, a failed or interrupted rip, or "Not an audio CD" | The whole card is the highlight color. In the light theme it also has a dark outline |
+| Finished | A rip has finished, until its card is cleared or another disc goes in | Slightly lighter plum card with a lilac outline, a soft lilac glow behind the disc (never behind words) and a check mark on it. A ripple goes out from the ring twice, then it stays still. Quieter than the highlight, and never in its color |
+| Needs someone | Choosing a release, a disc that can't be looked up, a CD-R, an album that may already be in the library, a failed or interrupted rip, or "Not an audio CD" | The whole card is the highlight color. In the light theme it also has a dark outline |
 | Fault | "Can't open" | Normal card with a red outline, ring, icon and status |
 | Not connected | "Not connected" | Page color, dashed outline and dashed ring |
 
@@ -352,8 +359,9 @@ outline, because a bright color alone doesn't stand out enough on a pale page.
 The picture that makes gwhipper recognizable: a ring, a disc and a hub in the middle.
 
 - **Disc ready:** a filled disc with two streaks of light.
-- **Reading disc:** a filled disc, and a ring in four parts that turns once every 2.4 seconds. It
-  stays still for people who have asked their device for less motion.
+- **Reading disc, and looking it up on MusicBrainz:** a filled disc, and a ring in twelve parts. A wave
+  of light goes round it every 1.8 seconds. It stays still for people who have asked their device for
+  less motion.
 - **No disc:** an empty disc.
 - **Someone must decide about the disc:** a question mark replaces the hub.
 - **Known release:** its cover fills the disc.

@@ -26,6 +26,7 @@ dist/
 test-results/
 playwright-report/
 .data/
+/config/
 /music/
 /rips/
 /compose.yaml

@@ -71,6 +71,7 @@ MIGRATIONS = [
         log TEXT NOT NULL
     ) STRICT;
     """,
+    "ALTER TABLE drives ADD COLUMN defeats_cache INTEGER",
 ]
 
 

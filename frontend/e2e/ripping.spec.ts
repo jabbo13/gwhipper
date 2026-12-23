@@ -43,6 +43,8 @@ test("one press rips a disc, and nothing moves", async ({ signedIn: page, server
   await press(page, "Rip");
   await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 15_000 });
   await expect(card(page).getByText(/^All \d+ tracks accurate$/)).toBeVisible();
+  await expect(card(page)).toHaveClass(/finished/);
+  await expect(card(page).locator(".badge")).toHaveCount(1);
   await expect(page.getByTestId("announcements")).toContainText("Drive 1: Rip finished.");
   expect(await places(page), "finished").toEqual(before);
   await expectAccessible(page, "finished");
@@ -61,6 +63,28 @@ test("one press rips a disc, and nothing moves", async ({ signedIn: page, server
   await page.keyboard.press("Escape");
   await press(page, "Clear");
   await expect(card(page).getByText("Rip finished")).toHaveCount(0);
+  await expect(card(page)).not.toHaveClass(/finished/);
+});
+
+test("whipper's output can be followed during a rip", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "one_match");
+  await press(page, "Rip");
+  await press(page, "See rip progress");
+  const dialog = page.getByRole("dialog", { name: "Rip progress in Drive 1" });
+  await dialog.getByText("whipper's output").focus();
+  await page.keyboard.press("Enter");
+  const output = dialog.getByRole("region", { name: "whipper's output" });
+  await expect(output).toContainText("ripping track 1 of");
+  await expectAccessible(page, "whipper's output");
+  const left = () => output.evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight);
+  // It stays there once the rip has ended, at its newest line.
+  await expect(dialog.getByText("whipper is done.")).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByText(/^Rip finished/)).toBeVisible();
+  await expect.poll(left).toBeLessThan(8);
+  await page.keyboard.press("Escape");
+  await press(page, "Show tracks");
+  await expect(page.getByRole("dialog", { name: "Tracks in Drive 1" })).toBeVisible();
 });
 
 test("a card shows the tray after a rip", async ({ signedIn: page, server }) => {
@@ -84,6 +108,28 @@ test("a card shows the tray after a rip", async ({ signedIn: page, server }) => 
     await pretend(page, server, 1, "close");
     await expect(card(page).getByText(/^No disc/)).toBeVisible();
   }
+});
+
+test("a disc can be ejected instead of ripped", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  const eject = card(page).getByRole("button", { name: "Eject for Drive 1" });
+  await expect(eject).toHaveCount(0);
+  await pretend(page, server, 1, "several");
+  await expect(card(page).getByText("Which release?")).toBeVisible();
+  await expectAccessible(page, "eject on a highlighted card");
+  await eject.focus();
+  await page.keyboard.press("Enter");
+  await expect(card(page).getByText("Tray open")).toBeVisible();
+  await expect(eject).toHaveCount(0);
+  await expect(card(page)).toBeFocused();
+
+  await pretend(page, server, 1, "insert-data");
+  await expect(card(page).getByText("Not an audio CD")).toBeVisible();
+  await page.route("**/eject", (route) =>
+    route.fulfill({ status: 409, json: { detail: "cant_eject" } }),
+  );
+  await eject.click();
+  await expect(page.getByRole("dialog").getByText("The drive didn't open.")).toBeVisible();
 });
 
 test("listening to finished and failed rips", async ({ signedIn: page, server }) => {
@@ -154,7 +200,7 @@ test("the track list always shows which track is being ripped", async ({
       JSON.stringify({ drives: [{ ...drives[0], rip: now }, drives[1]], failed_rips: [] }),
     );
     await page.reload();
-    await press(page, "Show tracks");
+    await press(page, "See rip progress");
   };
   // Every page shows that a rip is running.
   await show(["ripping"], 1);
@@ -205,9 +251,11 @@ test("choosing a release, by keyboard only", async ({ signedIn: page, server }) 
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("radio")).toHaveCount(3);
   await expect(dialog.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Rip this release" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Rip options" })).toBeDisabled();
   await expectAccessible(page, "releases");
 
-  await dialog.getByRole("button", { name: "Rip this release" }).focus();
+  await dialog.getByRole("button", { name: "Choose a release first" }).focus();
   await page.keyboard.press("Enter");
   await expect(dialog.getByText("Choose a release first.")).toBeVisible();
   await expect(dialog.getByRole("radio").first()).toBeFocused();
@@ -219,6 +267,28 @@ test("choosing a release, by keyboard only", async ({ signedIn: page, server }) 
   await expect(dialog).toBeHidden();
   await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 15_000 });
   await expect(card(page).getByText(/doesn't match$/)).toBeVisible();
+});
+
+test("a release with several discs says which one this is", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "several");
+  await expect(card(page).getByText("Which release?")).toBeVisible();
+  const drives = await page.evaluate(() => fetch("/api/drives").then((reply) => reply.json()));
+  for (const drive of drives) {
+    const release = drive.disc?.releases[1];
+    if (release) Object.assign(release, { disc_number: 1, disc_total: 2 });
+  }
+  await page.route("**/api/events", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: `event: update\ndata: ${JSON.stringify({ drives, failed_rips: [], pending_rips: [] })}\n\n`,
+    }),
+  );
+  await page.reload();
+  await press(page, "Choose release");
+  const releases = page.getByRole("dialog").getByRole("listitem");
+  await expect(releases.nth(1)).toContainText("1 of 2");
+  await expect(releases.nth(0)).not.toContainText(" of ");
 });
 
 test("changing your mind about the release keeps the rip options", async ({

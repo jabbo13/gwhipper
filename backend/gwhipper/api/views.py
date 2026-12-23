@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict
 from gwhipper.drives.model import DriveState, DriveType, DriveView
 from gwhipper.metadata.model import Details, Release
 from gwhipper.rips.choosing import ChosenBy, Doubt
-from gwhipper.rips.manager import Disc, Lookup, RipManager
+from gwhipper.rips.manager import Analysis, Disc, Lookup, RipManager
 from gwhipper.rips.model import Reason, Rip, RipState, Track
 from gwhipper.settings import RipOptions
 
@@ -134,6 +134,8 @@ class DriveOut(BaseModel):
     location: str
     type: DriveType | None
     read_offset: int | None
+    defeats_cache: bool | None
+    analysis: Analysis | None
     disc: DiscOut | None
     rip: RipOut | None
 
@@ -155,6 +157,8 @@ class DriveOut(BaseModel):
             location=drive.settings.location,
             type=drive.settings.type,
             read_offset=drive.settings.read_offset,
+            defeats_cache=drive.defeats_cache,
+            analysis=slot.analysis if slot else None,
             disc=DiscOut.of(slot.disc) if slot and slot.disc else None,
             rip=RipOut.of(slot.rip, manager) if slot and slot.rip else None,
         )

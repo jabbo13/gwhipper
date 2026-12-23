@@ -1,10 +1,12 @@
+import configparser
 import time
 
 import pytest
 
 from gwhipper.rips.model import TrackState
 from gwhipper.settings import CoverArt, RipOptions
-from gwhipper.whipper.command import Order, arguments, write_settings
+from gwhipper.whipper.analysis import read_result
+from gwhipper.whipper.command import Analyzed, Order, arguments, write_settings
 from gwhipper.whipper.log import read_log
 from gwhipper.whipper.output import Progress
 
@@ -55,7 +57,39 @@ def test_whippers_settings_file(tmp_path):
     for choice in (True, False):
         write_settings(tmp_path, order(windows_names=choice))
         text = (tmp_path / "whipper" / "whipper.conf").read_text()
-        assert text == f"[main]\npath_filter_vfat = {choice}\n"
+        assert text == f"[main]\npath_filter_vfat = {choice}\n\n"
+
+
+def test_whipper_is_told_about_the_audio_cache(tmp_path):
+    for answer in (True, False):
+        drive = Analyzed("ACME ", "100% CD", " 1.0", answer)
+        write_settings(tmp_path, order(drive=drive))
+        parser = configparser.ConfigParser(inline_comment_prefixes=";")
+        parser.read(tmp_path / "whipper" / "whipper.conf")
+        found = dict(parser["drive:gwhipper"])
+        assert found == {
+            "vendor": "ACME",
+            "model": "100% CD",
+            "release": "1.0",
+            "defeats_cache": str(answer),
+        }
+
+
+def test_reading_what_an_analysis_found(tmp_path):
+    assert read_result(tmp_path) is None
+    file = tmp_path / "whipper" / "whipper.conf"
+    file.parent.mkdir()
+    # In the form that whipper saves it.
+    drive = "[drive:ACME%3A100%25]\nvendor = ACME\nmodel = 100%\nrelease = 1\n"
+    for text, result in (
+        (drive, None),
+        (drive + "defeats_cache = True\n", True),
+        (drive + "defeats_cache = False\n", False),
+        (drive + "defeats_cache = perhaps\n", None),
+        ("nonsense", None),
+    ):
+        file.write_text(text)
+        assert read_result(tmp_path) is result
 
 
 # Messages in the exact form that whipper prints them.
@@ -94,11 +128,20 @@ def test_problems():
     assert len(progress.messages) == 3
 
 
+def test_the_line_that_whipper_keeps_rewriting():
+    progress = Progress()
+    progress.feed("out", "Reading track 1 of 2 (1 of 9) ...  40 %\r")
+    assert progress.now == "Reading track 1 of 2 (1 of 9) ...  40 %"
+    assert not progress.messages
+    progress.feed("log", "INFO:x:CRCs match for track 1\n")
+    assert progress.now == "" and len(progress.messages) == 1
+
+
 def test_messages_cant_grow_without_end():
     progress = Progress()
-    for _ in range(100):
+    for _ in range(600):
         progress.feed("log", "x" * 5000 + "\n")
-    assert len(progress.messages) == 60 and len(progress.messages[0]) == 500
+    assert len(progress.messages) == 500 and len(progress.messages[0]) == 500
 
 
 @pytest.mark.parametrize(

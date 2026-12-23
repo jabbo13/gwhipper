@@ -1,5 +1,6 @@
 """The options that a rip gives to whipper."""
 
+import configparser
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -9,6 +10,16 @@ from gwhipper.settings import CoverArt, RipOptions
 # whipper picks a matching release by itself unless it's told which one. This
 # matches none of them, which leaves the disc unknown.
 _NO_RELEASE = "none"
+
+
+@dataclass(frozen=True)
+class Analyzed:
+    """A drive as whipper recognizes it, and what its analysis found."""
+
+    vendor: str
+    model: str
+    release: str  # whipper's word for the firmware's revision
+    defeats_cache: bool
 
 
 @dataclass(frozen=True)
@@ -22,6 +33,7 @@ class Order:
     allow_cdr: bool
     files: str = "%t. %n"  # the pattern for the names of the music files
     windows_names: bool = True
+    drive: Analyzed | None = None  # None if it was never analyzed
 
 
 def arguments(order: Order) -> list[str]:
@@ -49,6 +61,16 @@ def write_settings(folder: Path, order: Order) -> None:
     """whipper has no option for this, only its settings file."""
     place = folder / "whipper"
     place.mkdir(parents=True, exist_ok=True)
-    (place / "whipper.conf").write_text(
-        f"[main]\npath_filter_vfat = {order.windows_names}\n", encoding="utf-8"
-    )
+    settings = configparser.ConfigParser()
+    settings["main"] = {"path_filter_vfat": str(order.windows_names)}
+    if order.drive:
+        # whipper only writes this in its log. It doesn't rip any differently.
+        found = {
+            "vendor": order.drive.vendor.strip(),
+            "model": order.drive.model.strip(),
+            "release": order.drive.release.strip(),
+            "defeats_cache": str(order.drive.defeats_cache),
+        }
+        settings["drive:gwhipper"] = {k: v.replace("%", "%%") for k, v in found.items()}
+    with (place / "whipper.conf").open("w", encoding="utf-8") as file:
+        settings.write(file)

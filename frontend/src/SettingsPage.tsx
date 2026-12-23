@@ -12,7 +12,7 @@ import {
   type Status,
 } from "./api";
 import { Choices, Switch } from "./Choices";
-import { countries } from "./countries";
+import { likelyCountries, otherCountries } from "./countries";
 import { Disc } from "./Disc";
 import { Field, PageHeading, useFocusOnError } from "./Field";
 import { Icon } from "./Icon";
@@ -148,7 +148,13 @@ function AutomaticSettings() {
           onChange={(event) => store({ country: event.target.value })}
         >
           <option value="">No preference</option>
-          {countries.map(([code, name]) => (
+          {likelyCountries.map(([code, name]) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+          <hr />
+          {otherCountries.map(([code, name]) => (
             <option key={code} value={code}>
               {name}
             </option>
