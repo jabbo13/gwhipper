@@ -11,6 +11,9 @@ const stateIcons: Partial<Record<DriveState, IconName>> = {
 const SHINES: DriveState[] = ["disc_ready", "reading"];
 /** Between two tracks, as a share of the whole ring. */
 const GAP = 1.1;
+/** Parts of the ring while the number of tracks isn't known, and seconds for a wave to go round. */
+const WAVE_PARTS = 12;
+const WAVE_SECONDS = 1.8;
 
 const segmentLooks: Record<TrackState, string> = {
   waiting: "",
@@ -29,11 +32,14 @@ export function Disc({
   tracks,
   releaseId = null,
   icon: chosenIcon,
+  busy = false,
 }: {
   state: DriveState;
   tracks?: Track[] | undefined;
   releaseId?: string | null;
   icon?: IconName | undefined;
+  /** Whether the disc is being read or looked up. A wave then goes round the ring. */
+  busy?: boolean;
 }) {
   const icon = chosenIcon ?? (tracks ? undefined : stateIcons[state]);
   const look = tracks ? "ripped" : chosenIcon ? "asking" : state;
@@ -42,6 +48,8 @@ export function Disc({
       <svg viewBox="0 0 120 120">
         {tracks ? (
           <Segments tracks={tracks} />
+        ) : busy ? (
+          <Wave />
         ) : (
           <circle className="ring" cx="60" cy="60" r="55" pathLength="100" />
         )}
@@ -58,6 +66,24 @@ export function Disc({
       {icon && <Icon name={icon} />}
     </div>
   );
+}
+
+function Wave() {
+  return Array.from({ length: WAVE_PARTS }, (_, n) => (
+    <circle
+      key={n}
+      className="wave"
+      cx="60"
+      cy="60"
+      r="55"
+      pathLength="100"
+      strokeDasharray={`${100 / WAVE_PARTS - GAP} 100`}
+      strokeDashoffset={(-100 * n) / WAVE_PARTS}
+      transform="rotate(-90 60 60)"
+      // Negative, so that the wave is complete from the start.
+      style={{ animationDelay: `${(n / WAVE_PARTS - 1) * WAVE_SECONDS}s` }}
+    />
+  ));
 }
 
 function Segments({ tracks }: { tracks: Track[] }) {

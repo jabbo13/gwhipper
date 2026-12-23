@@ -185,6 +185,10 @@ button[aria-disabled="true"] {
   cursor: progress;
   opacity: 0.6;
 }
+/* These wait for a choice, not for gwhipper. */
+.foot button[aria-disabled="true"] {
+  cursor: default;
+}
 button.link {
   min-height: 0;
   padding: 0;
@@ -806,14 +810,28 @@ button.calm {
 .disc-not_connected .ring {
   stroke-dasharray: 3 2;
 }
-.disc-reading .ring {
+.wave {
+  fill: none;
   stroke: var(--accent);
-  stroke-dasharray: 22 3;
-  transform-origin: center;
+  stroke-width: 8;
+}
+.needs-you .wave {
+  stroke: var(--on-hot);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .disc-reading .ring {
-    animation: turn 2.4s linear infinite;
+  /* Its length is also in Disc.tsx. */
+  .wave {
+    animation: wave 1.8s ease-in-out infinite;
+  }
+  @keyframes wave {
+    0%,
+    60%,
+    100% {
+      opacity: 0.25;
+    }
+    20% {
+      opacity: 1;
+    }
   }
   @keyframes turn {
     to {

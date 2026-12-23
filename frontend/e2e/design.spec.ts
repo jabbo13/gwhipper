@@ -278,3 +278,35 @@ test("one drive fills the page, and no drives says what to do", async ({ page })
     await server.cleanUp();
   }
 });
+
+test("a wave goes round the disc while it is read and looked up", async ({ signedIn: page, server }) => {
+  await page.request.post(`${server.url}/api/simulation/SIM0001/one_match`);
+  const loaded = async () => {
+    const drives = await (await page.request.get(`${server.url}/api/drives`)).json();
+    return drives.find((drive: { disc: { lookup: string } | null }) => drive.disc?.lookup === "found");
+  };
+  await expect.poll(loaded).toBeTruthy();
+  const ready = { ...(await loaded()), needs_setup: false };
+  const shown = [
+    { ...ready, id: "a", name: "Reading", state: "reading", disc: null },
+    { ...ready, id: "b", name: "Looking", disc: { ...ready.disc, lookup: "looking", releases: [] } },
+    { ...ready, id: "c", name: "Ready" },
+  ];
+  await page.route("**/api/events", (route) => {
+    const body = `retry: 60000\nevent: update\ndata: ${JSON.stringify({ drives: shown, failed_rips: [], pending_rips: [] })}\n\n`;
+    return route.fulfill({ contentType: "text/event-stream", body });
+  });
+  const moving = (name: string) =>
+    page.getByRole("article", { name }).locator(".wave").evaluateAll((parts) => {
+      return parts.filter((part) => part.getAnimations().length > 0).length;
+    });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.reload();
+  await expect(page.getByRole("article", { name: "Ready" })).toBeVisible();
+  expect([await moving("Reading"), await moving("Looking"), await moving("Ready")]).toEqual([12, 12, 0]);
+  await expectAccessible(page, "discs being read");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.getByRole("article", { name: "Reading" }).locator(".wave")).toHaveCount(12);
+  expect([await moving("Reading"), await moving("Looking")]).toEqual([0, 0]);
+});

@@ -324,7 +324,8 @@ Plain and easy to press, at least 2.75rem high.
   has an icon when it is the only one.
 - **Deletes something:** a 2px red border, and words that say what is deleted.
 - **States:** the background shifts slightly under the pointer. A button that is waiting is
-  faded to 60%. Keyboard focus is a 3px outline, 2px away from the button. The focus
+  faded to 60%. So is a button that needs a choice first, and its words say so: "Choose a release
+  first". Pressing it goes to the choice. Keyboard focus is a 3px outline, 2px away from the button. The focus
   outline is the same for everything that can be used.
 
 ### Drive cards
@@ -352,8 +353,9 @@ outline, because a bright color alone doesn't stand out enough on a pale page.
 The picture that makes gwhipper recognizable: a ring, a disc and a hub in the middle.
 
 - **Disc ready:** a filled disc with two streaks of light.
-- **Reading disc:** a filled disc, and a ring in four parts that turns once every 2.4 seconds. It
-  stays still for people who have asked their device for less motion.
+- **Reading disc, and looking it up on MusicBrainz:** a filled disc, and a ring in twelve parts. A wave
+  of light goes round it every 1.8 seconds. It stays still for people who have asked their device for
+  less motion.
 - **No disc:** an empty disc.
 - **Someone must decide about the disc:** a question mark replaces the hub.
 - **Known release:** its cover fills the disc.

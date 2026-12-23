@@ -151,6 +151,7 @@ export function DriveCard({
           tracks={rip ? shownTracks(rip) : undefined}
           releaseId={releaseId}
           icon={asking ? "question" : undefined}
+          busy={!rip && isWorking(drive)}
         />
         <div className="card-text">
           <div className="card-state">

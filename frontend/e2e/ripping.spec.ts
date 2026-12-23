@@ -205,9 +205,11 @@ test("choosing a release, by keyboard only", async ({ signedIn: page, server }) 
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("radio")).toHaveCount(3);
   await expect(dialog.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Rip this release" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Rip options" })).toBeDisabled();
   await expectAccessible(page, "releases");
 
-  await dialog.getByRole("button", { name: "Rip this release" }).focus();
+  await dialog.getByRole("button", { name: "Choose a release first" }).focus();
   await page.keyboard.press("Enter");
   await expect(dialog.getByText("Choose a release first.")).toBeVisible();
   await expect(dialog.getByRole("radio").first()).toBeFocused();
@@ -219,6 +221,28 @@ test("choosing a release, by keyboard only", async ({ signedIn: page, server }) 
   await expect(dialog).toBeHidden();
   await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 15_000 });
   await expect(card(page).getByText(/doesn't match$/)).toBeVisible();
+});
+
+test("a release with several discs says which one this is", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "several");
+  await expect(card(page).getByText("Which release?")).toBeVisible();
+  const drives = await page.evaluate(() => fetch("/api/drives").then((reply) => reply.json()));
+  for (const drive of drives) {
+    const release = drive.disc?.releases[1];
+    if (release) Object.assign(release, { disc_number: 1, disc_total: 2 });
+  }
+  await page.route("**/api/events", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: `event: update\ndata: ${JSON.stringify({ drives, failed_rips: [], pending_rips: [] })}\n\n`,
+    }),
+  );
+  await page.reload();
+  await press(page, "Choose release");
+  const releases = page.getByRole("dialog").getByRole("listitem");
+  await expect(releases.nth(1)).toContainText("1 of 2");
+  await expect(releases.nth(0)).not.toContainText(" of ");
 });
 
 test("changing your mind about the release keeps the rip options", async ({

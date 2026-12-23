@@ -151,10 +151,15 @@ export function ReleaseDialog({
         {changedOptions && <p>The rip options you changed are kept for this rip.</p>}
         {notice}
         <div className="actions foot">
-          <button type="submit" className="primary" disabled={busy}>
-            {chosen && drive.disc?.already_have[chosen.id] ? "Rip anyway" : "Rip this release"}
+          {/* Pressing them too early still works: it says what is missing and goes there. */}
+          <button type="submit" className="primary" disabled={busy} aria-disabled={!chosen}>
+            {!chosen
+              ? "Choose a release first"
+              : drive.disc?.already_have[chosen.id]
+                ? "Rip anyway"
+                : "Rip this release"}
           </button>
-          <button type="button" onClick={() => withChoice(onOptions)}>
+          <button type="button" aria-disabled={!chosen} onClick={() => withChoice(onOptions)}>
             Rip options
           </button>
           <button type="button" onClick={onClose}>
@@ -206,6 +211,9 @@ export function ReleaseChoice({
           <span className="quiet">{releaseFacts(release)}</span>
           <Fact name="Label" value={release.labels.join(", ")} />
           <Fact name="Catalog number" value={release.catalog_numbers.join(", ")} />
+          {release.disc_total > 1 && (
+            <Fact name="Disc" value={`${release.disc_number} of ${release.disc_total}`} />
+          )}
           <Fact name="Barcode" value={release.barcode}>
             {same && (
               <strong className="same">

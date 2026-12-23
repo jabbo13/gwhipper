@@ -156,9 +156,6 @@ export function FindDialog({
                     setError({});
                   }}
                 >
-                  {release.disc_total > 1 && (
-                    <Fact name="Disc" value={`${release.disc_number} of ${release.disc_total}`} />
-                  )}
                   {release.format && <Fact name="Format" value={release.format} />}
                   <Fact
                     name="Tracks"
@@ -192,11 +189,16 @@ export function FindDialog({
               type="button"
               className="primary"
               disabled={busy}
+              aria-disabled={!chosen}
               onClick={() => withChoice((release) => run(() => onRip(release, Boolean(found))))}
             >
-              {found ? "Rip anyway" : "Rip this release"}
+              {!chosen ? "Choose a release first" : found ? "Rip anyway" : "Rip this release"}
             </button>
-            <button type="button" onClick={() => withChoice(() => onOptions(search))}>
+            <button
+              type="button"
+              aria-disabled={!chosen}
+              onClick={() => withChoice(() => onOptions(search))}
+            >
               Rip options
             </button>
           </>
