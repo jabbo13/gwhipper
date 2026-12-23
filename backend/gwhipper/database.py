@@ -55,6 +55,11 @@ MIGRATIONS = [
     ALTER TABLE rips ADD COLUMN names TEXT;
     CREATE INDEX rips_by_disc ON rips (disc_id);
     """,
+    """
+    ALTER TABLE rips ADD COLUMN album TEXT;
+    UPDATE rips SET state = 'pending'
+        WHERE release_id IS NULL AND state IN ('finished', 'kept');
+    """,
 ]
 
 

@@ -58,6 +58,35 @@ export interface Disc {
   /** The folder in the library that may already hold a release, by its ID. */
   already_have: Record<string, string>;
   checking_library: boolean;
+  /** MusicBrainz's page for adding this disc's ID. */
+  attach_address: string;
+  /** What someone found or typed before whipper refused the CD-R. */
+  wanted: Release | null;
+}
+
+/** One disc of a release that a search found. */
+export interface Found extends Release {
+  track_count: number;
+  /** Whether it has as many tracks as the disc in the drive. */
+  fits: boolean;
+  format: string;
+}
+
+export interface SearchWords {
+  barcode: string;
+  artist: string;
+  album: string;
+}
+
+/** What someone typed about a CD that MusicBrainz doesn't recognize. */
+export interface Details {
+  album: string;
+  artist: string;
+  year: string;
+  disc_number: number;
+  disc_total: number;
+  various: boolean;
+  tracks: { title: string; artist: string }[];
 }
 
 export type Eject = "success" | "failure" | "always" | "never";
@@ -92,13 +121,14 @@ export type Reason =
   | "reads_differ"
   | "no_details"
   | "cant_move"
+  | "cant_name"
   | "whipper"
   | "unplugged"
   | "restarted";
 
 export interface Rip {
   id: number;
-  state: "ripping" | "finished" | "failed" | "interrupted";
+  state: "ripping" | "finished" | "pending" | "failed" | "interrupted";
   drive_name: string;
   disc_id: string;
   release_id: string | null;
@@ -109,6 +139,9 @@ export interface Rip {
   reason: Reason | null;
   messages: string[];
   has_files: boolean;
+  /** In seconds since 1970. */
+  ended_at: number | null;
+  details: Details | null;
   disc_in: string | null;
   current_track: number | null;
   attempt: number;
@@ -117,7 +150,9 @@ export interface Rip {
 
 export interface StartRip {
   release_id?: string;
-  unknown?: boolean;
+  /** Only for a release that was found by searching. */
+  disc_number?: number;
+  details?: Details;
   allow_cdr?: boolean;
   already_have?: boolean;
   options?: RipOptions;
@@ -186,7 +221,7 @@ export interface Folder {
   free_bytes: number;
 }
 
-export type Folders = Record<"library" | "failed" | "unknown", Folder>;
+export type Folders = Record<"library" | "failed" | "pending", Folder>;
 
 export type Theme = "dark" | "light" | "device";
 export type Highlight = "yellow" | "orange" | "lime" | "mint" | "pink";
@@ -214,6 +249,7 @@ export type SimulatedAction =
   | "offline"
   | "insert-again"
   | "insert-data"
+  | "add-to-musicbrainz"
   | "open"
   | "close"
   | "unplug"
@@ -224,6 +260,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly reason: string,
     readonly seconds: number | null = null,
+    /** The folder in the library that this is about. */
+    readonly folder: string | null = null,
   ) {
     super(reason);
   }
@@ -243,7 +281,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (!reply.ok) {
     const details = await reply.json().catch(() => ({}));
     const reason = typeof details.detail === "string" ? details.detail : "invalid";
-    throw new ApiError(reply.status, reason, details.seconds ?? null);
+    throw new ApiError(reply.status, reason, details.seconds ?? null, details.folder ?? null);
   }
   return reply.status === 204 ? (undefined as T) : reply.json();
 }
@@ -263,7 +301,12 @@ export const api = {
   orderDrives: (drives: string[]) => request<void>("PUT", "/drive-order", { drives }),
   startRip: (driveId: string, rip: StartRip) =>
     request<void>("POST", `/drives/${driveId}/rip`, rip),
-  lookUp: (driveId: string) => request<void>("POST", `/drives/${driveId}/look-up`),
+  lookUp: (driveId: string) => request<Pick<Disc, "lookup">>("POST", `/drives/${driveId}/look-up`),
+  search: (driveId: string, words: SearchWords) =>
+    request<{ releases: Found[]; more: boolean }>("POST", `/drives/${driveId}/search`, words),
+  saveDetails: (id: number, details: Details) =>
+    request<void>("PUT", `/rips/${id}/details`, details),
+  moveToLibrary: (id: number) => request<void>("POST", `/rips/${id}/to-library`),
   cancelRip: (id: number) => request<void>("POST", `/rips/${id}/cancel`),
   clearRip: (id: number) => request<void>("POST", `/rips/${id}/clear`),
   retryRip: (id: number, options: RipOptions) =>

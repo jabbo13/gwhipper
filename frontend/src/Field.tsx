@@ -50,8 +50,8 @@ export function PageHeading({ children, hidden }: { children: string; hidden?: b
 }
 
 /** Moves to the first box with a problem, once the page shows the problems. */
-export function useFocusOnError(errors: unknown) {
-  const form = useRef<HTMLFormElement>(null);
+export function useFocusOnError<T extends HTMLElement = HTMLFormElement>(errors: unknown) {
+  const form = useRef<T>(null);
   useEffect(() => {
     form.current
       ?.querySelector<HTMLElement>('input[aria-invalid="true"], [aria-invalid="true"] input')

@@ -16,12 +16,23 @@ import {
   RetryDialog,
   TracksDialog,
 } from "./RipDialogs";
+import {
+  AddDialog,
+  check,
+  type DetailsDraft,
+  DetailsDialog,
+  FindDialog,
+  OtherWays,
+  type Search,
+} from "./UnrecognizedDialogs";
 import { useSettings } from "./useSettings";
 import {
   alreadyHave,
   connectedWords,
   discSize,
   errorWords,
+  isUndecided,
+  missingNames,
   nameAmong,
   needsYou,
   waitingWords,
@@ -41,9 +52,14 @@ const chosenLook = (columns: number) => (columns < 3 ? "columns count-2" : "colu
 
 /** An open dialog. It belongs to the disc or rip that it was opened for. */
 interface Open {
-  action: CardAction;
+  action: CardAction | "add";
   drive: Drive;
   release?: Release | null;
+  /** What was searched for, found or typed so far. */
+  search?: Search | undefined;
+  details?: DetailsDraft | undefined;
+  /** Where "Back" leads. */
+  from?: "release" | "find" | "details" | undefined;
   /** Rip options set so far, for someone who goes back to the releases. */
   options?: RipOptions | undefined;
 }
@@ -75,9 +91,11 @@ export function Dashboard({
     const already_have = Boolean(drive.disc && alreadyHave(drive.disc));
     if (action === "rip") {
       void attempt(() => api.startRip(drive.id, { allow_cdr, already_have }));
-    } else if (action === "unknown") {
-      void attempt(() => api.startRip(drive.id, { unknown: true, allow_cdr }));
-    } else if (action === "look-up") void attempt(() => api.lookUp(drive.id));
+    } else if (action === "look-up") {
+      void attempt(async () => {
+        await api.lookUp(drive.id);
+      });
+    }
     else if (action === "clear" && rip) void attempt(() => api.clearRip(rip.id));
     else if (action === "keep" && rip) void attempt(() => api.keepRip(rip.id));
     else setOpen({ action, drive });
@@ -147,6 +165,17 @@ function CardDialog({
     }
     if (action === "retry") return <RetryDialog rip={rip} onClose={onClose} />;
     if (action === "delete") return <DeleteDialog rip={rip} onClose={onClose} />;
+    if (action === "details" && !isUndecided(rip) && missingNames(rip)) {
+      return (
+        <DetailsDialog
+          title={`Details for ${name}`}
+          count={rip.tracks.length}
+          rip={rip}
+          onSave={(details) => api.saveDetails(rip.id, details)}
+          onClose={onClose}
+        />
+      );
+    }
   }
 
   const disc = open.drive.disc;
@@ -154,12 +183,18 @@ function CardDialog({
     const allow_cdr = disc.is_cdr;
     // What the page shows now, so that nobody rips past a warning they didn't see.
     const have = now.disc.already_have;
-    const start = (choice: StartRip) =>
+    const start = (choice: StartRip, anyway = false) =>
       api.startRip(now.id, {
         ...choice,
         allow_cdr,
-        already_have: Boolean(choice.release_id && have[choice.release_id]),
+        already_have: anyway || Boolean(choice.release_id && have[choice.release_id]),
       });
+    const { options } = open;
+    const changed = Boolean(
+      options && JSON.stringify(sorted(options)) !== JSON.stringify(sorted(usual)),
+    );
+    const chosen = options && { options };
+    const go = (next: Partial<Open>) => onChange({ ...open, ...next });
     const only = disc.releases[0];
     const folder = alreadyHave(now.disc);
     if (action === "have" && only && folder) {
@@ -173,44 +208,95 @@ function CardDialog({
       );
     }
     if (action === "release") {
-      const { options } = open;
-      const changed = options && JSON.stringify(sorted(options)) !== JSON.stringify(sorted(usual));
       return (
         <ReleaseDialog
           drive={now}
           name={name}
           start={open.release}
-          changedOptions={Boolean(changed)}
-          onRip={(id) =>
-            start({ ...(id ? { release_id: id } : { unknown: true }), ...(options && { options }) })
+          changedOptions={changed}
+          onRip={(id) => start({ release_id: id, ...chosen })}
+          onOptions={(release) => go({ action: "options", release, from: "release" })}
+          others={
+            <OtherWays
+              title="None of these?"
+              onFind={() => go({ action: "find" })}
+              onDetails={() => go({ action: "details" })}
+              onAdd={() => go({ action: "add", from: "release" })}
+            />
           }
-          onOptions={(release) => onChange({ ...open, action: "options", release })}
+          onClose={onClose}
+        />
+      );
+    }
+    if (action === "find") {
+      return (
+        <FindDialog
+          driveId={now.id}
+          disc={disc}
+          name={name}
+          start={open.search}
+          changedOptions={changed}
+          onRip={({ id, disc_number }, anyway) =>
+            start({ release_id: id, disc_number, ...chosen }, anyway)
+          }
+          onOptions={(search) => go({ action: "options", search, from: "find" })}
+          onDetails={(search) => go({ action: "details", search })}
+          onAdd={(search) => go({ action: "add", search, from: "find" })}
+          onClose={onClose}
+        />
+      );
+    }
+    if (action === "add") {
+      return (
+        <AddDialog
+          driveId={now.id}
+          address={disc.attach_address}
+          onBack={() => go({ action: open.from ?? "find" })}
+          onClose={onClose}
+        />
+      );
+    }
+    if (action === "details") {
+      return (
+        <DetailsDialog
+          title={`Enter details for ${name}`}
+          count={disc.track_count}
+          start={open.details}
+          changedOptions={changed}
+          onSave={(details, anyway) => start({ details, ...chosen }, anyway)}
+          onOptions={(details) => go({ action: "options", details, from: "details" })}
           onClose={onClose}
         />
       );
     }
     if (action === "options") {
-      const release = open.release ?? (disc.releases.length === 1 ? disc.releases[0] : null);
+      const { from } = open;
+      const found = from === "find" ? open.search?.chosen : null;
+      const typed = from === "details" && open.details ? check(open.details).details : null;
+      const matching = open.release ?? (disc.releases.length === 1 ? disc.releases[0] : null);
+      const release = typed ? null : (found ?? disc.wanted ?? matching);
+      const choice: StartRip = typed
+        ? { details: typed }
+        : found
+          ? { release_id: found.id, disc_number: found.disc_number }
+          : matching && !disc.wanted
+            ? { release_id: matching.id }
+            : {};
       return (
         <OptionsDialog
           title={`Rip options for ${name}`}
           album={{
-            releaseId: release?.id ?? null,
-            title: release?.title ?? "Unknown disc",
-            artist: release?.artist ?? "",
+            releaseId: release?.id || null,
+            title: typed?.album ?? release?.title ?? "",
+            artist: typed ? typed.artist || "Various Artists" : (release?.artist ?? ""),
             size: discSize(disc.track_count, disc.seconds),
           }}
           have={release ? have[release.id] : undefined}
           start={open.options}
           action="Rip with these options"
-          onBack={
-            disc.releases.length > 1
-              ? (options) => onChange({ ...open, action: "release", options })
-              : undefined
-          }
-          onRip={(options) =>
-            start(release ? { release_id: release.id, options } : { unknown: true, options })
-          }
+          back={from === "details" ? "Back to details" : "Back to releases"}
+          onBack={from ? (set) => go({ action: from, options: set }) : undefined}
+          onRip={(set, anyway) => start({ ...choice, options: set }, anyway)}
           onClose={onClose}
         />
       );

@@ -1,22 +1,76 @@
 """The addresses for ripping."""
 
 from collections.abc import Awaitable, Callable
-from typing import Annotated
+from typing import Annotated, Self
 
 from fastapi import APIRouter, HTTPException, Path, Response
 from fastapi.responses import FileResponse
-from pydantic import Field
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from gwhipper.api.views import Body
-from gwhipper.rips.manager import RipManager
+from gwhipper.metadata.model import Details, Found, TrackNames
+from gwhipper.metadata.musicbrainz import MOST_FOUND
+from gwhipper.rips.manager import Lookup, RipManager
 from gwhipper.settings import RipOptions
 
 _A_WEEK = "private, max-age=604800"
 
 
+# One line without spaces around it, whatever was pasted.
+Words = Annotated[
+    str,
+    Field(max_length=300),
+    AfterValidator(lambda text: " ".join(text.replace("\0", " ").split())),
+]
+DiscNumber = Annotated[int, Field(ge=1, le=99, strict=True)]
+
+
+class TypedTrack(Body):
+    title: Words = ""
+    artist: Words = ""
+
+
+class TypedDetails(Body):
+    album: Words
+    artist: Words = ""
+    year: Annotated[str, Field(pattern=r"^(\d{4})?$")] = ""
+    disc_number: DiscNumber = 1
+    disc_total: DiscNumber = 1
+    various: bool = False
+    tracks: Annotated[tuple[TypedTrack, ...], Field(max_length=99)] = ()
+
+    @model_validator(mode="after")
+    def enough(self) -> Self:
+        if not self.album or not (self.artist or self.various):
+            raise ValueError("An album needs a name and an artist")
+        if self.disc_number > self.disc_total:
+            raise ValueError("There aren't that many discs")
+        return self
+
+    def details(self) -> Details:
+        tracks = tuple(TrackNames(title=t.title, artist=t.artist) for t in self.tracks)
+        return Details(**self.model_dump(exclude={"tracks"}), tracks=tracks)
+
+
+class Search(Body):
+    barcode: Words = ""
+    artist: Words = ""
+    album: Words = ""
+
+
+class SearchResult(BaseModel):
+    releases: list[Found]
+    more: bool  # there are others, which aren't listed
+
+
+class LookupResult(BaseModel):
+    lookup: Lookup
+
+
 class StartRip(Body):
     release_id: Annotated[str, Field(max_length=64)] | None = None
-    unknown: bool = False
+    disc_number: DiscNumber | None = None  # for a release found by searching
+    details: TypedDetails | None = None
     allow_cdr: bool = False
     already_have: bool = False  # they know that they may have it
     options: RipOptions | None = None  # None means the usual ones
@@ -36,15 +90,29 @@ def add_addresses(
         await manager.start(
             drive_id,
             body.release_id,
-            body.unknown,
+            body.disc_number,
+            body.details.details() if body.details else None,
             body.options,
             body.allow_cdr,
             body.already_have,
         )
 
-    @private.post("/drives/{drive_id}/look-up", status_code=204)
-    async def look_up(drive_id: str) -> None:
-        manager.look_up_again(drive_id)
+    @private.post("/drives/{drive_id}/look-up")
+    async def look_up(drive_id: str) -> LookupResult:
+        return LookupResult(lookup=await manager.look_up_again(drive_id))
+
+    @private.post("/drives/{drive_id}/search")
+    async def search(drive_id: str, body: Search) -> SearchResult:
+        found = await manager.search(drive_id, body.barcode, body.artist, body.album)
+        return SearchResult(releases=found[:MOST_FOUND], more=len(found) > MOST_FOUND)
+
+    @private.put("/rips/{rip_id}/details", status_code=204)
+    async def details(rip_id: int, body: TypedDetails) -> None:
+        await manager.set_details(rip_id, body.details())
+
+    @private.post("/rips/{rip_id}/to-library", status_code=204)
+    async def to_library(rip_id: int) -> None:
+        await manager.move_to_library(rip_id)
 
     @private.post("/rips/{rip_id}/cancel", status_code=204)
     async def cancel(rip_id: int) -> None:

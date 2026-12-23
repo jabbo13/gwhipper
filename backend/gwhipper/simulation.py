@@ -11,7 +11,7 @@ from enum import StrEnum
 
 from gwhipper.discs.toc import SECTORS_PER_SECOND, Toc, TocTrack
 from gwhipper.library.names import album_values
-from gwhipper.metadata.model import Release, ReleaseTrack
+from gwhipper.metadata.model import Found, Release, ReleaseTrack
 from gwhipper.metadata.musicbrainz import LookupFailed
 
 _COLORS = [
@@ -58,7 +58,7 @@ _ALBUMS: dict[DiscKind, list[tuple[str, str, int]]] = {
         ("Field Notes", "Juniper Hall", 10),
     ],
     DiscKind.SEVERAL: [("Night Ferry", "Tomas Reyes Quartet", 8)],
-    DiscKind.UNKNOWN: [("Untitled", "Nobody", 7)],
+    DiscKind.UNKNOWN: [("Kitchen Tapes", "The Low Tides", 7)],
     DiscKind.CDR: [("Open Water", "Sable & Finch", 6)],
     DiscKind.SCRATCHED: [("Glasshouse", "Oren Vale", 9)],
     DiscKind.OFFLINE: [("Overnight Mail", "The Postals", 9)],
@@ -75,6 +75,8 @@ class SimulatedDisc:
     kind: DiscKind
     toc: Toc
     releases: tuple[Release, ...]
+    # MusicBrainz has these too, but doesn't know that the disc is one of them.
+    unlinked: tuple[Release, ...] = ()
 
     def for_whipper(self, track_seconds: float) -> dict[str, str]:
         """Tells the pretend whipper what is in the drive."""
@@ -117,8 +119,6 @@ def make_disc(kind: DiscKind, turn: int = 0) -> SimulatedDisc:
         ReleaseTrack(title=name, artist=artist) for name in _tracks(title, count)
     )
     editions = _EDITIONS if kind is DiscKind.SEVERAL else _EDITIONS[:1]
-    if kind is DiscKind.UNKNOWN:
-        editions = []
     releases = tuple(
         Release(
             id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{title}/{number}")),
@@ -137,7 +137,28 @@ def make_disc(kind: DiscKind, turn: int = 0) -> SimulatedDisc:
             editions
         )
     )
+    if kind is DiscKind.UNKNOWN:
+        return SimulatedDisc(kind, toc, (), releases)
     return SimulatedDisc(kind, toc, releases)
+
+
+def _expanded(release: Release) -> Release:
+    """Another edition, with more tracks than the CD."""
+    more = tuple(
+        ReleaseTrack(title=f"{word} (demo)", artist=release.artist)
+        for word in ("Small Hours", "Paper Map", "Northbound")
+    )
+    changes = {
+        "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{release.title}/expanded")),
+        "date": "2016",
+        "labels": ("Northlight",),
+        "catalog_numbers": ("NL 116",),
+        "barcode": "",
+        "packaging": "Digipak",
+        "comment": "expanded",
+        "tracks": release.tracks + more,
+    }
+    return release.model_copy(update=changes)
 
 
 @dataclass
@@ -151,6 +172,56 @@ class SimulatedMusicBrainz:
             for disc in (make_disc(kind, n) for n in range(len(albums)))
         }
     )
+
+    _added: set[str] = field(default_factory=set)  # disc IDs
+
+    def _everything(self) -> list[Release]:
+        linked = [r for disc in self._known.values() for r in disc.releases]
+        unlinked = [r for disc in self._known.values() for r in disc.unlinked]
+        return [*linked, *unlinked, *map(_expanded, unlinked)]
+
+    def current(self, disc: SimulatedDisc) -> SimulatedDisc:
+        """The disc, and whether someone added it to MusicBrainz in the meantime."""
+        if disc.toc.disc_id not in self._added:
+            return disc
+        return replace(disc, releases=disc.releases + disc.unlinked, unlinked=())
+
+    def link(self, disc: SimulatedDisc) -> None:
+        """As if someone just added the disc ID to its release."""
+        self._added.add(disc.toc.disc_id)
+        self._known[disc.toc.disc_id] = self.current(disc)
+
+    async def search(
+        self, barcode: str, artist: str, album: str, track_count: int
+    ) -> list[Found]:
+        digits = re.sub(r"\D", "", barcode)
+
+        def matches(release: Release) -> bool:
+            if digits:
+                return release.barcode == digits
+            by, name = release.artist.lower(), release.title.lower()
+            return all(word in by for word in artist.lower().split()) and all(
+                word in name for word in album.lower().split()
+            )
+
+        found = [
+            Found(
+                **release.model_dump(),
+                track_count=len(release.tracks),
+                fits=len(release.tracks) == track_count,
+                format="CD",
+            )
+            for release in self._everything()
+            if matches(release)
+        ]
+        return sorted(found, key=lambda disc: not disc.fits)
+
+    async def release(self, release_id: str, disc_number: int) -> Release | None:
+        return next((r for r in self._everything() if r.id == release_id), None)
+
+    def attach_address(self, toc: Toc) -> str:
+        """Nobody should add a pretend disc to the real MusicBrainz."""
+        return "https://musicbrainz.org/doc/How_to_Add_Disc_IDs"
 
     async def take_turn(self) -> None:
         return

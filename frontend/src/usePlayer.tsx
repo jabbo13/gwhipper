@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { Rip, Track } from "./api";
 import { Icon } from "./Icon";
+import { isDone } from "./words";
 
 const PLAYABLE = new Set(["ripped", "accurate", "no_match", "not_in_database"]);
 
@@ -10,7 +11,7 @@ export function usePlayer(rip: Rip) {
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
   const [problem, setProblem] = useState(false);
-  const available = rip.state !== "ripping" && (rip.state === "finished" || rip.has_files);
+  const available = rip.state !== "ripping" && (isDone(rip) || rip.has_files);
 
   function press(chosen: Track) {
     const element = audio.current;

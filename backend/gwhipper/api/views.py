@@ -5,7 +5,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict
 
 from gwhipper.drives.model import DriveState, DriveType, DriveView
-from gwhipper.metadata.model import Release
+from gwhipper.metadata.model import Details, Release
 from gwhipper.rips.manager import Disc, Lookup, RipManager
 from gwhipper.rips.model import Reason, Rip, RipState, Track
 from gwhipper.settings import RipOptions
@@ -27,6 +27,8 @@ class DiscOut(BaseModel):
     # The folder in the library that may already hold a release, by its ID.
     already_have: dict[str, str]
     checking_library: bool
+    attach_address: str
+    wanted: Release | None
 
     @classmethod
     def of(cls, disc: Disc) -> Self:
@@ -40,6 +42,8 @@ class DiscOut(BaseModel):
             is_cdr=disc.is_cdr,
             already_have=disc.already_have,
             checking_library=disc.checking_library,
+            attach_address=disc.attach_address,
+            wanted=disc.wanted and disc.wanted.model_copy(update={"tracks": ()}),
         )
 
 
@@ -56,6 +60,9 @@ class RipOut(BaseModel):
     reason: Reason | None
     messages: tuple[str, ...]
     has_files: bool
+    ended_at: int | None
+    # What someone typed, which can still be changed.
+    details: Details | None = None
     # The drive that holds this disc now and could rip it again.
     disc_in: str | None
     # Only while ripping:
@@ -70,6 +77,8 @@ class RipOut(BaseModel):
             has_files=manager.has_files(rip),
             disc_in=manager.drive_with(rip.disc_id),
         )
+        if rip.album and not rip.album.id:
+            shown.details = Details.of(rip.album)
         slot = manager.slot(rip.drive_id)
         if rip.state is RipState.RIPPING and slot:
             shown.current_track = slot.progress.current

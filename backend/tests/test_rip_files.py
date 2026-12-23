@@ -60,10 +60,10 @@ def test_a_library_of_its_own(tmp_path):
     folders = Folders(tmp_path / "output", tmp_path / "music")
     work(folders, 1)
     work(folders, 2)
-    assert folders.finish(1, ALBUM, known=True) == ALBUM
-    assert folders.finish(2, "Unknown Artist - x", known=False)
+    assert folders.finish(1, ALBUM, named=True) == ALBUM
+    assert folders.finish(2, "Unknown Artist - x", named=False)
     assert names(tmp_path / "music") == [f"{ALBUM}/01. A.flac"]
-    assert names(folders.unknown) == ["Unknown Artist - x/01. A.flac"]
+    assert names(folders.pending) == ["Unknown Artist - x/01. A.flac"]
     assert folders.in_library(ALBUM) and not folders.in_library("Gone")
     assert not folders.in_library("../output") and not folders.in_library("")
 
@@ -121,7 +121,7 @@ def test_keeping_and_deleting_failed_rips(folders):
     assert folders.keep(partial, ALBUM, True, True) == f"{ALBUM} (incomplete)"
     folders.keep(unknown, "Unknown Artist - x", False, False)
     folders.delete(deleted)
-    assert len(names(folders.library)) == 2 and len(names(folders.unknown)) == 1
+    assert len(names(folders.library)) == 2 and len(names(folders.pending)) == 1
     assert not list(folders.failed.iterdir())
 
 

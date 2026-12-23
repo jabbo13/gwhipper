@@ -1,7 +1,7 @@
 /** The questions around a rip. */
 
 import { type FormEvent, type ReactNode, useId, useState } from "react";
-import { api, type Drive, type Release, type Rip, type RipOptions, type TrackState } from "./api";
+import { api, ApiError, type Drive, type Release, type Rip, type RipOptions, type TrackState } from "./api";
 import { Album, Cover } from "./Cover";
 import { Dialog } from "./Dialog";
 import { useFocusOnError } from "./Field";
@@ -13,6 +13,7 @@ import { useSettings } from "./useSettings";
 import {
   discSize,
   errorWords,
+  isDone,
   lengthWords,
   outcomeWords,
   reasonWords,
@@ -22,9 +23,11 @@ import {
 } from "./words";
 
 /** Runs one action, then closes. If it fails, says why. */
-function useAction(onClose: () => void) {
+export function useAction(onClose: () => void) {
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  /** The folder in the library that already holds the album, if that's what went wrong. */
+  const [found, setFound] = useState<string | undefined>();
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setProblem("");
@@ -32,12 +35,14 @@ function useAction(onClose: () => void) {
       await action();
       onClose();
     } catch (error) {
-      setProblem(errorWords(error));
+      const folder = error instanceof ApiError ? error.folder : null;
+      if (folder) setFound(folder);
+      else setProblem(errorWords(error));
       setBusy(false);
     }
   }
   const notice = <div role="alert">{problem && <p className="error">{problem}</p>}</div>;
-  return { run, busy, notice };
+  return { run, busy, notice, found, setFound };
 }
 
 export function ReleaseDialog({
@@ -47,6 +52,7 @@ export function ReleaseDialog({
   changedOptions,
   onRip,
   onOptions,
+  others,
   onClose,
 }: {
   drive: Drive;
@@ -54,8 +60,10 @@ export function ReleaseDialog({
   /** What was chosen before, for someone who comes back from the rip options. */
   start?: Release | null | undefined;
   changedOptions: boolean;
-  onRip: (releaseId: string | null) => Promise<void>;
-  onOptions: (release: Release | null) => void;
+  onRip: (releaseId: string) => Promise<void>;
+  onOptions: (release: Release) => void;
+  /** What else can be done if none of them is right. */
+  others: ReactNode;
   onClose: () => void;
 }) {
   const [chosen, setChosen] = useState<Release | null>(start);
@@ -99,31 +107,16 @@ export function ReleaseDialog({
           <legend className="visually-hidden">Release</legend>
           <ul className="releases">
             {releases.map((release) => (
-              <li key={release.id}>
-                <label>
-                  <input
-                    type="radio"
-                    name={id}
-                    checked={chosen?.id === release.id}
-                    onChange={() => {
-                      setChosen(release);
-                      setMissing(null);
-                    }}
-                  />
-                  <span className="sleeve">
-                    <Cover releaseId={release.id} />
-                  </span>
-                  <span className="release">
-                    <span className="album">
-                      {release.title}, {release.artist}
-                    </span>
-                    <span className="quiet">{releaseFacts(release)}</span>
-                    <Fact name="Label" value={release.labels.join(", ")} />
-                    <Fact name="Catalog number" value={release.catalog_numbers.join(", ")} />
-                    <Fact name="Barcode" value={release.barcode} />
-                  </span>
-                </label>
-              </li>
+              <ReleaseChoice
+                key={release.id}
+                group={id}
+                release={release}
+                checked={chosen?.id === release.id}
+                onChoose={() => {
+                  setChosen(release);
+                  setMissing(null);
+                }}
+              />
             ))}
           </ul>
         </fieldset>
@@ -154,20 +147,62 @@ export function ReleaseDialog({
           <button type="button" onClick={() => withChoice(onOptions)}>
             Rip options
           </button>
-          <button type="button" disabled={busy} onClick={() => run(() => onRip(null))}>
-            Rip as unknown disc
-          </button>
           <button type="button" onClick={onClose}>
             Cancel
           </button>
         </div>
       </form>
+      {others}
     </Dialog>
   );
 }
 
+/** One release to choose from, with what tells it apart. */
+export function ReleaseChoice({
+  group,
+  release,
+  checked,
+  disabled,
+  onChoose,
+  children,
+}: {
+  group: string;
+  release: Release;
+  checked: boolean;
+  disabled?: boolean;
+  onChoose: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <li>
+      <label>
+        <input
+          type="radio"
+          name={group}
+          checked={checked}
+          disabled={disabled}
+          onChange={onChoose}
+        />
+        <span className="sleeve">
+          <Cover releaseId={release.id} />
+        </span>
+        <span className="release">
+          <span className="album">
+            {release.title}, {release.artist}
+          </span>
+          <span className="quiet">{releaseFacts(release)}</span>
+          <Fact name="Label" value={release.labels.join(", ")} />
+          <Fact name="Catalog number" value={release.catalog_numbers.join(", ")} />
+          <Fact name="Barcode" value={release.barcode} />
+          {children}
+        </span>
+      </label>
+    </li>
+  );
+}
+
 /** Says that the library may already have the album. */
-function HaveNotice({ folder }: { folder: string | undefined }) {
+export function HaveNotice({ folder }: { folder: string | undefined }) {
   if (!folder) return null;
   return (
     <div className="notice in-dialog">
@@ -219,7 +254,7 @@ export function HaveDialog({
   );
 }
 
-function Fact({ name, value }: { name: string; value: string }) {
+export function Fact({ name, value }: { name: string; value: string }) {
   return (
     <span className="fact">
       <span className="quiet">{name}</span> <span>{value || "None listed"}</span>
@@ -235,6 +270,7 @@ export function OptionsDialog({
   start,
   action,
   onRip,
+  back = "Back to releases",
   onBack,
   onClose,
 }: {
@@ -244,22 +280,24 @@ export function OptionsDialog({
   have?: string | undefined;
   start?: RipOptions | undefined;
   action: string;
-  onRip: (options: RipOptions) => Promise<void>;
-  /** Returns to choosing a release, with the options set so far. */
+  /** `anyway` means that someone saw that the library may have the album. */
+  onRip: (options: RipOptions, anyway: boolean) => Promise<void>;
+  back?: string | undefined;
+  /** Returns to where the album was chosen or typed, with the options set so far. */
   onBack?: ((options: RipOptions) => void) | undefined;
   onClose: () => void;
 }) {
   const usual = useSettings().settings.ripping.options;
   const [draft, setDraft] = useState(() => toDraft(start ?? usual));
   const [error, setError] = useState<{ text: string } | null>(null);
-  const { run, busy, notice } = useAction(onClose);
+  const { run, busy, notice, found } = useAction(onClose);
   const form = useFocusOnError(error);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     const options = fromDraft(draft);
     setError(options ? null : { text: RETRIES_ERROR });
-    if (options) void run(() => onRip(options));
+    if (options) void run(() => onRip(options, Boolean(have ?? found)));
   }
 
   return (
@@ -267,7 +305,9 @@ export function OptionsDialog({
       <Album releaseId={album.releaseId} title={album.title} artist={album.artist}>
         {album.size}
       </Album>
-      <HaveNotice folder={have} />
+      <div role="status">
+        <HaveNotice folder={have ?? found} />
+      </div>
       <p className="after-about">
         These apply to this rip only. Your usual settings stay the same.
       </p>
@@ -276,7 +316,7 @@ export function OptionsDialog({
         {notice}
         <div className="actions foot">
           <button type="submit" className="primary" disabled={busy}>
-            {action}
+            {found ? "Rip anyway" : action}
           </button>
           {onBack && (
             <button
@@ -286,7 +326,7 @@ export function OptionsDialog({
                 onBack(fromDraft(draft) ?? fromDraft(usable) ?? usual);
               }}
             >
-              Back to releases
+              {back}
             </button>
           )}
           <button type="button" onClick={onClose}>
@@ -298,11 +338,12 @@ export function OptionsDialog({
   );
 }
 
-function ConfirmDialog({
+export function ConfirmDialog({
   title,
   children,
   action,
   keep,
+  look = "danger",
   onConfirm,
   onClose,
 }: {
@@ -310,6 +351,7 @@ function ConfirmDialog({
   children: ReactNode;
   action: string;
   keep: string;
+  look?: "danger" | "primary";
   onConfirm: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -319,7 +361,7 @@ function ConfirmDialog({
       {children}
       {notice}
       <div className="actions foot">
-        <button type="button" className="danger" disabled={busy} onClick={() => run(onConfirm)}>
+        <button type="button" className={look} disabled={busy} onClick={() => run(onConfirm)}>
           {action}
         </button>
         <button type="button" onClick={onClose}>
@@ -360,7 +402,7 @@ export function CancelDialog({ rip, onClose }: { rip: Rip; onClose: () => void }
 export function DeleteDialog({ rip, onClose }: { rip: Rip; onClose: () => void }) {
   return (
     <ConfirmDialog
-      title="Delete this failed rip?"
+      title={rip.state === "pending" ? "Delete this rip?" : "Delete this failed rip?"}
       action={rip.has_files ? "Delete files" : "Delete"}
       keep="Don't delete"
       onConfirm={() => api.deleteRip(rip.id)}
@@ -403,14 +445,14 @@ export function TracksDialog({
   name: string;
   onClose: () => void;
 }) {
-  const finished = rip.state === "finished";
+  const finished = isDone(rip);
   const { available, button, player } = usePlayer(rip);
   const summary =
     rip.state === "ripping"
       ? "Whether tracks are accurate is checked at the end."
       : finished
         ? `Rip finished. ${outcomeWords(rip.tracks)}.${
-            rip.release_id ? "" : " It needs names, so it's in the unknown folder."
+            rip.state === "pending" ? " It waits under Pending until every track has its names." : ""
           }`
         : `${reasonWords(rip)}.`;
   return (

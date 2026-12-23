@@ -187,9 +187,8 @@ function FileSettings() {
             <FolderBox title="Failed rips" folder={folders.failed}>
               Rips that wait for you to decide, on the Failed rips page.
             </FolderBox>
-            <FolderBox title="Unknown discs" folder={folders.unknown}>
-              Rips of discs that MusicBrainz doesn't have. They stay out of your library until they
-              have names.
+            <FolderBox title="Pending" folder={folders.pending}>
+              Finished rips that still need track titles, on the Pending page.
             </FolderBox>
           </>
         )}

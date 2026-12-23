@@ -35,7 +35,7 @@ class SettingsOut(BaseModel):
 class FoldersOut(BaseModel):
     library: Folder
     failed: Folder
-    unknown: Folder
+    pending: Folder
 
 
 class PatternProblem(BaseModel):
@@ -66,7 +66,7 @@ def add_addresses(
     @private.get("/folders")
     def folder_states() -> FoldersOut:
         found = {}
-        for name in ("library", "failed", "unknown"):
+        for name in ("library", "failed", "pending"):
             path = getattr(folders, name)
             problem, free = folders.check(path)
             found[name] = Folder(path=path.as_posix(), problem=problem, free_bytes=free)

@@ -97,20 +97,31 @@ def create_app(config: Config, database: Database) -> FastAPI:
     musicbrainz: MusicBrainzLike = MusicBrainz(web)
     whipper = Whipper((config.whipper,))
     if simulated:
-        musicbrainz = simulation.SimulatedMusicBrainz()
+        musicbrainz = simulated_musicbrainz = simulation.SimulatedMusicBrainz()
         whipper = Whipper(
             tuple(simulation.pretend_command()),
-            lambda device: simulated.disc(device).for_whipper(
-                config.simulated_track_seconds
-            ),
+            lambda device: simulated_musicbrainz.current(
+                simulated.disc(device)
+            ).for_whipper(config.simulated_track_seconds),
         )
     # Pretend rips must never end up between someone's real albums.
     folders = Folders(config.output_dir, None if simulated else config.library_dir)
     alerts = Alerts(database)
-    manager = RipManager(
-        database, monitor, detector, folders, musicbrainz, whipper, alerts
-    )
     covers = Covers(web, config.data_dir / "covers")
+
+    async def cover_for_files(release_id: str) -> bytes | None:
+        return None if simulated else await covers.for_files(release_id)
+
+    manager = RipManager(
+        database,
+        monitor,
+        detector,
+        folders,
+        musicbrainz,
+        whipper,
+        alerts,
+        cover_for_files,
+    )
 
     async def cover(release_id: str) -> bytes | None:
         if simulated:
@@ -195,7 +206,8 @@ def create_app(config: Config, database: Database) -> FastAPI:
     @app.exception_handler(Refused)
     def refused(_: Request, error: Exception) -> Response:
         reason = error.reason if isinstance(error, Refused) else "invalid"
-        return JSONResponse({"detail": reason}, 409)
+        folder = error.folder if isinstance(error, Refused) else None
+        return JSONResponse({"detail": reason, "folder": folder}, 409)
 
     # --- Open to anyone
 
@@ -294,6 +306,10 @@ def create_app(config: Config, database: Database) -> FastAPI:
                         RipOut.of(rip, manager).model_dump(mode="json")
                         for rip in manager.undecided
                     ],
+                    "pending_rips": [
+                        RipOut.of(rip, manager).model_dump(mode="json")
+                        for rip in manager.pending
+                    ],
                 }
                 yield ServerSentEvent(event="update", data=current)
             await monitor.wait_for_change(seen, _SESSION_CHECK_SECONDS)
@@ -305,7 +321,13 @@ def create_app(config: Config, database: Database) -> FastAPI:
         async def simulate(
             serial: str,
             action: Literal[
-                "insert-again", "insert-data", "open", "close", "unplug", "plug"
+                "insert-again",
+                "insert-data",
+                "add-to-musicbrainz",
+                "open",
+                "close",
+                "unplug",
+                "plug",
             ]
             | simulation.DiscKind,
         ) -> None:
@@ -319,6 +341,8 @@ def create_app(config: Config, database: Database) -> FastAPI:
                     simulated.unplug(serial)
                 elif action == "plug":
                     simulated.plug_in(serial)
+                elif action == "add-to-musicbrainz":
+                    simulated_musicbrainz.link(simulated.disc_in(serial))
                 elif action == "insert-again" or isinstance(
                     action, simulation.DiscKind
                 ):

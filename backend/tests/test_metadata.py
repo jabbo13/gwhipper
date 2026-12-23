@@ -1,5 +1,6 @@
 import asyncio
 from itertools import pairwise
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
@@ -184,3 +185,128 @@ def test_details_that_names_are_made_of():
     data = release(**{"artist-credit": credit, "release-group": None})
     found = musicbrainz_module.read_release(data, DISC_ID)
     assert found.various and found.kind == ""
+
+
+def test_the_page_for_adding_a_disc_id():
+    address = urlsplit(toc().attach_address)
+    assert (address.netloc, address.path) == ("musicbrainz.org", "/cdtoc/attach")
+    values = {name: value for name, (value,) in parse_qs(address.query).items()}
+    assert values["id"] == DISC_ID and values["tracks"] == "11"
+    assert values["toc"] == " ".join(map(str, [1, 11, END, *OFFSETS]))
+
+
+def use(answer, call, monkeypatch):
+    """What a call returns, and the requests it made."""
+    monkeypatch.setattr(musicbrainz_module, "_SECONDS_BETWEEN", 0)
+    asked = []
+
+    def reply(request):
+        asked.append(dict(request.url.params) | {"path": request.url.path})
+        return answer(request)
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+            return await call(MusicBrainz(client))
+
+    return asyncio.run(scenario()), asked
+
+
+def listed(id, *media):
+    """A release in a list of search results."""
+    media = [{"track-count": count, "format": kind} for count, kind in media]
+    return {"id": id, "title": "Album", "artist-credit": [], "media": media}
+
+
+def test_searching_by_name(monkeypatch):
+    releases = [
+        listed("other", (12, "CD")),
+        listed("vinyl", (11, '12" Vinyl')),
+        listed("box", (11, "CD"), (9, "CD"), (11, "CD")),
+        listed("empty"),
+    ]
+
+    def answer(request):
+        some = "OR" in request.url.params["query"]
+        return httpx.Response(200, json={"releases": releases if some else []})
+
+    found, asked = use(
+        answer,
+        lambda service: service.search("", "AC/DC", 'Who (made) "who"? &', 11),
+        monkeypatch,
+    )
+    assert [(r.id, r.disc_number, r.fits) for r in found] == [
+        ("box", 1, True),
+        ("box", 3, True),
+        ("vinyl", 1, True),
+        ("other", 1, False),
+    ]
+    assert found[0].disc_total == 3 and found[3].track_count == 12
+    title = r"release:(who AND \(made\) AND \"who\"\?)"
+    assert asked[0]["query"] == rf"artist:(ac\/dc) AND {title}"
+    # Only if nothing has every word, any of them will do.
+    assert len(asked) == 2 and asked[0]["path"] == "/ws/2/release"
+
+
+def test_searching_by_barcode(monkeypatch):
+    found, asked = use(
+        lambda _: httpx.Response(200, json={"releases": []}),
+        lambda service: service.search("0 7206-4244252 4", "", "", 11),
+        monkeypatch,
+    )
+    assert found == [] and len(asked) == 1
+    assert asked[0]["query"] == "barcode:(0720642442524 OR 720642442524)"
+    nothing = lambda service: service.search(" ", "&", "", 11)  # noqa: E731
+    assert use(lambda _: 1 / 0, nothing, monkeypatch) == ([], [])
+
+
+RELEASE_ID = "0" * 8 + "-0000-4000-8000-" + "0" * 12
+
+
+def test_a_release_with_everything_for_the_tags(monkeypatch):
+    def person(kind, name):
+        return {"type-id": kind, "artist": {"id": name, "name": name}}
+
+    work = {
+        "id": "work",
+        "relations": [
+            person("d59d99ea-23d4-4a80-b066-edca32ee158f", "Composer"),
+            person("3e48faba-ec01-47fd-8e89-30e81161661c", "Lyricist"),
+        ],
+    }
+    relations = [
+        {"type-id": "a3005666-a872-32c3-ad06-98af558e99b0", "work": work},
+        person("0fdbe3c6-7700-4a31-ae54-b53f06ae1cfa", "Singer"),
+        person("59054b12-01ac-43ee-a618-285fd397e461", "Player"),
+    ]
+    track = {
+        "id": "track",
+        "title": "Song",
+        "artist-credit": [{"name": "One", "artist": {"id": "one"}}],
+        "recording": {"id": "recording", "relations": relations},
+    }
+    disc = {"position": 2, "track-count": 1, "tracks": [track]}
+    data = release(**{"id": RELEASE_ID, "release-group": {"id": "group"}})
+    data["media"] = [{"position": 1, "tracks": []}, disc]
+    found, asked = use(
+        lambda _: httpx.Response(200, json=data),
+        lambda service: service.release(RELEASE_ID, 2),
+        monkeypatch,
+    )
+    assert found.disc_number == 2 and found.disc_total == 2
+    assert found.tags["MUSICBRAINZ_RELEASEGROUPID"] == ("group",)
+    assert found.tracks[0].tags == {
+        "MUSICBRAINZ_RELEASETRACKID": ("track",),
+        "MUSICBRAINZ_TRACKID": ("recording",),
+        "MUSICBRAINZ_ARTISTID": ("one",),
+        "MUSICBRAINZ_WORKID": ("work",),
+        "COMPOSER": ("Composer",),
+        "PERFORMER": ("Player", "Singer"),
+    }
+    assert asked[0]["path"] == f"/ws/2/release/{RELEASE_ID}"
+    assert "work-level-rels" in asked[0]["inc"]
+
+
+def test_only_a_real_release_id_is_asked_for(monkeypatch):
+    for made_up in ("../artist/x", "", RELEASE_ID + "?x"):
+        call = lambda service, made_up=made_up: service.release(made_up, 1)  # noqa: E731
+        assert use(lambda _: 1 / 0, call, monkeypatch) == (None, [])

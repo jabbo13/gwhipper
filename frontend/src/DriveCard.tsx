@@ -1,16 +1,20 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import type { Drive } from "./api";
 import { Disc } from "./Disc";
 import { DriveDetails } from "./DriveDialog";
 import { Icon } from "./Icon";
 import { retryWords } from "./RipDialogs";
+import { useKeptFocus } from "./useKeptFocus";
 import {
   actionWords,
+  addWords,
   cardWords,
   discStatus,
   driveName,
   driveWhere,
+  isDone,
   isWorking,
+  missingNames,
   needsYou,
   shownTracks,
   trayWords,
@@ -22,7 +26,8 @@ export type CardAction =
   | "have"
   | "options"
   | "release"
-  | "unknown"
+  | "find"
+  | "details"
   | "look-up"
   | "tracks"
   | "cancel"
@@ -37,11 +42,15 @@ type Button = [CardAction, string];
 function cardButtons(drive: Drive): { main?: Button; also: Button[] } {
   const { rip, disc } = drive;
   const settings: Button = ["settings", actionWords(drive)];
+  const missing = rip && missingNames(rip);
+  const add: Button | undefined = missing ? ["details", addWords[missing]] : undefined;
   if (rip?.state === "ripping") {
-    return { also: [["tracks", "Show tracks"], ["cancel", "Cancel rip"]] };
+    const also: Button[] = [["tracks", "Show tracks"], ["cancel", "Cancel rip"]];
+    return add ? { main: add, also } : { also };
   }
-  if (rip?.state === "finished") {
-    return { also: [["tracks", "Show tracks"], ["clear", "Clear"]] };
+  if (rip && isDone(rip)) {
+    const also: Button[] = [["tracks", "Show tracks"], ["clear", "Clear"]];
+    return add && rip.state === "pending" ? { main: add, also } : { also };
   }
   if (rip) {
     const also: Button[] = [["delete", "Delete"]];
@@ -54,6 +63,10 @@ function cardButtons(drive: Drive): { main?: Button; also: Button[] } {
 
   const status = discStatus(disc);
   const options: Button = ["options", "Rip options"];
+  // Its details were already found or typed. whipper then refused it.
+  if (disc.is_cdr && disc.wanted) {
+    return { main: ["rip", "Rip anyway"], also: [options, settings] };
+  }
   if (status === "several") {
     return { main: ["release", disc.is_cdr ? "Rip anyway" : "Choose release"], also: [settings] };
   }
@@ -64,11 +77,10 @@ function cardButtons(drive: Drive): { main?: Button; also: Button[] } {
     return { main: ["rip", disc.is_cdr ? "Rip anyway" : "Rip"], also: [options, settings] };
   }
   if (status === "none") {
-    const main: Button = ["unknown", disc.is_cdr ? "Rip anyway" : "Rip as unknown disc"];
-    return { main, also: [options, settings] };
+    return { main: ["find", "Find release"], also: [["details", "Enter details"], settings] };
   }
   if (status === "offline") {
-    return { main: ["look-up", "Look up again"], also: [["unknown", "Rip as unknown disc"]] };
+    return { main: ["look-up", "Look up again"], also: [["details", "Enter details"]] };
   }
   return { also: [settings] };
 }
@@ -86,7 +98,7 @@ export function DriveCard({
   detailed: boolean;
   onAction: (action: CardAction) => void;
 }) {
-  const card = useKeptFocus();
+  const card = useKeptFocus<HTMLElement>();
   const { rip, disc } = drive;
   const { main, album, artist, say } = cardWords(drive);
   const tray = trayWords(drive);
@@ -101,7 +113,8 @@ export function DriveCard({
           : isWorking(drive)
             ? "working"
             : "";
-  const releaseId = rip ? rip.release_id : (disc?.releases.length === 1 && disc.releases[0]?.id) || null;
+  const only = disc?.wanted ?? (disc?.releases.length === 1 ? disc.releases[0] : undefined);
+  const releaseId = rip ? rip.release_id : only?.id || null;
   const ready = !rip && !drive.needs_setup && drive.state === "disc_ready";
   const explain = ready && disc !== null && !disc.is_cdr && discStatus(disc) === "have";
   const asking = !rip && !drive.needs_setup && disc !== null && needsYou(drive);
@@ -162,32 +175,4 @@ export function DriveCard({
       </div>
     </article>
   );
-}
-
-/** When a pressed button disappears, its card takes the focus instead of nothing. */
-function useKeptFocus() {
-  const card = useRef<HTMLElement>(null);
-  const inside = useRef(false);
-  useEffect(() => {
-    const element = card.current;
-    if (!element) return;
-    const came = () => (inside.current = true);
-    const left = (event: FocusEvent) => {
-      const from = event.target as Node;
-      // A button that was removed is no longer on the page a moment later.
-      queueMicrotask(() => {
-        if (from.isConnected) inside.current = element.contains(document.activeElement);
-      });
-    };
-    element.addEventListener("focusin", came);
-    element.addEventListener("focusout", left);
-    return () => {
-      element.removeEventListener("focusin", came);
-      element.removeEventListener("focusout", left);
-    };
-  }, []);
-  useEffect(() => {
-    if (inside.current && document.activeElement === document.body) card.current?.focus();
-  });
-  return card;
 }

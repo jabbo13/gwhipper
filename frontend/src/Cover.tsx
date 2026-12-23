@@ -9,6 +9,7 @@ export function Cover({ releaseId }: { releaseId: string | null }) {
       className="cover"
       src={`/api/covers/${releaseId}`}
       alt=""
+      loading="lazy"
       onError={() => setMissing(releaseId)}
     />
   );

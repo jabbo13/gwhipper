@@ -5,6 +5,7 @@ import { nameAmong, spokenWords } from "./words";
 interface Update {
   drives: Drive[];
   failed_rips: Rip[];
+  pending_rips: Rip[];
 }
 
 /** What changed, in words, for people who can't see the page update. */
@@ -71,6 +72,7 @@ export function useDrives(onSignedOut: () => void) {
   return {
     drives: update?.drives ?? null,
     failedRips: update?.failed_rips ?? null,
+    pendingRips: update?.pending_rips ?? null,
     connected,
     announcement,
   };

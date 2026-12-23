@@ -3,6 +3,7 @@ import { api, type Drive, type Rip } from "./api";
 import { Cover } from "./Cover";
 import { PageHeading } from "./Field";
 import { DeleteDialog, ProblemDialog, RetryDialog, retryWords, TracksDialog } from "./RipDialogs";
+import { useKeptFocus } from "./useKeptFocus";
 import { errorWords, nameAmong, reasonWords } from "./words";
 
 const DONE = new Set(["ripped", "accurate", "no_match", "not_in_database"]);
@@ -12,6 +13,7 @@ export function FailedRips({ rips, drives }: { rips: Rip[] | null; drives: Drive
   const [open, setOpen] = useState<{ action: "retry" | "delete" | "tracks"; rip: Rip } | null>(null);
   const [problem, setProblem] = useState("");
   const close = () => setOpen(null);
+  const page = useKeptFocus<HTMLDivElement>("h1");
 
   async function keep(rip: Rip) {
     try {
@@ -22,7 +24,7 @@ export function FailedRips({ rips, drives }: { rips: Rip[] | null; drives: Drive
   }
 
   return (
-    <div className="failed-rips">
+    <div className="failed-rips" ref={page}>
       <PageHeading>Failed rips</PageHeading>
       {rips?.length === 0 ? (
         <p>None right now. Rips that fail or are interrupted are listed here.</p>

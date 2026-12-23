@@ -5,6 +5,7 @@ import hashlib
 import os
 import struct
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
 SECTORS_PER_SECOND = 75
 _LEAD_IN = 150
@@ -48,16 +49,29 @@ class Toc:
         )
 
     @property
+    def _offsets(self) -> list[int]:
+        """Where the music ends, then where each track starts."""
+        starts = [t.start + _LEAD_IN for t in self.tracks if t.audio]
+        return [self._audio_end + _LEAD_IN, *starts]
+
+    @property
+    def attach_address(self) -> str:
+        """MusicBrainz's page for adding this disc ID. whipper shows the same one."""
+        count = len(self._offsets) - 1
+        toc = " ".join(map(str, (1, count, *self._offsets)))
+        query = urlencode({"toc": toc, "tracks": count, "id": self.disc_id})
+        return f"https://musicbrainz.org/cdtoc/attach?{query}"
+
+    @property
     def disc_id(self) -> str:
         """https://musicbrainz.org/doc/Disc_ID_Calculation
 
         Data tracks are left out in the same way as in whipper, because whipper
         must recognize the same disc.
         """
-        starts = [t.start + _LEAD_IN for t in self.tracks if t.audio]
-        offsets = [self._audio_end + _LEAD_IN, *starts]
-        offsets += [0] * (100 - len(offsets))
-        text = f"{1:02X}{len(starts):02X}" + "".join(f"{o:08X}" for o in offsets)
+        count = len(self._offsets) - 1
+        offsets = self._offsets + [0] * (99 - count)
+        text = f"{1:02X}{count:02X}" + "".join(f"{o:08X}" for o in offsets)
         digest = hashlib.sha1(text.encode(), usedforsecurity=False).digest()
         return base64.b64encode(digest, b"._").decode().replace("=", "-")
 
