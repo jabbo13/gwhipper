@@ -64,9 +64,9 @@ Not discussed with the maintainer one by one. All are easy to change.
 | No alert service is set up | The setting says that nobody will be told when a rip needs an answer |
 | Alerts | The switch for several matching releases also covers a release that needs a check |
 
-## To confirm on a real drive
+## Tried on real drives
 
 gwhipper asks the drive for the barcode with the same kind of request as for the table of contents,
-while MusicBrainz is being asked. This hasn't been tried on a real drive yet. So far the barcode was only
-seen in cue sheets that whipper made during rips: three of four real CDs had one, and all three
-matched MusicBrainz.
+while MusicBrainz is being asked. Three drives answered in 0.1 to 2.7 seconds, as the
+container's normal user. Two of the three CDs had a barcode, and it matched MusicBrainz. The third gave only
+zeros, which count as no barcode.
