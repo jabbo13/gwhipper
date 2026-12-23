@@ -110,6 +110,28 @@ test("a card shows the tray after a rip", async ({ signedIn: page, server }) => 
   }
 });
 
+test("a disc can be ejected instead of ripped", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  const eject = card(page).getByRole("button", { name: "Eject for Drive 1" });
+  await expect(eject).toHaveCount(0);
+  await pretend(page, server, 1, "several");
+  await expect(card(page).getByText("Which release?")).toBeVisible();
+  await expectAccessible(page, "eject on a highlighted card");
+  await eject.focus();
+  await page.keyboard.press("Enter");
+  await expect(card(page).getByText("Tray open")).toBeVisible();
+  await expect(eject).toHaveCount(0);
+  await expect(card(page)).toBeFocused();
+
+  await pretend(page, server, 1, "insert-data");
+  await expect(card(page).getByText("Not an audio CD")).toBeVisible();
+  await page.route("**/eject", (route) =>
+    route.fulfill({ status: 409, json: { detail: "cant_eject" } }),
+  );
+  await eject.click();
+  await expect(page.getByRole("dialog").getByText("The drive didn't open.")).toBeVisible();
+});
+
 test("listening to finished and failed rips", async ({ signedIn: page, server }) => {
   await setUp(page, server);
   await pretend(page, server, 1, "one_match");

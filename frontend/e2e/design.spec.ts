@@ -201,7 +201,7 @@ test("the summary leads to the drive that needs someone", async ({ signedIn: pag
   await link.click();
   await expect(page.getByRole("article", { name: "Drive 2" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Drive settings for Drive 2" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Eject for Drive 2" })).toBeFocused();
 });
 
 test("appearance is saved for every browser, by keyboard only", async ({

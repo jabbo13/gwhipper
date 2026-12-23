@@ -98,6 +98,7 @@ export function Dashboard({
         await api.lookUp(drive.id);
       });
     }
+    else if (action === "eject") void attempt(() => api.eject(drive.id));
     else if (action === "clear" && rip) void attempt(() => api.clearRip(rip.id));
     else if (action === "keep" && rip) void attempt(() => api.keepRip(rip.id));
     else setOpen({ action, drive });

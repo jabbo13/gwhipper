@@ -495,6 +495,27 @@ dd {
   margin-top: auto;
   padding-top: 0.75rem;
 }
+/* "Eject" is always at its end. With a main button there, its symbol is enough. */
+.main-row {
+  display: flex;
+  gap: 0.375rem;
+}
+.main-row > button {
+  flex: 1;
+  padding-inline: 0.25rem;
+}
+.eject {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+}
+.main-row > .primary + .eject {
+  flex: none;
+  gap: 0;
+  width: 2.75rem;
+  padding: 0;
+}
 .pair {
   display: flex;
   flex-wrap: wrap;
@@ -784,7 +805,7 @@ button.calm {
 }
 .tray-open .icon {
   margin-top: 0.1rem;
-  stroke-width: 2.4;
+  stroke-width: 2;
 }
 /* The cover fills the disc's face, and leaves its hub open. */
 .disc .cover {

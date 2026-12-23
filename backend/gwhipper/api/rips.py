@@ -102,6 +102,10 @@ def add_addresses(
             body.already_have,
         )
 
+    @private.post("/drives/{drive_id}/eject", status_code=204)
+    async def eject(drive_id: str) -> None:
+        await manager.eject(drive_id)
+
     @private.post("/drives/{drive_id}/look-up")
     async def look_up(drive_id: str) -> LookupResult:
         return LookupResult(lookup=await manager.look_up_again(drive_id))

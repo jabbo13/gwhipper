@@ -6,6 +6,9 @@ const paths = {
   signOut: "M14 4H6v16h8M10 12h10m-4-4 4 4-4 4",
   warning: "M12 4 2.8 20h18.4L12 4Zm0 6v4.5m0 2.7v.1",
   eject: "M12 6 5.5 13.5h13L12 6ZM5.5 18h13",
+  // A drive with its tray out. Not the eject symbol, which looks like a button.
+  trayOpen:
+    "M3.5 4.5h17v5h-17zM6.5 9.5 4.5 19.5h15l-2-10M12 12c2.3 0 3.8.9 3.8 2.2s-1.5 2.2-3.8 2.2-3.8-.9-3.8-2.2S9.7 12 12 12Z",
   unplugged: "M9 3v4m6-4v4M7 7h10v4a5 5 0 0 1-10 0V7Zm5 9v5",
   locked: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   question:

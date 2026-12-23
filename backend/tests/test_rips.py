@@ -663,3 +663,30 @@ def test_rips_from_before_names_were_saved(box):
     box.client.portal.call(box.app.state.manager._reload)
     assert box.post(f"rips/{rip}/keep") == 204
     assert box.files("finished") == ["album/Old name"]
+
+
+def test_ejecting_a_disc_that_nobody_wants_to_rip(box, monkeypatch):
+    eject = f"drives/{box.drive()['id']}/eject"
+    assert box.post(eject) == 409 and box.reason == "no_disc"
+    # It needs no setup, and works for any kind of disc.
+    for kind in ("several", "insert-data"):
+        box.post(f"simulation/SIM0000/{kind}")
+        box.until(lambda: box.drive()["state"] in ("disc_ready", "not_audio"))
+        assert box.post(eject) == 204
+        box.until(lambda: box.drive()["state"] == "tray_open")
+
+    def stuck(_):
+        raise OSError("it won't open")
+
+    box.post("simulation/SIM0000/insert-data")
+    box.until(lambda: box.drive()["state"] == "not_audio")
+    monkeypatch.setattr(box.app.state.monitor._detector, "eject", stuck)
+    assert box.post(eject) == 409 and box.reason == "cant_eject"
+
+
+def test_a_rip_keeps_its_disc(quick_toc, slow):
+    slow.rip()
+    reading(slow)
+    assert slow.post(f"drives/{slow.drive()['id']}/eject") == 409
+    assert slow.reason == "already_ripping"
+    assert slow.drive()["state"] != "tray_open"

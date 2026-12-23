@@ -30,6 +30,7 @@ export type CardAction =
   | "find"
   | "details"
   | "look-up"
+  | "eject"
   | "tracks"
   | "cancel"
   | "clear"
@@ -39,8 +40,17 @@ export type CardAction =
 
 type Button = [CardAction, string];
 
-/** What can be done now: one main button at most, then the quieter ones. */
-function cardButtons(drive: Drive): { main?: Button; also: Button[] } {
+interface Buttons {
+  main?: Button;
+  also: Button[];
+}
+
+/** Whether its disc can be taken out: there is one, and nothing is using it. */
+const canEject = (drive: Drive) =>
+  ["disc_ready", "not_audio"].includes(drive.state) && !isWorking(drive);
+
+/** What can be done now, besides ejecting: one main button at most, then the quieter ones. */
+function cardButtons(drive: Drive): Buttons {
   const { rip, disc } = drive;
   const settings: Button = ["settings", actionWords(drive)];
   const missing = rip && missingNames(rip);
@@ -109,6 +119,7 @@ export function DriveCard({
   const { main, album, artist, say } = cardWords(drive, automatic);
   const tray = trayWords(drive);
   const { main: button, also } = cardButtons(drive);
+  const ejects = canEject(drive);
   const look =
     drive.state === "cant_open" && !rip
       ? "problem"
@@ -165,14 +176,32 @@ export function DriveCard({
             {say && <p>{say}</p>}
             {tray && (
               <p className={drive.state === "tray_open" ? "tray-open" : undefined}>
-                {drive.state === "tray_open" && <Icon name="eject" />}
+                {drive.state === "tray_open" && <Icon name="trayOpen" />}
                 <span>{tray}</span>
               </p>
             )}
           </div>
           {detailed && !rip && <DriveDetails drive={drive} inCard />}
           <div className="card-foot">
-            {button && press(...button, "primary")}
+            {(button || ejects) && (
+              <div className="main-row">
+                {button && press(...button, "primary")}
+                {ejects && (
+                  <button
+                    type="button"
+                    className="eject"
+                    title={button && "Eject"}
+                    onClick={() => onAction("eject")}
+                  >
+                    <Icon name="eject" />
+                    <span>
+                      <span className={button && "visually-hidden"}>Eject</span>
+                      <span className="visually-hidden"> for {name}</span>
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
             {also.length > 0 && (
               <div className="pair">
                 {also.map(([action, words]) =>

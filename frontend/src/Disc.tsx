@@ -3,7 +3,7 @@ import { Cover } from "./Cover";
 import { Icon, type IconName } from "./Icon";
 
 const stateIcons: Partial<Record<DriveState, IconName>> = {
-  tray_open: "eject",
+  tray_open: "trayOpen",
   not_connected: "unplugged",
   cant_open: "locked",
   not_audio: "notMusic",

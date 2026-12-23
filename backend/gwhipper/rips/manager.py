@@ -77,6 +77,8 @@ _MISSING = {TrackState.WAITING, TrackState.FAILED}
 _ENOUGH_TO_ESTIMATE = 0.02
 # whipper is certainly done with MusicBrainz by then.
 _LONGEST_TURN = 60.0
+# A disc is in, whether or not it can be ripped.
+_HOLDING = (DriveState.DISC_READY, DriveState.NOT_AUDIO)
 _KEPT_MESSAGES = 60  # of each rip, once it has ended
 _SECONDS_TO_CANCEL = 20.0
 # A drive that can't find a barcode may search for a while.
@@ -238,6 +240,7 @@ class Slot:
         self.ripping: asyncio.Task[None] | None = None
         self.working: asyncio.Task[int] | None = None  # whipper itself
         self.starting = False
+        self.ejecting = False  # because someone asked
         self.stopping: Stopping | None = None
         self.device: str | None = None  # that is being ripped from
         self.progress = Progress()
@@ -922,6 +925,8 @@ class RipManager:
             raise Refused("already_ripping")
         if not drive or not drive.device or drive.state is not DriveState.DISC_READY:
             raise Refused("no_disc")
+        if slot.ejecting:
+            raise Refused("no_disc")  # it is on its way out
         if drive.settings.read_offset is None:
             raise Refused("needs_setup")
         slot.starting = True
@@ -1307,6 +1312,25 @@ class RipManager:
                 log.warning("%s couldn't eject its disc: %s", order.device, error)
 
     # --- What people decide
+
+    async def eject(self, drive_id: str) -> None:
+        """Open the tray, unless a rip needs the disc."""
+        slot, drive = self._slots.get(drive_id), self._monitor.get(drive_id)
+        if slot and slot.busy:
+            raise Refused("already_ripping")
+        if not slot or not drive or not drive.device or drive.state not in _HOLDING:
+            raise Refused("no_disc")
+        if slot.ejecting:
+            return  # a second press
+        slot.ejecting = True
+        try:
+            await asyncio.to_thread(self._detector.eject, drive.device)
+        except Exception as error:
+            log.warning("%s couldn't eject its disc: %s", drive.device, error)
+            raise Refused("cant_eject") from error
+        finally:
+            slot.ejecting = False
+        await self._monitor.refresh()
 
     async def cancel(self, rip_id: int) -> None:
         for slot in self._slots.values():

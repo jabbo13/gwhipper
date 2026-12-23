@@ -354,6 +354,7 @@ export const api = {
   orderDrives: (drives: string[]) => request<void>("PUT", "/drive-order", { drives }),
   startRip: (driveId: string, rip: StartRip) =>
     request<void>("POST", `/drives/${driveId}/rip`, rip),
+  eject: (driveId: string) => request<void>("POST", `/drives/${driveId}/eject`),
   lookUp: (driveId: string) => request<Pick<Disc, "lookup">>("POST", `/drives/${driveId}/look-up`),
   search: (driveId: string, words: SearchWords) =>
     request<{ releases: Found[]; more: boolean }>("POST", `/drives/${driveId}/search`, words),

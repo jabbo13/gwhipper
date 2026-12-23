@@ -644,6 +644,8 @@ export function errorWords(error: unknown, wrong = "That isn't right. Try again.
       return "This drive is ripping. Wait until it's done, or cancel the rip.";
     case "already_done":
       return "That's no longer possible, because the rip has already moved on.";
+    case "cant_eject":
+      return "The drive didn't open. Try its own button.";
     case "no_disc":
       return "That disc is no longer in the drive. Put it back and try again.";
     case "needs_setup":

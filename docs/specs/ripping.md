@@ -43,6 +43,9 @@ Decisions from the milestone 4 interview and the approved sketches.
 - gwhipper ejects the disc itself. whipper's own "failure" choice doesn't eject
   after an unreadable track.
 
+- A card has "Eject" whenever a disc is in, except while it is read, looked up or ripped. It works before a drive is set up, too. gwhipper only opens trays: most slim drives
+  can only be closed by hand.
+
 ## During a rip
 
 - The card shows the time left, the album and the track being ripped. The ring has
