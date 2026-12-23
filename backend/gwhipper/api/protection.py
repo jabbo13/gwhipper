@@ -17,6 +17,8 @@ If it is your own domain name, add it to GWHIPPER_ALLOWED_HOSTS in the Docker
 configuration, and start gwhipper again. You can also use this machine's IP address.
 """
 _MAX_BODY = 64 * 1024
+# For files whose names change whenever their contents do.
+_FOREVER = "public, max-age=31536000, immutable"
 _HEADERS = {
     "Content-Security-Policy": (
         "default-src 'self'; base-uri 'none'; form-action 'self'; "
@@ -93,8 +95,8 @@ class Protection:
                 added = MutableHeaders(scope=message)
                 for name, value in _HEADERS.items():
                     added[name] = value
-                if scope["path"].startswith("/api/"):
-                    added.setdefault("Cache-Control", "no-store")
+                found = message["status"] in (200, 304)
+                added.setdefault("Cache-Control", _caching(scope["path"], found))
             await send(message)
 
         is_api = scope["path"].startswith("/api/")
@@ -108,6 +110,15 @@ class Protection:
             await _refuse(send_protected, 413, "too_large")
         else:
             await self._app(scope, receive, send_protected)
+
+
+def _caching(path: str, found: bool) -> str:
+    if path.startswith("/api/"):
+        return "no-store"
+    if path.startswith("/assets/") and found:
+        return _FOREVER
+    # Browsers must ask each time, or they show the old page after an update.
+    return "no-cache"
 
 
 def _small(headers: Headers) -> bool:

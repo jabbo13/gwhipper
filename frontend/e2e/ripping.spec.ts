@@ -45,6 +45,8 @@ test("one press rips a disc, and nothing moves", async ({ signedIn: page, server
   await expect(card(page).getByText(/^All \d+ tracks accurate$/)).toBeVisible();
   await expect(card(page)).toHaveClass(/finished/);
   await expect(card(page).locator(".badge")).toHaveCount(1);
+  // What belongs to the status is together, and the album comes after it.
+  await expect(card(page)).toHaveText(/Rip finished.*tracks accurate.*Paper Moons.*Ida Vance/);
   await expect(page.getByTestId("announcements")).toContainText("Drive 1: Rip finished.");
   expect(await places(page), "finished").toEqual(before);
   await expectAccessible(page, "finished");
@@ -349,6 +351,7 @@ test("the ring moves during a whole rip", async ({ page }) => {
     await press(page, "Rip");
     await expect(card(page).getByText("Starting")).toBeVisible();
     await expect(card(page).locator(".wave")).toHaveCount(12);
+    await expect(card(page).locator(".dots")).toBeVisible();
     await expect(card(page).getByText("Ripping track 2 of 6")).toBeVisible({ timeout: 20_000 });
     const moves = (part: string) =>
       card(page).locator(part).first().evaluate((e) => getComputedStyle(e).animationName);

@@ -40,15 +40,6 @@ import {
   waitingWords,
 } from "./words";
 
-/** More names than this no longer fit in the space kept for them. */
-const NAMES_SHOWN = 3;
-
-/** Names only help if someone chose them and they differ. Model names are long and often shared. */
-function worthNaming(waiting: Drive[]): boolean {
-  const names = new Set(waiting.map((drive) => drive.name));
-  return waiting.length <= NAMES_SHOWN && names.size === waiting.length && !names.has("");
-}
-
 /** With one or two wide columns, the words go beside the disc. */
 const chosenLook = (columns: number) => (columns < 3 ? "columns count-2" : "columns");
 
@@ -348,31 +339,17 @@ function CardDialog({
 
 const sorted = (options: RipOptions) => Object.entries(options).sort();
 
-/** Says which drives need someone. Always the same height, so nothing below it moves. */
+/** Says how many drives need someone. The cards show which ones. Always the same height, so nothing below it moves. */
 function Summary({ drives, connected }: { drives: Drive[] | null; connected: boolean }) {
   const waiting = (drives ?? []).filter(needsYou);
-  const named = worthNaming(waiting) ? waiting : [];
   const show = (drive: Drive) => document.getElementById(cardId(drive))?.focus();
   return (
     <div className="summary">
       {drives && drives.length > 0 && (
         <div className="headline">
-          <p>{waitingWords(waiting.length, named.length > 0, drives)}</p>
-          {named.length > 0 && (
-            <div className="names">
-              {named.map((drive, n) => (
-                <span key={drive.id}>
-                  <button type="button" className="link" onClick={() => show(drive)}>
-                    {drive.name}
-                  </button>
-                  {n < named.length - 2 && ","}
-                  {n === named.length - 2 && <i>and</i>}
-                </span>
-              ))}
-            </div>
-          )}
-          {/* The card already stands out. This only saves pressing Tab many times. */}
-          {waiting[0] && named.length === 0 && (
+          <p>{waitingWords(waiting.length, drives)}</p>
+          {/* For keyboards and screen readers only: it saves pressing Tab many times. */}
+          {waiting[0] && (
             <button type="button" className="link for-keyboards" onClick={() => show(waiting[0]!)}>
               {waiting.length === 1 ? "Show it" : "Show the first one"}
             </button>

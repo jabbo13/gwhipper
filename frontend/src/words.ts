@@ -512,14 +512,13 @@ export function releaseFacts(release: Release): string {
   return [origin, packaging].filter(Boolean).join(". ");
 }
 
-export function waitingWords(count: number, namesFollow: boolean, drives: Drive[]): string {
+export function waitingWords(count: number, drives: Drive[]): string {
   if (count === 0) {
     const connected = drives.filter((drive) => drive.state !== "not_connected");
     const isNew = connected.length > 0 && connected.every(isUntouched);
     return isNew ? "Set up a drive to start ripping" : "Nothing needs you right now";
   }
-  const words = count === 1 ? "1 drive needs you" : `${count} drives need you`;
-  return namesFollow ? `${words}:` : words;
+  return count === 1 ? "1 drive needs you" : `${count} drives need you`;
 }
 
 export function connectedWords(drives: Drive[]): string {

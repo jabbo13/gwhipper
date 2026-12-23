@@ -334,9 +334,10 @@ Plain and easy to press, at least 2.75rem high.
 ### Drive cards
 
 The drive's name is at the top left, with its location or model below it, whatever the drive is doing.
-Then the disc, the status, the album and the buttons. The buttons are always at the bottom: at most one main
+Then the disc, the status, the album and the buttons. Every line about the status is together, with the
+album and artist below them after a small space. The buttons are always at the bottom: at most one main
 button, with one or two quiet ones below it. Long names end in "…" on the card. "Show
-tracks" has them in full. After a rip, the last line says what the drive is doing now, such as
+tracks" has them in full. After a rip, the last of the status lines says what the drive is doing now, such as
 "Tray open" or "Disc still in". "Tray open" is bold, with a small drawing of an open
 tray. The eject symbol is only for the
 "Eject" button, at the right end of the main button's row. Without a main button, it has its word too. The cover stays. While a drive
@@ -370,7 +371,8 @@ The picture that makes gwhipper recognizable: a ring, a disc and a hub in the mi
 - **During and after a rip:** the ring has one part for each track, as long as the track. A
   finished track is lilac, and the track being ripped is white (dark in the light theme). On a
   highlighted card, finished tracks are dark and a failed track is red. During the rip, the current track
-  pulses and the same wave passes over the finished ones, so the ring never looks stuck.
+  pulses and the same wave passes over the finished ones, so the ring never looks stuck. Before the
+  first track, three dots pulse after "Starting", too.
 - **Other states:** an icon replaces the hub.
 
 The disc is decoration. Screen readers skip it, because the words next to it say the same.
