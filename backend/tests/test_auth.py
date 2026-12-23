@@ -85,6 +85,54 @@ def test_waits_grow_and_apply_even_to_the_right_password(auth, clock):
     assert auth.sign_in(GOOD, "a")
 
 
+def test_a_device_that_signed_in_before_has_its_own_wait(auth, clock):
+    """Others can't lock out the owner, even from the same address."""
+    auth.set_up(auth.setup_code, GOOD, "proxy")
+    device = auth.new_device()
+    for _ in range(5):
+        with pytest.raises(WrongSecret):
+            auth.sign_in("wrong", "proxy")
+    for made_up in (None, "", "x", "x.y", device + "0", "é." + device):
+        with pytest.raises(TooManyTries):
+            auth.sign_in(GOOD, "proxy", made_up)
+    assert auth.sign_in(GOOD, "proxy", device)
+    for _ in range(5):
+        with pytest.raises(WrongSecret):
+            auth.sign_in("wrong", "elsewhere", device)
+    with pytest.raises(TooManyTries):
+        auth.sign_in(GOOD, "elsewhere", device)
+
+
+def test_changing_address_doesnt_allow_more_guesses(auth, clock):
+    auth.set_up(auth.setup_code, GOOD, "a")
+    device = auth.new_device()
+    guesses = 0
+    for n in range(200):
+        try:
+            auth.sign_in("wrong", f"client {n}")
+        except WrongSecret:
+            guesses += 1
+        except TooManyTries as wait:
+            assert 0 < wait.seconds <= 301
+    assert guesses == 20
+    with pytest.raises(TooManyTries):
+        auth.sign_in(GOOD, "someone new")
+    assert auth.sign_in(GOOD, "a", device)
+    clock.now += 301
+    assert auth.sign_in(GOOD, "someone new")
+
+
+def test_a_new_password_forgets_the_devices(auth):
+    auth.set_up(auth.setup_code, GOOD, "a")
+    old = auth.new_device()
+    auth.change_password(GOOD, "another good one", "a", old)
+    for _ in range(5):
+        with pytest.raises(WrongSecret):
+            auth.sign_in("wrong", "b", old)
+    with pytest.raises(TooManyTries):
+        auth.sign_in("another good one", "b")  # it counted for the address
+
+
 def test_sessions_end(auth, clock):
     token = auth.set_up(auth.setup_code, GOOD, "a")
     other = auth.sign_in(GOOD, "a")

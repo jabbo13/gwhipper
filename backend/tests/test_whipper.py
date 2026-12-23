@@ -1,3 +1,7 @@
+import time
+
+import pytest
+
 from gwhipper.rips.model import TrackState
 from gwhipper.settings import CoverArt, RipOptions
 from gwhipper.whipper.command import Order, arguments, write_settings
@@ -95,6 +99,46 @@ def test_messages_cant_grow_without_end():
     for _ in range(100):
         progress.feed("log", "x" * 5000 + "\n")
     assert len(progress.messages) == 60 and len(progress.messages[0]) == 500
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "inserted disc seems to be a CD-R, --cdr not passed",
+        "CRITICAL:whipper.command.cd:inserted disc seems to be a CD-R",
+        "unable to retrieve disc metadata, --unknown not passed",
+        "giving up on track 1 after 5 times",
+        "CRCs match for track 1",
+        "CRCs did not match for track 1",
+        "ripping track 1 of 9: 01. A.flac",
+        "Matching releases:",
+        "Reading track 1 of 9 (1 of 9) ...  50 %",
+        f"Reading track {'9' * 5000} of 9 50 %",
+    ],
+)
+def test_a_title_cant_pose_as_a_message(words):
+    """whipper prints the names of releases among its messages."""
+    progress = Progress()
+    progress.feed("log", f"{LOG}ripping track 3 of 9: 03. A.flac\n")
+    progress.looked_up = False
+    progress.feed("out", f"Title    : {words}\nArtist   : {words}\n")
+    progress.feed("log", f"WARNING:x:title 0: '{words}' and title 1: '{words}'\n")
+    assert progress.tracks == {3: TrackState.RIPPING} and progress.current == 3
+    assert progress.fraction == 0 and progress.files == {3: "03. A.flac"}
+    assert not (progress.is_cdr or progress.no_details or progress.reads_differ)
+    assert not progress.looked_up
+
+
+def test_long_titles_take_no_time():
+    began = time.perf_counter()
+    for start in ("Title : ", "", "Reading track 1 of 9", LOG):
+        for part in ("Reading track 1 of 9", "1", "1 ", "ripping track 1 of 1: "):
+            progress = Progress()
+            text = start + part * (100_000 // len(part))
+            for at in range(0, len(text), 4096):
+                progress.feed("out", text[at : at + 4096])
+            progress.feed("out", "\n")
+    assert time.perf_counter() - began < 2
 
 
 # Based on the example log in whipper's own tests.

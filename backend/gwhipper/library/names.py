@@ -159,7 +159,21 @@ def name_rip(release: Release, disc_id: str, settings: NamingSettings) -> Names:
         for part in _without_gaps(folder, values).split("/")
         if part.strip()
     ]
-    return Names(folder="/".join(parts), files=_without_gaps(files, values).strip())
+    files = _without_gaps(files, values).strip()
+    if _may_lose_number(files, release, disc_id, windows):
+        files = f"%t. {files}"
+    return Names(folder="/".join(parts), files=files)
+
+
+def _may_lose_number(files: str, release: Release, disc_id: str, windows: bool) -> bool:
+    """Names that are too long lose their end. Without its number, a track could get
+    the same name as another."""
+    start = files[: files.index("%t") + 2]
+    return any(
+        len(fill_in(start, _track_values(release, disc_id, track), windows).encode())
+        > _LONGEST
+        for track in ((0, t.title, t.artist, t.artist) for t in release.tracks)
+    )
 
 
 def disc_file(release: Release) -> str:
@@ -175,6 +189,15 @@ def _disc_words(release: Release) -> str:
     return f" (Disc {release.disc_number} of {release.disc_total})"
 
 
+def _track_values(
+    release: Release, disc_id: str, track: tuple[int, str, str, str]
+) -> dict[str, str]:
+    number, title, artist, sort_artist = track
+    values = album_values(release, disc_id)
+    values["d"] += _disc_words(release)
+    return values | {"t": f"{number:02d}", "n": title, "a": artist, "s": sort_artist}
+
+
 def track_file(
     pattern: str,
     release: Release,
@@ -184,10 +207,7 @@ def track_file(
 ) -> str:
     """The name of a music file, without ".flac". A track is its number, title, artist
     and artist for sorting."""
-    number, title, artist, sort_artist = track
-    values = album_values(release, disc_id)
-    values["d"] += _disc_words(release)
-    values |= {"t": f"{number:02d}", "n": title, "a": artist, "s": sort_artist}
+    values = _track_values(release, disc_id, track)
     return folder_name(fill_in(pattern, values, windows), windows)
 
 

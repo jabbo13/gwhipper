@@ -68,6 +68,8 @@ ask() { curl --silent --show-error --cookie "$JAR" --cookie-jar "$JAR" "$@"; }
 http() { ask --output /dev/null --write-out '%{http_code}' "$@"; }
 expect "drives need sign-in" "$(http $URL/api/drives)" 401
 expect "the page loads" "$(http $URL/)" 200
+expect "unknown names are refused" "$(http --header 'Host: evil.example' $URL/)" 421
+expect "the log has a size limit" "$(docker inspect --format '{{index .HostConfig.LogConfig.Config "max-size"}}' gwhipper)" 10m
 expect "setup works with the code from the log" "$(http --json "{\"code\": \"$(code)\", \"password\": \"a test password\"}" $URL/api/setup)" 204
 sleep 3
 ask $URL/api/drives | python3 -m json.tool

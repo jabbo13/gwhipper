@@ -51,8 +51,11 @@ services:
     # environment:
     #   # Turns sign-in off. Anyone on your network could then use gwhipper.
     #   GWHIPPER_DISABLE_LOGIN: "true"
-    #   # Only needed with sign-in off and your own domain name.
+    #   # Needed if you open gwhipper with your own domain name.
     #   GWHIPPER_ALLOWED_HOSTS: "cds.example.com"
+    #   # If you use a reverse proxy: its IP address, as gwhipper sees it. Otherwise,
+    #   # wrong passwords from one device can make every new device wait.
+    #   GWHIPPER_TRUSTED_PROXIES: "172.18.0.2"
 
     # Limits that keep gwhipper away from the rest of your machine.
     read_only: true
@@ -64,6 +67,11 @@ services:
       - no-new-privileges:true
     pids_limit: 512
     mem_limit: 2g
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
 
 volumes:
   config:

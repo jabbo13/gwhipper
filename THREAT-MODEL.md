@@ -61,12 +61,13 @@ Some people put a reverse proxy with HTTPS in front of it (assumed). Tests, `doc
     Enforced: `backend/gwhipper/api/app.py` `signed_in`.
   - I2 A request that changes something and comes from another site is refused. Enforced:
     `backend/gwhipper/api/protection.py` `from_another_site`.
-  - I3 With sign-in off, only local names, addresses and allowed hosts are answered. Enforced:
+  - I3 Only local names, addresses and allowed hosts are answered. Enforced:
     `backend/gwhipper/api/protection.py` `is_local_name`.
   - I4 Setup needs the one-time code from the container's log. Enforced:
     `backend/gwhipper/auth/service.py` `set_up`.
-  - I5 Repeated wrong passwords and codes make the client wait. Enforced:
-    `backend/gwhipper/auth/service.py` `_Waits`.
+  - I5 Repeated wrong passwords and codes make the client wait, and wrong passwords from unknown devices
+    are limited in total. A device that signed in before only waits for its own mistakes. Enforced:
+    `backend/gwhipper/auth/service.py` `_Waits`, `_SharedTries`, `_is_known`.
   - I6 Only hashes of passwords (Argon2) and session tokens are stored, and changing the password ends
     every session. Enforced: `backend/gwhipper/auth/service.py` `_save_password`.
 - sinks: session creation, every action of the rip manager

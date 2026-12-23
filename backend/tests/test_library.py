@@ -1,9 +1,11 @@
 import os
+import time
+from pathlib import Path
 
 import pytest
 
 from gwhipper.library import index as index_module
-from gwhipper.library.index import read_library
+from gwhipper.library.index import LibraryIndex, read_library
 from gwhipper.metadata.model import Release
 
 
@@ -144,3 +146,12 @@ def test_a_folder_that_cant_be_read_is_skipped(tmp_path, monkeypatch):
     assert library(tmp_path, "Private/x", "Ida Vance/Paper Moons").find(release())
     with pytest.raises(OSError):
         read_library(tmp_path / "missing")
+
+
+def test_long_titles_take_no_time():
+    began = time.perf_counter()
+    index = LibraryIndex(Path())
+    for part in (" ", " (", "-", "the ", "disc 1 "):
+        title = "A" + part * (1000 // len(part)) + "B"
+        index.find(release(title=title, artist=title))
+    assert time.perf_counter() - began < 2

@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from gwhipper.api import app as app_module
 from gwhipper.api.app import create_app
-from gwhipper.api.protection import is_local_name
+from gwhipper.api.protection import is_local_name, who
 from gwhipper.config import BadSetting, Config
 from gwhipper.database import Database
 
@@ -214,8 +214,10 @@ def test_sign_in_turned_off(make):
     assert reply.status_code == 409
 
 
-def test_without_sign_in_only_local_names_work(make):
-    client = make(disable_login=True, allowed_hosts=frozenset({"cds.example.com"}))
+@pytest.mark.parametrize("disable_login", [True, False])
+def test_only_local_names_work(make, disable_login):
+    hosts = frozenset({"cds.example.com"})
+    client = make(disable_login=disable_login, allowed_hosts=hosts)
     for host, expected in {
         "evil.example": 421,
         "cds.example.com": 200,
@@ -223,8 +225,51 @@ def test_without_sign_in_only_local_names_work(make):
         "[::1]:8080": 200,
         "server": 200,
     }.items():
-        reply = client.get("/api/drives", headers={"host": host})
+        reply = client.get("/api/status", headers={"host": host})
         assert reply.status_code == expected, host
+
+
+def test_an_unknown_name_is_explained(make):
+    reply = make().get("/", headers={"host": "cds.example.com"})
+    assert reply.status_code == 421 and "GWHIPPER_ALLOWED_HOSTS" in reply.text
+    assert reply.headers["content-type"].startswith("text/plain")
+
+
+def test_other_sites_cant_load_anything(client):
+    for site, expected in {"cross-site": 403, "same-site": 403, "none": 200}.items():
+        reply = client.get("/api/drives", headers={"sec-fetch-site": site})
+        assert reply.status_code == expected, site
+    # A link on another site can still open gwhipper.
+    reply = client.get("/", headers={"sec-fetch-site": "cross-site"})
+    assert reply.status_code != 403
+
+
+def test_a_neighbor_cant_lock_out_a_browser_that_signed_in_before(client):
+    """Behind a reverse proxy, everyone can seem to have the same address."""
+    assert client.post("/api/sign-out").status_code == 204
+    neighbor = {"cookie": "x=y"}
+    for _ in range(6):
+        reply = client.post("/api/sign-in", json={"password": "x"}, headers=neighbor)
+    assert reply.status_code == 429
+    assert client.post("/api/sign-in", json={"password": GOOD}).status_code == 204
+
+
+def test_who_is_asking():
+    assert who("192.168.1.5") == who("::ffff:192.168.1.5") == "192.168.1.5"
+    # One device can use every address that starts the same way.
+    assert who("2001:db8:1:2::5") == who("2001:db8:1:2:9::1") == "2001:db8:1:2::/64"
+    assert who("2001:db8:1:3::5") != who("2001:db8:1:2::5")
+    assert who("testclient") == "testclient"
+
+
+def test_trusted_proxies():
+    env = {"GWHIPPER_TRUSTED_PROXIES": "172.18.0.2, 10.0.0.0/8"}
+    config = Config.from_environment(env)
+    assert config.trusted_proxies == ("172.18.0.2", "10.0.0.0/8")
+    assert Config.from_environment({}).trusted_proxies == ()
+    for wrong in ("*", "proxy", "0.0.0.0/0", "::/0"):
+        with pytest.raises(BadSetting):
+            Config.from_environment({"GWHIPPER_TRUSTED_PROXIES": wrong})
 
 
 def test_local_names():

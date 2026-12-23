@@ -1,4 +1,5 @@
 import asyncio
+import os
 from itertools import pairwise
 from urllib.parse import parse_qs, urlsplit
 
@@ -6,6 +7,7 @@ import httpx
 import pytest
 
 from gwhipper.discs.toc import Toc, TocTrack
+from gwhipper.metadata import covers as covers_module
 from gwhipper.metadata import musicbrainz as musicbrainz_module
 from gwhipper.metadata.covers import Covers
 from gwhipper.metadata.musicbrainz import LookupFailed, MusicBrainz
@@ -314,3 +316,38 @@ def test_only_a_real_release_id_is_asked_for(monkeypatch):
     for made_up in ("../artist/x", "", RELEASE_ID + "?x"):
         call = lambda service, made_up=made_up: service.release(made_up, 1)  # noqa: E731
         assert use(lambda _: 1 / 0, call, monkeypatch) == (None, [])
+
+
+def test_names_have_a_longest_length(monkeypatch):
+    """Anyone can edit MusicBrainz."""
+    monkeypatch.setattr(musicbrainz_module, "_SECONDS_BETWEEN", 0)
+    long = release(title="x" * 100_000)
+    long["media"][1]["tracks"][0]["title"] = "y" * 100_000
+
+    async def scenario():
+        transport = httpx.MockTransport(
+            lambda _: httpx.Response(200, json={"releases": [long]})
+        )
+        async with httpx.AsyncClient(transport=transport) as client:
+            return await MusicBrainz(client).look_up(DISC_ID)
+
+    [found] = asyncio.run(scenario())
+    assert found.title == "x" * 1000 and found.tracks[0].title == "y" * 1000
+
+
+def test_saved_covers_have_a_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(covers_module, "_MOST_SAVED", 1000)
+    image = b"\xff\xd8\xff" + b"x" * 397  # two fit
+    ids = [f"{n:08d}-0000-0000-0000-000000000000" for n in range(5)]
+
+    async def scenario():
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, content=image))
+        async with httpx.AsyncClient(transport=transport) as client:
+            covers = Covers(client, tmp_path)
+            for number, release_id in enumerate(ids):
+                assert await covers.get(release_id) == image
+                saved = tmp_path / f"{release_id}.jpg"
+                os.utime(saved, (number + 1, number + 1))
+
+    asyncio.run(scenario())
+    assert sorted(p.stem for p in tmp_path.iterdir()) == ids[-2:]

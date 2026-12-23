@@ -11,7 +11,7 @@ tells you when a disc is done or needs you. It runs as one Docker container on y
 > **This project was vibe coded by Claude.** Claude, an AI model made by Anthropic, wrote all of
 > gwhipper's code, tests, design and documentation, including this page. A person who isn't a
 > developer decided what to build, approved every merge and provided the real CD drives for testing.
-> **No human developer has reviewed the code, and it hasn't had a security audit.**
+> **No human developer has reviewed the code. Its only security audit was also done by AI.**
 > [See how it was made](#how-it-was-made).
 
 > [!WARNING]
@@ -76,7 +76,6 @@ album's folder name is taken, the new rip gets a number, such as "Album (2004) (
 
 **Before the first release**
 
-- A security audit, and fixing what it finds
 - Testing by hand with only a keyboard and with a screen reader
 - A ready-made image, so that nobody has to build it
 
@@ -147,8 +146,13 @@ Real drives aren't used while demo mode is on. Its "rips" are short test tones.
   files can't be changed. It can only use the drives and folders you list.
 - Sign-in is on by default. Alert addresses are never shown again after you save them.
 - gwhipper is meant for a home network. It doesn't provide HTTPS itself.
+- It only answers to IP addresses and local names. To use your own domain name, add it to
+  `GWHIPPER_ALLOWED_HOSTS` in `compose.yaml`. Behind a reverse proxy, also set `GWHIPPER_TRUSTED_PROXIES`.
 
-These are design decisions, not a guarantee. As noted above, nobody has audited the code.
+Before the first release, Claude audited the code with Cloudflare's security-audit skill. It found nothing
+of critical or high severity. Both problems of medium severity are fixed, and so are most of the low ones.
+This isn't a guarantee: it was AI checking code that AI wrote, and it read the code without attacking a
+running gwhipper.
 
 ## How it was made
 
@@ -172,6 +176,7 @@ Skills are written instructions that Claude follows for one kind of task.
 | [Matt Pocock's skills](https://github.com/mattpocock/skills): `grilling`, `domain-modeling`, `setup-matt-pocock-skills` | Interviewing the maintainer, the glossary and the decision records |
 | [Impeccable](https://github.com/pbakaus/impeccable) | The visual design, with its review and documentation agents |
 | [good-readme](https://github.com/adewale/good-readme) | This page |
+| [security-audit](https://github.com/cloudflare/security-audit-skill) by Cloudflare | The security audit |
 
 ### MCP servers
 
@@ -196,9 +201,7 @@ search, browser and pull request tools.
 | Browser and accessibility tests | Playwright, [axe-core](https://github.com/dequelabs/axe-core) |
 | Building and checking | Docker, GitHub Actions, GitHub CLI |
 
-**Planned, but not done yet:** a security audit with Cloudflare's
-[security-audit skill](https://github.com/cloudflare/security-audit-skill), and testing by hand with a
-screen reader. Both are due before the first public beta.
+**Planned, but not done yet:** testing by hand with a screen reader, before the first release.
 
 ## Development
 
