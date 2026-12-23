@@ -72,6 +72,17 @@ export const typeWords: Record<DriveType, string> = {
 
 export const offsetListUrl = "http://www.accuraterip.com/driveoffsets.htm";
 
+/** AccurateRip lists the drives of these makers under another name. Its page says so. */
+const accurateRipMakers: Record<string, string> = {
+  "HL-DT-ST": "LG Electronics",
+  MATSHITA: "Panasonic",
+  JLMS: "Lite-ON",
+};
+
+export function makerOnAccurateRip(drive: Drive): string | undefined {
+  return accurateRipMakers[drive.vendor.trim().toUpperCase()];
+}
+
 export function modelName(drive: Drive): string {
   return `${drive.vendor} ${drive.model}`.trim() || "Unknown model";
 }

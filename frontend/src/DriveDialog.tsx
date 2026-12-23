@@ -4,6 +4,7 @@ import { Dialog } from "./Dialog";
 import { Field, useFocusOnError } from "./Field";
 import {
   errorWords,
+  makerOnAccurateRip,
   modelName,
   offsetListUrl,
   showOffset,
@@ -93,6 +94,7 @@ export function DriveDialog({
     );
   }
 
+  const maker = makerOnAccurateRip(drive);
   return (
     <Dialog title={drive.needs_setup ? `Set up ${shownName}` : `Settings for ${shownName}`} onClose={onClose}>
       {stateHelp[drive.state] && <p>{stateHelp[drive.state]}</p>}
@@ -103,11 +105,16 @@ export function DriveDialog({
           hint={
             <>
               A small timing correction that accurate rips need. Every drive of the same model uses
-              the same number. Find <strong>{modelName(drive)}</strong> on{" "}
+              the same number. Search for <strong>{drive.model.trim() || modelName(drive)}</strong> on{" "}
               <a href={offsetListUrl} target="_blank" rel="noreferrer">
                 AccurateRip's list of drive offsets (opens in a new tab)
               </a>
-              . Enter the number exactly as shown there, <strong>including the plus or minus sign</strong>,
+              . {maker && (
+                <>
+                  It lists {drive.vendor.trim()} drives as <strong>{maker}</strong>.{" "}
+                </>
+              )}
+              Enter the number exactly as shown there, <strong>including the plus or minus sign</strong>,
               such as +6 or -102. A number without a sign counts as plus.
             </>
           }

@@ -201,3 +201,31 @@ test("sign-in turned off shows a lasting warning, in Settings only", async ({ pa
     await server.cleanUp();
   }
 });
+
+test("the read offset help uses AccurateRip's name for the maker", async ({ signedIn: page }) => {
+  const [drive] = await page.evaluate(() => fetch("/api/drives").then((reply) => reply.json()));
+  const models = [
+    ["HL-DT-ST", "BD-RE BP60NB10", "LG Electronics"],
+    ["MATSHITA", "BD-RE UJ240AF", "Panasonic"],
+    ["JLMS", "DVD-ROM LTD-165H", "Lite-ON"],
+    ["ASUS", "DRW-24B1ST", null],
+  ] as const;
+  const drives = models.map(([vendor, model], i) => ({ ...drive, id: `made-up-${i}`, vendor, model }));
+  await page.route("**/api/events", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: `event: update\ndata: ${JSON.stringify({ drives, failed_rips: [], pending_rips: [] })}\n\n`,
+    }),
+  );
+  await page.reload();
+  for (const [vendor, model, maker] of models) {
+    await page.getByRole("button", { name: `Set up for ${vendor} ${model}` }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(`Search for ${model} on`)).toBeVisible();
+    const listed = dialog.getByText(`It lists ${vendor} drives as ${maker}.`);
+    await expect(listed).toHaveCount(maker ? 1 : 0);
+    if (!maker) await expect(dialog.getByText("It lists")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
+});

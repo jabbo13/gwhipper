@@ -8,8 +8,9 @@ Decisions from the milestone 2 interview. In progress.
 - Its disc can be identified straight away, but ripping stays unavailable until
   the read offset is set.
 - **First choice, as whipper's README advises:** the person looks up the drive model
-  on AccurateRip's list and types in the offset. gwhipper shows the exact model and
-  links to the list. whipper can then confirm that one number with a disc. This
+  on AccurateRip's list and types in the offset. gwhipper shows the model to
+  search for and links to the list. AccurateRip lists HL-DT-ST drives as LG Electronics, MATSHITA as
+  Panasonic and JLMS as Lite-ON, so gwhipper says that too. whipper can then confirm that one number with a disc. This
   is recommended but can be skipped.
 - **Fallback:** whipper searches its list of offsets, using a disc that is in the
   AccurateRip database. Its README calls this feature "quite primitive".
