@@ -4,7 +4,14 @@ import asyncio
 import logging
 import math
 import time
-from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
+from collections.abc import (
+    Awaitable,
+    Callable,
+    Collection,
+    Coroutine,
+    Iterable,
+    Mapping,
+)
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
@@ -30,8 +37,9 @@ from gwhipper.rips.choosing import (
     choose,
     same_barcode,
 )
-from gwhipper.rips.finishing import name_files, shown_track
+from gwhipper.rips.finishing import has_cover, name_files, shown_track
 from gwhipper.rips.folders import Folders
+from gwhipper.rips.history import Entry
 from gwhipper.rips.model import (
     DONE,
     UNDECIDED,
@@ -51,7 +59,7 @@ from gwhipper.settings import (
     load,
 )
 from gwhipper.whipper.command import Order, arguments, write_settings
-from gwhipper.whipper.log import read_log
+from gwhipper.whipper.log import log_text, read_log
 from gwhipper.whipper.output import Progress
 from gwhipper.whipper.process import run_whipper
 
@@ -356,24 +364,81 @@ class RipManager:
         return rip.state is RipState.PENDING or rip.id in self._with_files
 
     async def track_file(self, rip_id: int, number: int) -> Path | None:
-        """A track to listen to, from a rip that the page still shows."""
-        shown = [slot.rip for slot in self._slots.values() if slot.rip]
-        for rip in shown + self.undecided + self.pending:
-            if rip.id == rip_id and rip.state is not RipState.RIPPING:
-                place = self._folders.library
-                if rip.state in UNDECIDED:
-                    place = self._folders.failed
-                elif rip.state is RipState.PENDING:
-                    place = self._folders.pending
-                name = next((t.file for t in rip.tracks if t.number == number), None)
-                try:
-                    return await asyncio.to_thread(
-                        self._folders.track, rip.id, rip.folder, place, number, name
-                    )
-                except (OSError, ValueError) as error:
-                    log.warning("Track %d can't be played: %s", number, error)
-                    return None
-        return None
+        """A track to listen to."""
+        rip = self._store.get(rip_id)
+        return await asyncio.to_thread(self._track, rip, number) if rip else None
+
+    def _track(self, rip: Rip, number: int) -> Path | None:
+        place = self._place(rip)
+        if not place:
+            return None
+        name = next((t.file for t in rip.tracks if t.number == number), None)
+        try:
+            return self._folders.track(rip.id, rip.folder, place, number, name)
+        except (OSError, ValueError) as error:
+            log.warning("Track %d can't be played: %s", number, error)
+            return None
+
+    def _place(self, rip: Rip) -> Path | None:
+        """The folder that a rip's own folder is in, if it has one."""
+        if rip.state in UNDECIDED:
+            return self._folders.failed
+        return {
+            RipState.FINISHED: self._folders.library,
+            RipState.KEPT: self._folders.library,
+            RipState.PENDING: self._folders.pending,
+        }.get(rip.state)
+
+    # --- The history
+
+    def ended(self) -> list[Entry]:
+        return self._store.ended()
+
+    def rip(self, rip_id: int) -> Rip | None:
+        return self._store.get(rip_id)
+
+    def log(self, rip_id: int) -> str | None:
+        return self._store.log(rip_id)
+
+    def is_waiting(self, rip: Rip) -> bool:
+        """Does it still need someone, on the Failed rips or Pending page?"""
+        if rip.state is RipState.PENDING:
+            # People may have moved its folder themselves. Then nothing can be done.
+            moving = rip.id in self._completing
+            return moving or self._folders.is_pending(rip.folder or "")
+        return rip.state in UNDECIDED
+
+    def folder(self, rip: Rip) -> str | None:
+        """Where gwhipper put it."""
+        place = self._place(rip)
+        return (place / rip.folder).as_posix() if place and rip.folder else None
+
+    def has_tracks(self, rip: Rip) -> bool:
+        """Is there still something to listen to?"""
+        return any(self._track(rip, track.number) for track in rip.tracks)
+
+    async def remove(self, rip_ids: Collection[int]) -> int:
+        """Take rips out of the history. Returns how many. Their files stay."""
+        for slot in self._slots.values():
+            # It may still be opening the tray.
+            ended = slot.rip and slot.rip.state is not RipState.RIPPING
+            if slot.ripping and ended and slot.rip and slot.rip.id in rip_ids:
+                await asyncio.wait({slot.ripping}, timeout=_SECONDS_TO_CANCEL)
+        busy = {s.rip.id for s in self._slots.values() if s.rip and s.busy}
+        gone = set()
+        for rip_id in rip_ids:
+            rip = self._store.get(rip_id)
+            if not rip or rip.state is RipState.RIPPING or self.is_waiting(rip):
+                continue
+            if rip_id not in busy:
+                gone.add(rip_id)
+        for slot in self._slots.values():
+            if slot.rip and slot.rip.id in gone:
+                slot.rip = None
+        self._store.remove(gone)
+        await self._check_library_again()
+        await self._monitor.announce()
+        return len(gone)
 
     async def _reload(self) -> None:
         self.undecided = self._store.in_states(UNDECIDED)
@@ -1041,6 +1106,9 @@ class RipManager:
 
         files = self._folders.prepared(rip.id).files
         results = await asyncio.to_thread(read_log, files)
+        text = await asyncio.to_thread(log_text, files)
+        if text:
+            self._store.save_log(rip.id, text)
         if results:
             rip = rip.model_copy(update={"tracks": self._with_states(rip, results)})
         slot.rip = rip
@@ -1065,6 +1133,7 @@ class RipManager:
             except OSError as error:
                 log.error("A finished rip couldn't be named: %s", error)
                 return Reason.CANT_NAME
+        rip = await self._with_cover_note(rip, self._folders.working)
         try:
             folder = await asyncio.to_thread(
                 self._folders.finish, rip.id, _names(rip).folder, named
@@ -1121,6 +1190,22 @@ class RipManager:
             for t in rip.tracks
         )
         return rip.model_copy(update={"tracks": tracks})
+
+    async def _with_cover_note(self, rip: Rip, place: Path) -> Rip:
+        """The history mentions it if there was no cover art."""
+        if not rip.release_id or rip.options.cover_art is CoverArt.OFF:
+            return rip
+
+        def found() -> bool:
+            album = self._folders.album(rip.id, rip.folder, place)
+            return album is None or has_cover(album)
+
+        try:
+            missing = not await asyncio.to_thread(found)
+        except (OSError, ValueError) as error:
+            log.warning("The cover art couldn't be checked: %s", error)
+            return rip
+        return rip.model_copy(update={"no_cover": missing})
 
     def _added(self, folder: str | None, named: bool) -> None:
         if folder and named and self._library:
@@ -1250,6 +1335,7 @@ class RipManager:
         try:
             if named:
                 rip = await self._name(rip, self._folders.failed)
+                rip = await self._with_cover_note(rip, self._folders.failed)
                 self._store.save(rip)
             if rip.folder:
                 folder = await asyncio.to_thread(

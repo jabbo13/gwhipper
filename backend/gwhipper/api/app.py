@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 
 from gwhipper import appearance, simulation
-from gwhipper.api import rips
+from gwhipper.api import history, rips
 from gwhipper.api import settings as settings_api
 from gwhipper.api.protection import Protection
 from gwhipper.api.views import Body, DriveOut, RipOut
@@ -289,6 +289,7 @@ def create_app(config: Config, database: Database) -> FastAPI:
         await monitor.refresh()
 
     rips.add_addresses(private, manager, cover)
+    history.add_addresses(private, manager)
     settings_api.add_addresses(private, database, folders, alerts)
 
     @private.get("/events", response_class=EventSourceResponse)

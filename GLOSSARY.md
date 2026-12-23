@@ -40,6 +40,10 @@ _Avoid_: CD drive (it may be a DVD or Blu-ray drive), device, burner, reader
 One attempt to copy a **Disc** to music files using one **Drive**.
 _Avoid_: Job, task, import
 
+**History**:
+The record of every **Rip** that has ended. It holds no music, and removing something from it deletes no music.
+_Avoid_: Library, archive, log (that is whipper's own text file about one rip)
+
 **Failed rip**:
 A **Rip** that stopped with a problem, or skipped a track. It is set aside until someone decides about it.
 _Avoid_: Needs attention, error

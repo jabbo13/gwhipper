@@ -1,7 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { api, type Appearance, type Settings, type Status } from "./api";
+import { api, type Appearance, type Drive, type Rip, type Settings, type Status } from "./api";
 import { Dashboard } from "./Dashboard";
 import { FailedRips } from "./FailedRips";
+import { HistoryPage } from "./HistoryPage";
 import { Icon, type IconName } from "./Icon";
 import { PendingRips } from "./PendingRips";
 import { useRoute } from "./route";
@@ -82,6 +83,9 @@ export function Shell({
           <NavLink to="pending" current={route.page} icon="pending">
             Pending
           </NavLink>
+          <NavLink to="history" current={route.page} icon="history">
+            History
+          </NavLink>
           <NavLink to="settings" current={route.page} icon="settings">
             Settings
           </NavLink>
@@ -113,6 +117,8 @@ export function Shell({
               <FailedRips rips={failedRips} drives={drives} />
             ) : route.page === "pending" ? (
               <PendingRips rips={pendingRips} />
+            ) : route.page === "history" ? (
+              <HistoryPage news={endedRips(drives, failedRips, pendingRips)} />
             ) : (
               <Dashboard drives={drives} connected={connected} simulated={status.simulated} />
             )}
@@ -125,6 +131,10 @@ export function Shell({
     </div>
   );
 }
+
+/** Changes when a rip ends or is decided, so that the history knows. */
+const endedRips = (drives: Drive[] | null, ...lists: (Rip[] | null)[]) =>
+  JSON.stringify([drives?.map((d) => d.rip && [d.rip.id, d.rip.state]), lists.map((l) => l?.map((r) => r.id))]);
 
 function NavLink({
   to,

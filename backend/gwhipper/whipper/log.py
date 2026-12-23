@@ -22,6 +22,20 @@ def _state(track: dict[str, Any]) -> TrackState:
     return TrackState.NOT_IN_DATABASE
 
 
+_LONGEST = 1024 * 1024  # in bytes. A usual log has less than a hundredth of this
+
+
+def log_text(files: Path) -> str | None:
+    """The log as whipper wrote it, or None if there is none."""
+    for path in files.glob("**/*.log"):
+        try:
+            with path.open("rb") as file:
+                return file.read(_LONGEST).decode("utf-8", "replace")
+        except OSError:
+            return None
+    return None
+
+
 def read_log(files: Path) -> dict[int, TrackState] | None:
     """How each track turned out. None if there is no readable log."""
     for path in files.glob("**/*.log"):

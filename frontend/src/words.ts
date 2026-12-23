@@ -17,6 +17,7 @@ import {
   type Reason,
   type Release,
   type Rip,
+  type RipState,
   type Theme,
   type Track,
   type TrackState,
@@ -163,6 +164,48 @@ export function dayWords(seconds: number, now = new Date()): string {
   return `on ${then.toLocaleDateString("en", { dateStyle: "long" })}`;
 }
 
+/** The moment that a rip ended, such as "Today, 2:20 PM". */
+export function momentWords(seconds: number, now = new Date()): string {
+  const day = dayWords(seconds, now);
+  if (day.startsWith("on ")) return day.slice(3);
+  const time = new Date(seconds * 1000).toLocaleTimeString("en", { timeStyle: "short" });
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${time}`;
+}
+
+/** The full date and time of a rip. */
+export const dateWords = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleString("en", { dateStyle: "long", timeStyle: "short" });
+
+export function minutesWords(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = plural(minutes % 60, "minute");
+  if (!hours) return rest;
+  return minutes % 60 ? `${plural(hours, "hour")} and ${rest}` : plural(hours, "hour");
+}
+
+export const resultWords: Record<Exclude<RipState, "ripping">, string> = {
+  finished: "Finished",
+  pending: "Pending",
+  failed: "Failed",
+  interrupted: "Interrupted",
+  kept: "Kept anyway",
+  deleted: "Deleted",
+  canceled: "Canceled",
+};
+
+/** More about how a rip ended. */
+export function resultHelp(rip: Rip): string {
+  const missing = rip.tracks.filter((t) => t.state === "waiting" || t.state === "failed").length;
+  const count = rip.tracks.length;
+  if (rip.state === "finished") return outcomeWords(rip.tracks);
+  if (rip.state === "pending") return enteredWords(rip);
+  if (rip.state === "canceled") return `${count - missing} of ${plural(count, "track")} ripped`;
+  if (rip.state === "kept" && missing) {
+    return `${plural(missing, "track")} ${missing === 1 ? "is" : "are"} missing`;
+  }
+  return rip.reason ? reasonWords(rip) : "Someone deleted its files";
+}
+
 export const isUndecided = (rip: Rip) => rip.state === "failed" || rip.state === "interrupted";
 
 /** What there is to say about a disc that isn't being ripped. */
@@ -194,12 +237,15 @@ const discWords: Record<ReturnType<typeof discStatus>, string> = {
   unreadable: "Can't read disc",
 };
 
-const ripWords: Record<Rip["state"], string> = {
+const ripWords: Record<RipState, string> = {
   ripping: "Ripping",
   finished: "Rip finished",
   pending: "Rip finished",
   failed: "Rip failed",
   interrupted: "Rip interrupted",
+  kept: "Rip kept",
+  deleted: "Rip deleted",
+  canceled: "Rip canceled",
 };
 
 export const trackWords: Record<TrackState, string> = {

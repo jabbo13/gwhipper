@@ -134,9 +134,20 @@ export type Reason =
   | "unplugged"
   | "restarted";
 
+/** The last three are only in the history. */
+export type RipState =
+  | "ripping"
+  | "finished"
+  | "pending"
+  | "failed"
+  | "interrupted"
+  | "kept"
+  | "deleted"
+  | "canceled";
+
 export interface Rip {
   id: number;
-  state: "ripping" | "finished" | "pending" | "failed" | "interrupted";
+  state: RipState;
   drive_name: string;
   disc_id: string;
   release_id: string | null;
@@ -158,6 +169,30 @@ export interface Rip {
   current_track: number | null;
   attempt: number;
   minutes_left: number | null;
+}
+
+/** A rip that has ended. */
+export interface HistoryRip extends Rip {
+  /** It still needs someone, on the Failed rips or Pending page. */
+  waiting: boolean;
+}
+
+export interface History {
+  rips: HistoryRip[];
+  matching: number;
+  removable: number;
+  waiting: number;
+}
+
+export interface HistoryDetails {
+  rip: HistoryRip;
+  /** How long it took. */
+  minutes: number | null;
+  folder: string | null;
+  /** Whether there are tracks to listen to. */
+  has_tracks: boolean;
+  no_cover: boolean;
+  log: string | null;
 }
 
 export interface StartRip {
@@ -331,6 +366,13 @@ export const api = {
     request<void>("POST", `/rips/${id}/retry`, { options }),
   keepRip: (id: number) => request<void>("POST", `/rips/${id}/keep`),
   deleteRip: (id: number) => request<void>("DELETE", `/rips/${id}`),
+  history: (words: string, result: string, limit: number) => {
+    const asked = new URLSearchParams({ words, limit: String(limit), ...(result && { result }) });
+    return request<History>("GET", `/history?${asked}`);
+  },
+  historyDetails: (id: number) => request<HistoryDetails>("GET", `/history/${id}`),
+  removeFromHistory: (id: number) => request<void>("DELETE", `/history/${id}`),
+  clearHistory: () => request<void>("DELETE", "/history"),
   settings: () => request<Settings>("GET", "/settings"),
   folders: () => request<Folders>("GET", "/folders"),
   saveRipping: (ripping: RipSettings) => request<void>("PUT", "/settings/ripping", ripping),

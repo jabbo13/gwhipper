@@ -6,12 +6,12 @@ import { isDone } from "./words";
 const PLAYABLE = new Set(["ripped", "accurate", "no_match", "not_in_database"]);
 
 /** Plays the tracks of one rip, one at a time. */
-export function usePlayer(rip: Rip) {
+export function usePlayer(rip: Rip, hasTracks = isDone(rip) || rip.has_files) {
   const audio = useRef<HTMLAudioElement>(null);
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
   const [problem, setProblem] = useState(false);
-  const available = rip.state !== "ripping" && (isDone(rip) || rip.has_files);
+  const available = rip.state !== "ripping" && hasTracks;
 
   function press(chosen: Track) {
     const element = audio.current;

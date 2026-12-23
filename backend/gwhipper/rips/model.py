@@ -78,6 +78,7 @@ class Rip(BaseModel):
     cdr: bool = False
     chosen_by: ChosenBy | None = None  # how an automatic rip got its release
     country: str = ""  # the one that decided, if it did
+    no_cover: bool = False  # cover art was wanted, but there is none
     reason: Reason | None = None
     folder: str | None = None  # inside the library, or the failed or pending folder
     names: Names | None = None  # what it should be called. None for the oldest rips

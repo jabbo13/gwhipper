@@ -57,6 +57,8 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
   your own pattern of whipper's naming codes. If the library seems to have an album already, gwhipper
   tells you before you rip it. It compares folder names only, so it can miss one or be wrong.
 - **Failed rips set aside** until you retry them, keep them anyway or delete them.
+- **A history of rips**, with search, the result of every track and a copy of whipper's log. It stays until you
+  remove it, and removing it never touches your music.
 - **A player** for listening to ripped tracks in the browser.
 
 gwhipper isn't a library manager. It never changes, moves or overwrites music you already have. If an
@@ -70,7 +72,7 @@ album's folder name is taken, the new rip gets a number, such as "Album (2004) (
 |---|---|
 | ![The same dashboard in the light theme](docs/images/dashboard-light.png) | <img src="docs/images/phone.png" alt="The dashboard on a phone, with one drive below the other" width="260"> |
 
-**Not built yet:** Discogs lookup, and a history of rips.
+**Not built yet:** Discogs lookup.
 
 ## Install
 

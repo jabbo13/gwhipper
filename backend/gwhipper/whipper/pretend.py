@@ -13,6 +13,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from mutagen.flac import FLAC, Picture
+
 from gwhipper.library.names import fill_in
 
 log = logging.getLogger("whipper.command.cd")
@@ -54,6 +56,14 @@ def _options() -> argparse.Namespace:
     for name in ("--unknown", "--keep-going", "--cdr"):
         parser.add_argument(name, action="store_true")
     return parser.parse_args()
+
+
+def _embed_cover(file: Path) -> None:
+    picture = Picture()
+    picture.data = b"A pretend cover."
+    music = FLAC(file)
+    music.add_picture(picture)
+    music.save()
 
 
 def main() -> int:
@@ -101,6 +111,8 @@ def main() -> int:
             if number not in disc["unreadable"]:
                 (album / f"{file}.part").replace(album / file)
                 (album / file).write_bytes(_TONE.read_bytes())
+                if options.cover_art == "embed":
+                    _embed_cover(album / file)
                 log.info("CRCs match for track %d", number)
                 break
             if attempt == options.max_retries:

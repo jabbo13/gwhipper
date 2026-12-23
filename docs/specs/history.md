@@ -51,6 +51,10 @@ Not discussed with the maintainer one by one. All are easy to change.
 | Menu on phones | The name "gwhipper" makes room for the fifth item |
 | Rips that still need someone | Listed, with a link to the page where that happens |
 | Missing cover art | A note in the window. No alert, and the result stays the same |
+| A finished rip that is still on a drive's card | Removing it from the history clears the card, too |
+| A pending album whose folder someone moved | No longer waits under **Pending**, so it can be removed |
+| How long a rip took | Not shown for one that a restart interrupted, because nobody knows when it stopped |
+| Search | Ignores capitals, accents and punctuation, and finds the words in any order |
 | Dates | In the time zone of the person's browser |
 | A search without matches | The page says so, and offers to clear the search |
 | Secrets in the log | whipper's log has none. Like every page, the history needs sign-in |
