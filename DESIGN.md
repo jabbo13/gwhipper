@@ -415,6 +415,8 @@ helps. "Don't show this again" is permanent. Settings can bring introductions ba
 An icon and a word for each page. The current page has a lighter plum background and bolder
 text. On a phone, the icon is above the word.
 
+gwhipper's own icon is to the right of its name, above the pages. Phones have no room for either.
+
 While a drive is ripping, the icon for Drives is a lilac disc that turns once every 2.4 seconds, on every
 page. It stays still for people who have asked their device for less motion. Its changed shape and
 color remain, and screen readers hear "Drives (ripping)".

@@ -70,7 +70,10 @@ export function Shell({
     <div className="shell">
       <header className="rail">
         <div className="rail-inside">
-        <span className="brand">gwhipper</span>
+        <span className="brand">
+          gwhipper
+          <img src="/icon.svg" alt="" />
+        </span>
         <nav aria-label="Main">
           <NavLink to="drives" current={route.page} icon={ripping ? "ripping" : "drives"}>
             <span>
