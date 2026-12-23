@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from sqlite3 import Row
 
 from gwhipper.database import Database
+from gwhipper.rips.history import Entry
 from gwhipper.rips.model import Rip, RipState
 
 _JSON = ("tracks", "options", "messages", "names", "album")
@@ -63,6 +64,33 @@ class RipStore:
             RipState.KEPT,
         )
         return [row["folder"] for row in rows]
+
+    def ended(self) -> list[Entry]:
+        """Newest first."""
+        rows = self._database.rows(
+            "SELECT id, state, title, artist FROM rips WHERE state != ? "
+            "ORDER BY ended_at DESC, id DESC",
+            RipState.RIPPING,
+        )
+        return [
+            Entry(row["id"], RipState(row["state"]), row["title"], row["artist"])
+            for row in rows
+        ]
+
+    def save_log(self, rip_id: int, log: str) -> None:
+        with self._database.change() as db:
+            db.execute("INSERT OR REPLACE INTO rip_logs VALUES (?, ?)", (rip_id, log))
+
+    def log(self, rip_id: int) -> str | None:
+        rows = self._database.rows("SELECT log FROM rip_logs WHERE rip_id = ?", rip_id)
+        return str(rows[0]["log"]) if rows else None
+
+    def remove(self, rip_ids: Iterable[int]) -> None:
+        """The records and their logs. Nothing else."""
+        ids = [(rip_id,) for rip_id in rip_ids]
+        with self._database.change() as db:
+            db.executemany("DELETE FROM rip_logs WHERE rip_id = ?", ids)
+            db.executemany("DELETE FROM rips WHERE id = ?", ids)
 
     def on_cards(self) -> list[Rip]:
         rows = self._database.rows("SELECT * FROM rips WHERE on_card = 1 ORDER BY id")

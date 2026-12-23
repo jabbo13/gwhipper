@@ -164,6 +164,13 @@ def name_files(
     return names
 
 
+def has_cover(album: Path) -> bool:
+    if (album / COVER).is_file():
+        return True
+    music = list(_music(album).values())
+    return bool(music) and bool(_open(music[0]).pictures)
+
+
 def _rename(album: Path, names: Mapping[str, str]) -> None:
     """Never onto another file."""
     for old, new in names.items():

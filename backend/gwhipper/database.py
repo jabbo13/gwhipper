@@ -64,6 +64,13 @@ MIGRATIONS = [
     ALTER TABLE rips ADD COLUMN chosen_by TEXT;
     ALTER TABLE rips ADD COLUMN country TEXT NOT NULL DEFAULT '';
     """,
+    """
+    ALTER TABLE rips ADD COLUMN no_cover INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE rip_logs (
+        rip_id INTEGER PRIMARY KEY,
+        log TEXT NOT NULL
+    ) STRICT;
+    """,
 ]
 
 

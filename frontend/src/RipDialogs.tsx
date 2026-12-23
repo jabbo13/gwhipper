@@ -478,7 +478,6 @@ export function TracksDialog({
   onClose: () => void;
 }) {
   const finished = isDone(rip);
-  const { available, button, player } = usePlayer(rip);
   const summary =
     rip.state === "ripping"
       ? "Whether tracks are accurate is checked at the end."
@@ -507,12 +506,27 @@ export function TracksDialog({
           </p>
         </Introduction>
       )}
+      <Tracks rip={rip} />
+      <div className="actions foot">
+        <button type="button" className="primary" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** The tracks of a rip and how they turned out, with a player if there are files. */
+export function Tracks({ rip, hasTracks }: { rip: Rip; hasTracks?: boolean }) {
+  const { available, button, player } = usePlayer(rip, hasTracks);
+  return (
+    <>
       <div className={player ? "with-player" : undefined}>
         <table>
           <thead>
             <tr>
               <th scope="col">Track</th>
-              <th scope="col">{finished ? "AccurateRip" : "Status"}</th>
+              <th scope="col">{isDone(rip) ? "AccurateRip" : "Status"}</th>
               <th scope="col">Length</th>
             </tr>
           </thead>
@@ -543,12 +557,7 @@ export function TracksDialog({
         </table>
       </div>
       {player}
-      <div className="actions foot">
-        <button type="button" className="primary" onClick={onClose}>
-          Close
-        </button>
-      </div>
-    </Dialog>
+    </>
   );
 }
 

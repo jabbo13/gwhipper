@@ -424,6 +424,9 @@ def test_listening_to_ripped_tracks(box):
     codes = [listen(failed, n).status_code for n in (1, 3, 4, 5)]
     assert codes == [200, 200, 404, 404]
     assert box.post(f"rips/{failed}/keep") == 204
+    # It is no longer on its card, but the history can still play it.
+    assert listen(failed, 1).status_code == 200
+    assert box.client.delete(f"/api/history/{failed}").status_code == 204
     assert listen(failed, 1).status_code == 404
 
 

@@ -98,6 +98,27 @@ class RipOut(BaseModel):
         return shown
 
 
+class HistoryRip(RipOut):
+    # It still needs someone, on the Failed rips or Pending page.
+    waiting: bool = False
+
+
+class History(BaseModel):
+    rips: list[HistoryRip]
+    matching: int
+    removable: int
+    waiting: int
+
+
+class HistoryDetails(BaseModel):
+    rip: HistoryRip
+    minutes: int | None  # that it took
+    folder: str | None
+    has_tracks: bool  # still in that folder
+    no_cover: bool
+    log: str | None
+
+
 class DriveOut(BaseModel):
     id: str
     device: str | None
