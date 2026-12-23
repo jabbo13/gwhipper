@@ -32,9 +32,8 @@ Decisions from the milestone 2 interview. In progress.
   nobody has set up come last. Choosing the order comes in milestone 4.
 - Drives aren't grouped by room or rack: they are all connected to one machine.
   Location is an optional note on the card.
-- A line at the top says how many drives need someone. It names up to three, if
-  they all have names of their own, or else leads to the first one. It always takes
-  the same space.
+- A line at the top says how many drives need someone. It doesn't name them,
+  because their cards stand out. With a keyboard or screen reader, a button next to it leads to the first one.
 - "Needs someone" means that a drive holds a disc that isn't an audio CD, or can't be opened. "Can't
   open" is a fault, so it looks different.
 - A drive that nobody has set up is marked "Needs setup", but without the highlight, and isn't counted

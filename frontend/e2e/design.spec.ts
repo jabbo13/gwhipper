@@ -180,26 +180,16 @@ test("identical drives are told apart in words", async ({ signedIn: page }) => {
 test("the summary leads to the drive that needs someone", async ({ signedIn: page, server }) => {
   await prepare(page, server.url);
   const drives = await (await page.request.get(`${server.url}/api/drives`)).json();
-  const save = (name: string) =>
-    page.request.put(`${server.url}/api/drives/${drives[2].id}`, {
-      data: { name, location: "", type: null, read_offset: 6 },
-    });
-  await save("");
+  await page.request.put(`${server.url}/api/drives/${drives[2].id}`, {
+    data: { name: "Tower", location: "", type: null, read_offset: 6 },
+  });
   await page.request.post(`${server.url}/api/simulation/SIM0002/insert-data`);
-  await expect(page.getByText("2 drives need you")).toBeVisible();
-  // One of them has no name of its own, so the names aren't listed.
+  await expect(page.getByText("2 drives need you", { exact: true })).toBeVisible();
+  // The cards show which ones, so the line doesn't name them.
+  await expect(page.getByRole("button", { name: "Drive 2", exact: true })).toHaveCount(0);
   // Only for keyboards and screen readers, so it appears once it has the focus.
   await page.getByRole("button", { name: "Show the first one" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("article", { name: "Drive 2" })).toBeFocused();
-
-  const long = "A drive with a really rather long name that keeps on going";
-  await save(long);
-  await expect(page.getByRole("button", { name: long, exact: true })).toBeVisible();
-  const link = page.getByRole("button", { name: "Drive 2", exact: true });
-  // A short name is never cut to make room for a long one.
-  expect(await link.evaluate((e) => e.scrollWidth <= e.clientWidth && e.clientWidth > 40)).toBe(true);
-  await link.click();
   await expect(page.getByRole("article", { name: "Drive 2" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Eject for Drive 2" })).toBeFocused();

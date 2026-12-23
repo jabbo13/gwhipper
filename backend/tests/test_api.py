@@ -123,6 +123,17 @@ def test_security_headers_are_always_sent(client):
         assert headers["cache-control"] == "no-store"
 
 
+def test_browsers_look_for_a_newer_page_after_an_update(make, tmp_path):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("page")
+    (tmp_path / "assets" / "index-1a2b.js").write_text("code")
+    client = make(web_dir=tmp_path)
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert "immutable" in client.get("/assets/index-1a2b.js").headers["cache-control"]
+    missing = client.get("/assets/index-3c4d.js")
+    assert missing.status_code == 404 and missing.headers["cache-control"] == "no-cache"
+
+
 def test_saving_a_drive(client):
     drive = client.get("/api/drives").json()[0]
     assert drive["needs_setup"] and not drive["saved"]

@@ -105,6 +105,17 @@ function cardButtons(drive: Drive): Buttons {
 
 export const cardId = (drive: Drive) => `drive-${drive.id}`;
 
+/** Shows that something is going on. The words next to it say what. */
+function Dots() {
+  return (
+    <span className="dots" aria-hidden="true">
+      <span>.</span>
+      <span>.</span>
+      <span>.</span>
+    </span>
+  );
+}
+
 export function DriveCard({
   drive,
   name,
@@ -176,16 +187,21 @@ export function DriveCard({
           <div className="card-state">
             <p className="main-words">
               {isAnalyzing(drive) ? press("analyze", main, "link") : main}
+              {rip?.state === "ripping" && !hasBegun(rip) && <Dots />}
             </p>
             {explain && press("have", "Show folder", "link about")}
-            {album && <p className="album">{album}</p>}
-            {artist && <p className="quiet one-line">{artist}</p>}
             {say && <p>{say}</p>}
             {tray && (
               <p className={drive.state === "tray_open" ? "tray-open" : undefined}>
                 {drive.state === "tray_open" && <Icon name="trayOpen" />}
                 <span>{tray}</span>
               </p>
+            )}
+            {album && (
+              <div className="card-album">
+                <p className="album">{album}</p>
+                {artist && <p className="quiet one-line">{artist}</p>}
+              </div>
             )}
           </div>
           {detailed && !rip && <DriveDetails drive={drive} inCard />}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Drive, Rip } from "./api";
+import { loadNewPage } from "./newPage";
 import { nameAmong, spokenWords } from "./words";
 
 interface Update {
@@ -34,11 +35,17 @@ export function useDrives(onSignedOut: () => void) {
 
   useEffect(() => {
     let source: EventSource;
+    let lost = false;
     let retry: ReturnType<typeof setTimeout>;
 
     function connect() {
       source = new EventSource("/api/events");
-      source.addEventListener("open", () => setConnected(true));
+      source.addEventListener("open", () => {
+        setConnected(true);
+        // The server may have been updated in the meantime.
+        if (lost) void loadNewPage();
+        lost = false;
+      });
       source.addEventListener("update", (event) => {
         const next: Update = JSON.parse(event.data);
         if (latest.current) {
@@ -54,6 +61,7 @@ export function useDrives(onSignedOut: () => void) {
       });
       source.addEventListener("error", () => {
         setConnected(false);
+        lost = true;
         // The browser retries by itself, unless the server refused.
         if (source.readyState === EventSource.CLOSED) {
           onSignedOut();

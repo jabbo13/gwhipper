@@ -161,6 +161,35 @@ test("settings and sign-in survive a restart, and the page reconnects", async ({
   await expect(card(page, "Tower")).toBeVisible();
 });
 
+test("an open page loads the new version after an update", async ({ signedIn: page, server }) => {
+  const mark = () => page.evaluate(() => Object.assign(window, { old: true }));
+  const isOld = () => page.evaluate(() => "old" in window);
+  const restart = async () => {
+    await server.stop();
+    await expect(page.getByText("Connection lost. Reconnecting…")).toBeVisible();
+    await server.start();
+    await expect(page.getByText("Connection lost. Reconnecting…")).toBeHidden({ timeout: 15_000 });
+  };
+  await mark();
+  // The same version: nothing happens.
+  const asked = page.waitForResponse((reply) => reply.url() === `${server.url}/`);
+  await restart();
+  await asked;
+  expect(await isOld()).toBe(true);
+
+  // Another version, while a window is open: it waits.
+  await page.evaluate(() => {
+    document.querySelector('script[type="module"]')!.setAttribute("src", "/assets/earlier.js");
+  });
+  await page.getByRole("button", { name: /^Set up/ }).first().click();
+  await restart();
+  await page.waitForTimeout(1500);
+  expect(await isOld()).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect.poll(isOld, { timeout: 10_000 }).toBe(false);
+  await expect(page.getByRole("button", { name: /^Set up/ }).first()).toBeVisible();
+});
+
 test("changing the password signs out other browsers", async ({
   signedIn: page,
   server,
