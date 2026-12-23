@@ -1,0 +1,95 @@
+# Publishes the ready-made image on GHCR, GitHub's place for Docker images.
+#
+# - A tag such as v0.1.0 publishes a release. It must match the version in
+#   backend/pyproject.toml. "latest" is the newest release that isn't a preview.
+# - Starting it by hand, from main, publishes the current code as "test".
+#
+# The image gets its name only after the container test has passed with it.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/jabbo13/gwhipper
+
+jobs:
+  image:
+    name: Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # with main, to compare
+      - name: Choose the names
+        id: names
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+            echo "::error::Only code that is in main can be published."
+            exit 1
+          }
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("backend/pyproject.toml", "rb"))["project"]["version"])')
+          names=test
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$GITHUB_REF_NAME" = "v$version" ] || {
+              echo "::error::The tag is $GITHUB_REF_NAME, but the version is $version."
+              exit 1
+            }
+            names=$version
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && names="$version latest"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+      - name: Install the drive simulator
+        run: |
+          modinfo scsi_debug >/dev/null 2>&1 || {
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)"
+          }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # No name yet, only the digest: a number that stands for exactly this image.
+      # It comes with a list of what's in it, and of how it was built.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          sbom: true
+          provenance: mode=max
+          labels: |
+            org.opencontainers.image.version=${{ steps.names.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Test exactly this image
+        env:
+          TEST_IMAGE: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+        run: docker pull --quiet "$TEST_IMAGE" && bash docker/test.sh
+      - name: Give it its names
+        env:
+          NAMES: ${{ steps.names.outputs.names }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          for name in $NAMES; do
+            docker buildx imagetools create --tag "$IMAGE:$name" "$IMAGE@$DIGEST"
+            echo "- \`$IMAGE:$name\`" >> "$GITHUB_STEP_SUMMARY"
+          done

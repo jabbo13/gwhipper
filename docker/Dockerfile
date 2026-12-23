@@ -37,7 +37,8 @@ RUN echo "discid==1.4.2 --hash=sha256:0d4f854ce31ecef2bc978d6fbca624998a081c068c
 # The full history is needed because whipper works out its version from it.
 RUN git clone --quiet https://github.com/whipper-team/whipper.git /src \
     && git -C /src checkout --quiet "$WHIPPER_COMMIT" \
-    && /opt/whipper/bin/pip install --no-cache-dir --no-deps --no-build-isolation /src
+    && /opt/whipper/bin/pip install --no-cache-dir --no-deps --no-build-isolation /src \
+    && echo "whipper, without changes: https://github.com/whipper-team/whipper/tree/$WHIPPER_COMMIT" > /opt/whipper/SOURCE
 
 FROM base AS server
 COPY --from=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /usr/local/bin/uv
@@ -50,6 +51,10 @@ COPY backend/gwhipper ./gwhipper
 RUN uv sync --locked --no-dev --no-editable
 
 FROM ripping
+LABEL org.opencontainers.image.title="gwhipper" \
+    org.opencontainers.image.description="Guided Whipper, an unofficial web interface for the whipper CD ripper" \
+    org.opencontainers.image.source="https://github.com/jabbo13/gwhipper" \
+    org.opencontainers.image.licenses="GPL-3.0-or-later"
 # Anyone may write to /config, because people choose which user gwhipper runs as.
 # Its database can only be read by that user.
 RUN useradd --uid 1000 --user-group --create-home gwhipper \

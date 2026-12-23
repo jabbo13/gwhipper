@@ -2,6 +2,7 @@
 # Runs gwhipper exactly as compose.example.yaml describes, with two drives that
 # Linux simulates. Only the first is shared with the container.
 # For automated checks only: it needs sudo and adds pretend drives.
+# TEST_IMAGE names an image to test. Without it, this builds one from the source code.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 URL=http://127.0.0.1:8080
@@ -23,12 +24,20 @@ mapfile -t drives < <(find /sys/bus/pseudo/drivers/scsi_debug/ -path '*/block/sr
 echo "Simulated drives: ${drives[*]}"
 shared=${drives[0]}; hidden=${drives[1]}
 
-# The only changes are the ones that the example asks people to make.
+image=${TEST_IMAGE:-}
+if [ -z "$image" ]; then
+    image=gwhipper:being-tested
+    docker build --file docker/Dockerfile --tag "$image" .
+fi
+
+# The only changes are the image, and the ones that the example asks people to make.
 mkdir -p music rips
-sed -e "s#1000:1000#$(id -u):$(id -g)#" \
+sed -e "s#ghcr.io/jabbo13/gwhipper:latest#$image#" \
+    -e "s#1000:1000#$(id -u):$(id -g)#" \
     -e "s#/dev/sr0:/dev/sr0#/dev/$shared:/dev/$shared#" \
     -e "s#\"24\"#\"$(stat -c %g "/dev/$shared")\"#" compose.example.yaml > "$FILE"
-compose up --detach --build --wait --wait-timeout 60
+grep -q "image: $image\$" "$FILE" || fail "the example uses another image"
+compose up --detach --wait --wait-timeout 60
 pass "starts and reports that it is healthy"
 
 in_box() { docker exec gwhipper "$@"; }

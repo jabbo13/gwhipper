@@ -91,4 +91,5 @@ with ripping.
 ## Accessibility & Inclusion
 
 WCAG 2.2 AA. Every task works by keyboard and screen reader. Status is never shown
-by color alone, and nothing relies on dragging or hovering.
+by color alone, and nothing relies on dragging or hovering. Automatic checks cover this;
+the maintainer decided against testing by hand, and the README says so.
