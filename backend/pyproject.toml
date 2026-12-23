@@ -1,6 +1,6 @@
 [project]
 name = "gwhipper"
-version = "0.1.0"
+version = "0.1.1"
 description = "Guided Whipper, an unofficial web interface for the whipper CD ripper"
 requires-python = ">=3.13"
 license = "GPL-3.0-or-later"

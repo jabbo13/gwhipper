@@ -4,7 +4,7 @@
 Docker container, for anyone with a Linux machine and a drive that
 reads audio CDs.
 
-Status: public beta, version 0.1.0. Fixes and what people report come first. Discogs lookup is
+Status: public beta, version 0.1.1. Fixes and what people report come first. Discogs lookup is
 on the roadmap. Don't build it before the maintainer asks for it.
 
 ## Working with the maintainer
