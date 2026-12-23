@@ -337,7 +337,7 @@ function Summary({ drives, connected }: { drives: Drive[] | null; connected: boo
     <div className="summary">
       {drives && drives.length > 0 && (
         <div className="headline">
-          <p>{waitingWords(waiting.length, named.length > 0)}</p>
+          <p>{waitingWords(waiting.length, named.length > 0, drives)}</p>
           {named.length > 0 && (
             <div className="names">
               {named.map((drive, n) => (

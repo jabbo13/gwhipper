@@ -112,11 +112,16 @@ export function actionWords(drive: Drive): string {
   return drive.needs_setup && drive.state !== "not_connected" ? "Set up" : "Drive settings";
 }
 
-/** Is this drive waiting for a person? */
+/** Whether someone still has to set the drive up. They may have left it for later. */
+export const isUntouched = (drive: Drive) => drive.needs_setup && drive.state !== "not_connected";
+
+/** Is this drive waiting for a person? One that nobody has set up yet isn't: it may be left for later. */
 export function needsYou(drive: Drive): boolean {
   if (drive.rip) return isUndecided(drive.rip);
   if (drive.state === "not_connected") return false;
-  if (drive.needs_setup || drive.state === "not_audio" || drive.state === "cant_open") return true;
+  if (drive.state === "cant_open") return true;
+  if (drive.needs_setup) return false;
+  if (drive.state === "not_audio") return true;
   return Boolean(drive.disc && (drive.disc.is_cdr || !["looking", "ready"].includes(discStatus(drive.disc))));
 }
 
@@ -489,8 +494,12 @@ export function releaseFacts(release: Release): string {
   return [origin, packaging].filter(Boolean).join(". ");
 }
 
-export function waitingWords(count: number, namesFollow: boolean): string {
-  if (count === 0) return "Nothing needs you right now";
+export function waitingWords(count: number, namesFollow: boolean, drives: Drive[]): string {
+  if (count === 0) {
+    const connected = drives.filter((drive) => drive.state !== "not_connected");
+    const isNew = connected.length > 0 && connected.every(isUntouched);
+    return isNew ? "Set up a drive to start ripping" : "Nothing needs you right now";
+  }
   const words = count === 1 ? "1 drive needs you" : `${count} drives need you`;
   return namesFollow ? `${words}:` : words;
 }
@@ -503,7 +512,9 @@ export function connectedWords(drives: Drive[]): string {
     return `${rips.length} ripping${soonest < Infinity ? `, ${next} in ${soonest} min` : ""}`;
   }
   const count = drives.filter((d) => d.state !== "not_connected").length;
-  return count === 1 ? "1 drive connected" : `${count} drives connected`;
+  const untouched = drives.filter(isUntouched).length;
+  const words = count === 1 ? "1 drive connected" : `${count} drives connected`;
+  return untouched ? `${words}, ${untouched} not set up` : words;
 }
 
 export interface CardWords {

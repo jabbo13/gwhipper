@@ -160,7 +160,7 @@ def test_appearance_is_saved_for_every_browser(client):
     def shown():
         return client.get("/api/status").json()["appearance"]
 
-    assert shown() == {"theme": "dark", "highlight": "yellow"}
+    assert shown() == {"theme": "dark", "highlight": "lime"}
     choice = {"theme": "device", "highlight": "mint"}
     assert client.put("/api/appearance", json=choice).status_code == 204
     assert shown() == choice
@@ -185,7 +185,7 @@ def test_an_unreadable_appearance_falls_back_to_the_default(make):
     with client.app.state.database.change() as db:
         db.execute("INSERT INTO settings VALUES ('appearance', '{\"theme\": 1}')")
     shown = client.get("/api/status").json()["appearance"]
-    assert shown == {"theme": "dark", "highlight": "yellow"}
+    assert shown == {"theme": "dark", "highlight": "lime"}
 
 
 def test_oversized_requests_are_refused(client):

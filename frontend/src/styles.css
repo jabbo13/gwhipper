@@ -28,7 +28,6 @@
 }
 
 /* The highlight: background, text, ring and disc. Checked for contrast in e2e. */
-:root,
 [data-highlight="yellow"] {
   --hot: #ffd54a;
   --on-hot: #2b2000;
@@ -41,6 +40,7 @@
   --hot-ring: #b45322;
   --hot-well: #ffd9c4;
 }
+:root,
 [data-highlight="lime"] {
   --hot: #c5e65c;
   --on-hot: #1b2600;

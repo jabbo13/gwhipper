@@ -58,7 +58,8 @@ test("every drive status is shown in words, live, and announced", async ({ signe
   const drive = card(page, "SIMULAT DVD-RW TOWER 24");
   await expect(drive.getByText("No disc")).toBeVisible();
   await expect(drive.getByText("Needs setup")).toBeVisible();
-  await expect(page.getByText("3 drives need you")).toBeVisible();
+  await expect(page.getByText("Set up a drive to start ripping")).toBeVisible();
+  await expect(page.locator(".needs-you")).toHaveCount(0);
   for (const [action, words] of [
     ["one_match", "Disc ready"],
     ["insert-data", "Not an audio CD"],

@@ -118,8 +118,8 @@ components:
     rounded: "{rounded.card}"
     padding: "{spacing.card-padding}"
   drive-card-needs-someone:
-    backgroundColor: "{colors.hot-yellow}"
-    textColor: "{colors.on-hot-yellow}"
+    backgroundColor: "{colors.hot-lime}"
+    textColor: "{colors.on-hot-lime}"
     rounded: "{rounded.card}"
     padding: "{spacing.card-padding}"
   drive-card-fault:
@@ -197,9 +197,9 @@ same in both themes.
 
 | Choice | Card | Text | Ring | Disc |
 |---|---|---|---|---|
-| **Yellow** (default) | #ffd54a | #2b2000 | #a07c0c | #ffedb0 |
+| **Yellow** | #ffd54a | #2b2000 | #a07c0c | #ffedb0 |
 | **Orange** | #ffac7d | #2f1007 | #b45322 | #ffd9c4 |
-| **Lime** | #c5e65c | #1b2600 | #66800f | #e7f6b9 |
+| **Lime** (default) | #c5e65c | #1b2600 | #66800f | #e7f6b9 |
 | **Mint** | #72dfc0 | #04291f | #1c7d63 | #c9f5e8 |
 | **Pink** | #ff9dbb | #36071a | #b83c66 | #ffd9e5 |
 
@@ -232,7 +232,10 @@ same in both themes.
 Never use it for a button, a link, decoration or good news. The only other place it
 appears is Settings, where the color is chosen and previewed.
 
-**The Set Choice Rule.** Yellow is the default. Orange, lime, mint and pink are the options.
+**The Left for Later Rule.** A drive that nobody has set up looks idle and isn't counted, because
+people may use their other drives first. Its card says "Needs setup" and has a "Set up" button.
+
+**The Set Choice Rule.** Lime is the default. Yellow, orange, mint and pink are the options.
 There is no free color picker, so that text always stays readable. A new option needs
 all four colors and must pass the readability tests in both themes.
 
@@ -339,9 +342,9 @@ never go on a card. They open in a dialog, so that cards stay short.
 
 | Look | When | How it differs |
 |---|---|---|
-| Idle | Nothing is needed or happening, or a rip has finished | Plum card, no outline |
+| Idle | Nothing is needed or happening, a rip has finished, or nobody has set the drive up yet | Plum card, no outline |
 | Working | Reading a disc, looking it up or ripping it | Violet card, brighter than the plum of an idle one. It turns back to plum when the work ends |
-| Needs someone | Setup, choosing a release, a disc that can't be looked up, a CD-R, an album that may already be in the library, a failed or interrupted rip, or "Not an audio CD" | The whole card is the highlight color. In the light theme it also has a dark outline |
+| Needs someone | Choosing a release, a disc that can't be looked up, a CD-R, an album that may already be in the library, a failed or interrupted rip, or "Not an audio CD" | The whole card is the highlight color. In the light theme it also has a dark outline |
 | Fault | "Can't open" | Normal card with a red outline, ring, icon and status |
 | Not connected | "Not connected" | Page color, dashed outline and dashed ring |
 

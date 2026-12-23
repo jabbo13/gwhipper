@@ -35,13 +35,16 @@ Decisions from the milestone 2 interview. In progress.
 - A line at the top says how many drives need someone. It names up to three, if
   they all have names of their own, or else leads to the first one. It always takes
   the same space.
-- "Needs someone" means that a drive needs setup, holds a disc that isn't an audio CD,
-  or can't be opened. "Can't open" is a fault, so it looks different.
+- "Needs someone" means that a drive holds a disc that isn't an audio CD, or can't be opened. "Can't
+  open" is a fault, so it looks different.
+- A drive that nobody has set up is marked "Needs setup", but without the highlight, and isn't counted
+  as needing someone. People may leave it for later. If no drive is set up, the line at the top says
+  "Set up a drive to start ripping".
 
 ## Appearance
 
 - The theme is dark by default. Light and "Match my device" can be chosen.
-- The highlight color is yellow by default. Orange, lime, mint and pink can be chosen.
+- The highlight color is lime by default. Yellow, orange, mint and pink can be chosen.
   There is no free choice of color, because every color must stay readable.
 - Both are saved in gwhipper and apply to every browser, including the sign-in page.
 
