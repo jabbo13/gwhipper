@@ -280,14 +280,14 @@ test.describe("a long analysis", () => {
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("button", { name: "Save and analyze drive" }).click();
       await dialog.getByRole("button", { name: "Analyze drive" }).click();
-      await expect(dialog.getByText("Analyzing the drive…")).toBeVisible();
+      await expect(dialog.getByRole("heading", { name: "Analyzing Top drive" })).toBeVisible();
       await expectAccessible(page, "analyzing");
       await dialog.getByRole("button", { name: "Close" }).click();
       const top = card(page, "Top drive");
       await expect(top.getByText("Analyzing drive")).toBeVisible();
       await expect(top.getByRole("button", { name: /^(Rip|Eject)/ })).toHaveCount(0);
       await expectAccessible(page, "a card during an analysis");
-      await top.getByRole("button", { name: "Show analysis" }).click();
+      await top.getByRole("button", { name: "Analyzing drive for Top drive" }).click();
       await dialog.getByRole("button", { name: "Cancel analysis" }).click();
       await expect(dialog.getByText("The analysis didn't finish.")).toBeVisible();
       await dialog.getByRole("button", { name: "Do this later" }).click();

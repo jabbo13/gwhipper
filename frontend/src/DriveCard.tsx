@@ -55,7 +55,7 @@ const canEject = (drive: Drive) =>
 function cardButtons(drive: Drive): Buttons {
   const { rip, disc } = drive;
   const settings: Button = ["settings", actionWords(drive)];
-  if (isAnalyzing(drive)) return { also: [["analyze", "Show analysis"]] };
+  if (isAnalyzing(drive)) return { also: [] }; // its main words are the link
   const missing = rip && missingNames(rip);
   const add: Button | undefined = missing ? ["details", addWords[missing]] : undefined;
   if (rip?.state === "ripping") {
@@ -172,7 +172,9 @@ export function DriveCard({
         />
         <div className="card-text">
           <div className="card-state">
-            <p className="main-words">{main}</p>
+            <p className="main-words">
+              {isAnalyzing(drive) ? press("analyze", main, "link") : main}
+            </p>
             {explain && press("have", "Show folder", "link about")}
             {album && <p className="album">{album}</p>}
             {artist && <p className="quiet one-line">{artist}</p>}

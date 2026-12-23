@@ -339,7 +339,8 @@ button, with one or two quiet ones below it. Long names end in "…" on the card
 tracks" has them in full. After a rip, the last line says what the drive is doing now, such as
 "Tray open" or "Disc still in". "Tray open" is bold, with a small drawing of an open
 tray. The eject symbol is only for the
-"Eject" button, at the right end of the main button's row. Without a main button, it has its word too. The cover stays. Folders
+"Eject" button, at the right end of the main button's row. Without a main button, it has its word too. The cover stays. While a drive
+is analyzed, "Analyzing drive" itself is the link to the window that explains it. Folders
 never go on a card. They open in a dialog, so that cards stay short.
 
 | Look | When | How it differs |

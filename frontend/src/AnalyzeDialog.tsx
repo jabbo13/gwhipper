@@ -51,19 +51,20 @@ export function AnalyzeDialog({
   const waiting = state !== "running" && state !== "done";
 
   return (
-    <Dialog title={`Analyze ${name}`} onClose={onClose}>
+    <Dialog title={`${state === "running" ? "Analyzing" : "Analyze"} ${name}`} onClose={onClose}>
       <div className="spaced">
+        {state !== "done" && (
+          <p>
+            Many drives keep music they have just read in a small memory, the audio cache. That can
+            hide reading errors. {state === "running" ? "whipper is checking" : "whipper checks once"}{" "}
+            whether it can get around this drive's cache.
+          </p>
+        )}
         {waiting && (
-          <>
-            <p>
-              Many drives keep music they have just read in a small memory, the audio cache. That can
-              hide reading errors. whipper checks once whether it can get around this drive's cache.
-            </p>
-            <p>
-              Insert <strong>a relatively popular CD that has a good chance of being in the
-              AccurateRip database</strong>. The check only reads it.
-            </p>
-          </>
+          <p>
+            Insert <strong>a relatively popular CD that has a good chance of being in the
+            AccurateRip database</strong>. The check only reads it.
+          </p>
         )}
         <div role="status" className="spaced">
           {(state === "failed" || state === "canceled") && (
@@ -75,8 +76,8 @@ export function AnalyzeDialog({
           {waiting && <p>{discWords(drive, ripping)}</p>}
           {state === "running" && (
             <p>
-              <strong>Analyzing the drive…</strong> This can take a few minutes. Keep the CD in. You
-              can close this window, and the analysis goes on.
+              <strong>This can take a few minutes.</strong> Keep the CD in. You can close this window,
+              and the analysis goes on. The result will be in the drive's settings.
             </p>
           )}
           {state === "done" && drive.defeats_cache !== null && (
