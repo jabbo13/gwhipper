@@ -442,6 +442,8 @@ a drive is removed, the question appears in the same window, inside a red outlin
   with 1, 2, 3 and 8 drives.
 - **Do** make every control at least 2.75rem high, and usable by keyboard. Links inside text can be
   smaller.
+- **Do** keep "Cancel" in the bottom row of a pop-up window, with the main button. Other ways to go on,
+  such as "None of these?", are above that row, with a line between them.
 - **Do** use the words in `GLOSSARY.md`.
 
 ### Don't:

@@ -180,6 +180,11 @@ export function FindDialog({
           <span>{error.choice}</span>
         </p>
       )}
+      <OtherWays
+        title="Not listed?"
+        onDetails={() => onDetails(search)}
+        onAdd={() => onAdd(search)}
+      />
       <div role="status">
         <HaveNotice folder={found} />
       </div>
@@ -215,11 +220,6 @@ export function FindDialog({
           Cancel
         </button>
       </div>
-      <OtherWays
-        title="Not listed?"
-        onDetails={() => onDetails(search)}
-        onAdd={() => onAdd(search)}
-      />
     </Dialog>
   );
 }
