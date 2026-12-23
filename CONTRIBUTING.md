@@ -21,18 +21,12 @@ work". The form asks for what's needed. Leave out passwords, setup codes and ale
 
 ## Suggest an idea
 
-Open an issue and choose "Idea". Describe what you're trying to do, not only the button you'd like. A few
-things are decided:
-
-- gwhipper isn't a library manager. It never changes, moves or overwrites music you already have.
-- It uses whipper to rip, and whipper's and MusicBrainz's own words ([glossary](GLOSSARY.md)).
-- It's for everyone, not for one person's drives, folders or way of working.
-- It runs without special privileges or access to Docker.
+Open an issue and choose "Idea". Describe what you're trying to do, not only the button you'd like.
 
 ## Change the code or the documentation
 
 1. For anything bigger than a small fix, open an issue first, so that your work isn't wasted.
-2. Make your change on a branch of your own copy (a *fork*).
+2. Make your change on a branch of your own fork.
 3. Follow [Development](README.md#development) in the README to run gwhipper and its checks. You don't need
    a CD drive.
 4. Open a pull request against `main`. The same checks run on GitHub, and they must pass.
