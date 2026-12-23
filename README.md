@@ -1,4 +1,4 @@
-# gwhipper
+# gwhipper <img src="frontend/public/icon.svg" alt="gwhipper icon" width="36" height="36" align="top">
 
 **Guided Whipper: an unofficial web interface for the
 [whipper](https://github.com/whipper-team/whipper) CD ripper.**
