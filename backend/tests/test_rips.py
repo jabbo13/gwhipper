@@ -13,6 +13,7 @@ from gwhipper.database import Database
 from gwhipper.rips import folders as folders_module
 from gwhipper.rips import manager as manager_module
 from gwhipper.rips.model import RipState, TrackState
+from gwhipper.whipper.output import Progress
 
 
 def test_one_press_rips_a_known_disc(box, told):
@@ -59,6 +60,23 @@ def test_a_cdr_is_only_ripped_when_allowed(box, told):
     box.insert("cdr")
     assert box.rip(already_have=True) == 204
     box.state("finished")
+
+
+@pytest.mark.parametrize("allowed", [False, True])
+def test_a_title_cant_pose_as_a_cdr(box, told, monkeypatch, allowed):
+    """Whatever the messages say, a rip that worked is kept."""
+    usual = Progress._line
+
+    def fooled(self, stream, line):
+        usual(self, stream, line)
+        self.is_cdr = True
+
+    monkeypatch.setattr(Progress, "_line", fooled)
+    box.insert("one_match")
+    assert box.rip(allow_cdr=allowed) == 204
+    box.state("finished")
+    assert box.files("finished") == ["Ida Vance/Paper Moons (2004)"]
+    assert told == ["Rip started", "Rip finished"]
 
 
 def test_a_failed_rip_has_its_files_at_once(box, monkeypatch):

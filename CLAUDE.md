@@ -4,9 +4,10 @@
 Docker container, for anyone with a Linux machine and a drive that
 reads audio CDs.
 
-Status: milestone 8 (history of rips). Rips, automatic ripping, MusicBrainz lookup
+Status: milestone 9 (first release: no new features before it). Rips, automatic ripping, MusicBrainz lookup
 and search, typed details, the Pending page, failed rips, settings, alerts, album names and
-the "You may already have this" warning and the history work. Discogs doesn't exist yet.
+the "You may already have this" warning and the history work. Discogs lookup is
+on the roadmap for after the first release. Don't build it before then.
 
 ## Working with the maintainer
 

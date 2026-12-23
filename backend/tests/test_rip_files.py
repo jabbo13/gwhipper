@@ -125,6 +125,44 @@ def test_keeping_and_deleting_failed_rips(folders):
     assert not list(folders.failed.iterdir())
 
 
+def test_rips_inside_each_other_stay_apart(folders):
+    """An album and one disc of a set can have the same name."""
+    for rip_id in range(1, 7):
+        work(folders, rip_id)
+    disc = f"{ALBUM}/Disc 1"
+    assert [folders.set_aside(1, ALBUM), folders.set_aside(2, disc)] == [ALBUM, disc]
+    folders.delete(ALBUM)
+    assert names(folders.failed) == [f"{disc}/01. A.flac"]
+    folders.delete(disc)
+    assert not list(folders.failed.iterdir())
+
+    folders.set_aside(3, ALBUM)
+    folders.set_aside(4, disc)
+    assert folders.keep(ALBUM, ALBUM, True, False) == ALBUM
+    assert names(folders.library) == [f"{ALBUM}/01. A.flac"]
+    assert names(folders.failed) == [f"{disc}/01. A.flac"]
+
+    folders.finish(5, ALBUM, False)
+    folders.finish(6, disc, False)
+    folders.delete(ALBUM, pending=True)
+    assert names(folders.pending) == [f"{disc}/01. A.flac"]
+
+
+def test_a_rip_that_cant_move_stays_with_the_one_inside_it(folders, monkeypatch):
+    for rip_id, name in ((1, ALBUM), (2, f"{ALBUM}/Disc 1")):
+        work(folders, rip_id)
+        folders.set_aside(rip_id, name)
+    before = names(folders.failed)
+
+    def broken(*_):
+        raise OSError("no space")
+
+    monkeypatch.setattr(folders, "_move", broken)
+    with pytest.raises(OSError, match="no space"):
+        folders.keep(ALBUM, ALBUM, True, False)
+    assert names(folders.failed) == before
+
+
 @pytest.mark.parametrize("folder", ["", ".", "../finished", "album/..", "/etc/x", ".."])
 def test_only_folders_of_failed_rips_can_be_deleted(folders, folder):
     keep = folders.library / "album" / "Precious"

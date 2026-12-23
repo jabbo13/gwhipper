@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from gwhipper import appearance, simulation
 from gwhipper.api import history, rips
 from gwhipper.api import settings as settings_api
-from gwhipper.api.protection import Protection
+from gwhipper.api.protection import Protection, who
 from gwhipper.api.views import Body, DriveOut, RipOut
 from gwhipper.auth.service import (
     MIN_PASSWORD,
@@ -42,6 +42,8 @@ from gwhipper.rips.manager import MusicBrainzLike, Refused, RipManager, Whipper
 
 log = logging.getLogger(__name__)
 COOKIE = "gwhipper_session"
+_DEVICE = "gwhipper_device"  # see AuthService.new_device
+_DEVICE_SECONDS = 400 * 24 * 60 * 60  # the longest that browsers allow
 # How soon the live page stops after someone signs out elsewhere.
 _SESSION_CHECK_SECONDS = 5.0
 
@@ -158,7 +160,6 @@ def create_app(config: Config, database: Database) -> FastAPI:
     app.state.folders = folders
     app.add_middleware(
         Protection,
-        login_disabled=config.disable_login,
         allowed_hosts=config.allowed_hosts,
     )
 
@@ -170,18 +171,22 @@ def create_app(config: Config, database: Database) -> FastAPI:
             raise HTTPException(401, "sign_in_needed")
 
     def client(request: Request) -> str:
-        return request.client.host if request.client else "unknown"
+        return who(request.client.host) if request.client else "unknown"
 
     def remember(request: Request, response: Response, token: str) -> None:
         forwarded = request.headers.get("x-forwarded-proto", "")
-        response.set_cookie(
-            COOKIE,
-            token,
-            max_age=SESSION_SECONDS,
-            httponly=True,
-            samesite="strict",
-            secure="https" in (request.url.scheme, forwarded),
-        )
+        for name, value, seconds in (
+            (COOKIE, token, SESSION_SECONDS),
+            (_DEVICE, auth.new_device(), _DEVICE_SECONDS),
+        ):
+            response.set_cookie(
+                name,
+                value,
+                max_age=seconds,
+                httponly=True,
+                samesite="strict",
+                secure="https" in (request.url.scheme, forwarded),
+            )
 
     @app.exception_handler(TooManyTries)
     def too_many(_: Request, error: Exception) -> Response:
@@ -237,7 +242,9 @@ def create_app(config: Config, database: Database) -> FastAPI:
 
     @app.post("/api/sign-in", status_code=204)
     def sign_in(body: SignIn, request: Request, response: Response) -> None:
-        remember(request, response, auth.sign_in(body.password, client(request)))
+        device = request.cookies.get(_DEVICE)
+        token = auth.sign_in(body.password, client(request), device)
+        remember(request, response, token)
 
     # --- Only for someone who is signed in
 
@@ -250,7 +257,8 @@ def create_app(config: Config, database: Database) -> FastAPI:
 
     @private.post("/password", status_code=204)
     def password(body: ChangePassword, request: Request, response: Response) -> None:
-        token = auth.change_password(body.current, body.new, client(request))
+        device = request.cookies.get(_DEVICE)
+        token = auth.change_password(body.current, body.new, client(request), device)
         remember(request, response, token)
 
     @private.put("/appearance", status_code=204)

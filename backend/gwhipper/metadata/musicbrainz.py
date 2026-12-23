@@ -35,8 +35,22 @@ _PERFORMERS = {
 }
 _MOST_ASKED, MOST_FOUND = 100, 25
 _SECONDS_BETWEEN = 1.1
+# The longest real title that is well known has about 450 letters. Anyone can edit
+# MusicBrainz, and names much longer than that would only slow everything down.
+_LONGEST_TEXT = 1000
 # Seconds to wait each time it says it is busy. About a minute in total.
 _WAITS = (2, 4, 8, 16, 30)
+
+
+def _shortened(value: Any) -> Any:
+    """The same answer, without text that is far too long to be a name."""
+    if isinstance(value, str):
+        return value[:_LONGEST_TEXT]
+    if isinstance(value, list):
+        return [_shortened(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _shortened(item) for key, item in value.items()}
+    return value
 
 
 class LookupFailed(Exception):
@@ -303,4 +317,4 @@ class MusicBrainz:
             raise LookupFailed("unexpected answer") from error
         if not isinstance(answer, dict):
             raise LookupFailed("unexpected answer")
-        return answer
+        return _shortened(answer)

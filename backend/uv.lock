@@ -7,6 +7,15 @@ resolution-markers = [
     "python_full_version < '3.14'",
 ]
 
+[manifest]
+build-constraints = [
+    { name = "packaging", specifier = "==26.4" },
+    { name = "pathspec", specifier = "==1.1.1" },
+    { name = "pluggy", specifier = "==1.7.0" },
+    { name = "tomlkit", specifier = "==0.15.3" },
+    { name = "trove-classifiers", specifier = "==2026.9.21.13" },
+]
+
 [[package]]
 name = "annotated-doc"
 version = "0.0.7"
@@ -420,6 +429,8 @@ dependencies = [
     { name = "httpx" },
     { name = "mutagen" },
     { name = "pyyaml" },
+    { name = "requests" },
+    { name = "urllib3" },
     { name = "uvicorn" },
 ]
 
@@ -439,6 +450,8 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "mutagen", specifier = ">=1.48.1" },
     { name = "pyyaml", specifier = ">=6" },
+    { name = "requests", specifier = ">=2.34.2" },
+    { name = "urllib3", specifier = ">=2.8.1" },
     { name = "uvicorn", specifier = ">=0.58.0" },
 ]
 

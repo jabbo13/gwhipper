@@ -79,13 +79,18 @@ Decisions from the milestone 2 interview. In progress.
   is up to the person choosing it.
 - After 5 wrong passwords in a row from one device, it must wait 30 seconds. The
   wait doubles with each further miss, up to 15 minutes.
+- A browser that signed in before is recognized, and only its own mistakes make it
+  wait. So nobody else can lock out the owner. A new password forgets the browsers.
+- All others share 20 wrong passwords, plus one more every 5 minutes. Changing the
+  address doesn't give more guesses.
+- Behind a reverse proxy, everyone seems to have the proxy's address.
+  `GWHIPPER_TRUSTED_PROXIES` lists the proxies that may say who is really asking.
 - A forgotten password is cleared with a command run in the container. After a
   restart, the log shows a new setup code. Drives and settings are kept.
 - There is no environment variable for the password: it would sit in readable text
   in the Docker configuration.
-- With sign-in off, only local names and IP addresses work, unless
-  `GWHIPPER_ALLOWED_HOSTS` lists others. This stops a hostile website from posing
-  as gwhipper.
+- Only local names and IP addresses work, unless `GWHIPPER_ALLOWED_HOSTS` lists
+  others. This stops a hostile website from posing as gwhipper.
 
 ## Smaller details chosen while building
 

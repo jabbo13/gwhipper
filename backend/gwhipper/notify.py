@@ -6,24 +6,35 @@ from enum import StrEnum
 from typing import Any
 
 import apprise
+from apprise.manager_attachment import AttachmentManager
 from apprise.manager_plugins import NotificationManager
 
 from gwhipper.database import Database
+from gwhipper.replies import limit_replies
 from gwhipper.settings import AlertSwitches, load
 
 log = logging.getLogger(__name__)
-# Apprise's own messages could contain parts of a secret address.
-logging.getLogger("apprise").setLevel(logging.CRITICAL + 1)
+# Their own messages could contain a secret address, or parts of it.
+for _name in ("apprise", "urllib3"):
+    logging.getLogger(_name).setLevel(logging.CRITICAL + 1)
 
 # These act on the computer that gwhipper runs on, not on a network service.
 _ON_THIS_COMPUTER = (
     "dbus", "kde", "qt", "glib", "gio", "gnome", "macosx", "windows", "blink1",
+    "syslog",
 )  # fmt: skip
 _manager: Any = NotificationManager  # Apprise leaves its types out here
 _manager().disable(*_ON_THIS_COMPUTER)
 
+# Some services can take a key or a template from a file. gwhipper has no use for that,
+# and it could send a file of this computer to someone else.
+_attachments: Any = AttachmentManager
+_attachments().remove("file")
+limit_replies()
+
 _KEY = "alert_service"
 _SECONDS = 30.0
+_LONGEST_TITLE, _LONGEST_BODY = 200, 1500
 
 
 class AlertKind(StrEnum):
@@ -96,7 +107,13 @@ class Alerts:
         try:
             service = _service(address)
             async with asyncio.timeout(_SECONDS):
-                sent = await asyncio.to_thread(service.notify, body=body, title=title)
+                # Saying that it's text keeps a name from becoming part of a web page.
+                sent = await asyncio.to_thread(
+                    service.notify,
+                    body=body[:_LONGEST_BODY],
+                    title=title[:_LONGEST_TITLE],
+                    body_format=apprise.NotifyFormat.TEXT,
+                )
         except Exception as error:
             log.warning("An alert couldn't be sent (%s).", type(error).__name__)
             return False

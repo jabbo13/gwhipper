@@ -1084,7 +1084,8 @@ class RipManager:
         assert slot.rip  # noqa: S101 - a running rip is always on its card
         progress = slot.progress
         rip = slot.rip.model_copy(update={"messages": tuple(progress.messages)})
-        if slot.stopping is Stopping.CANCELED or progress.is_cdr:
+        refused = progress.is_cdr and code != 0 and not order.allow_cdr
+        if slot.stopping is Stopping.CANCELED or refused:
             await asyncio.to_thread(self._folders.clean_up, rip.id)
             done = {"state": RipState.CANCELED, "on_card": False}
             self._store.save(rip.model_copy(update=done))
@@ -1092,7 +1093,7 @@ class RipManager:
             if previous and previous.state in UNDECIDED:
                 slot.rip = previous
                 self._store.save(previous)
-            if progress.is_cdr and slot.disc:
+            if refused and slot.disc:
                 more = {"is_cdr": True, "wanted": rip.album}
                 slot.disc = slot.disc.model_copy(update=more)
                 if not slot.stopping:

@@ -10,6 +10,12 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 _LOCAL_ENDINGS = (".local", ".lan", ".home", ".home.arpa", ".internal", ".localhost")
+_OTHER_SITES = {"cross-site", "same-site"}
+_UNKNOWN_HOST = """gwhipper doesn't know the name in this page's address.
+
+If it is your own domain name, add it to GWHIPPER_ALLOWED_HOSTS in the Docker
+configuration, and start gwhipper again. You can also use this machine's IP address.
+"""
 _MAX_BODY = 64 * 1024
 _HEADERS = {
     "Content-Security-Policy": (
@@ -40,6 +46,19 @@ def is_local_name(host_header: str, allowed: frozenset[str]) -> bool:
         return bool(name) and ("." not in name or name.endswith(_LOCAL_ENDINGS))
 
 
+def who(address: str) -> str:
+    """Whose wrong passwords count together. A device can have many IPv6 addresses."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv4Address):
+        return str(ip)
+    if ip.ipv4_mapped:
+        return str(ip.ipv4_mapped)
+    return str(ipaddress.ip_network((int(ip), 64), strict=False))
+
+
 def from_another_site(headers: Mapping[str, str]) -> bool:
     """Did another website cause this request?"""
     site = headers.get("sec-fetch-site")
@@ -54,16 +73,13 @@ def from_another_site(headers: Mapping[str, str]) -> bool:
 class Protection:
     """Refuses requests from other sites and adds security headers.
 
-    Without a password, a hostile website could point its own name at this
-    machine and act as if it were gwhipper's page. So, when sign-in is turned
-    off, only local names and addresses are accepted.
+    A hostile website could point its own name at this machine and act as if it
+    were gwhipper's page, for example to guess the password. So only local names
+    and addresses are accepted, and the ones that the owner lists.
     """
 
-    def __init__(
-        self, app: ASGIApp, login_disabled: bool, allowed_hosts: frozenset[str]
-    ) -> None:
+    def __init__(self, app: ASGIApp, allowed_hosts: frozenset[str]) -> None:
         self._app = app
-        self._local_only = login_disabled
         self._allowed = allowed_hosts
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -81,11 +97,12 @@ class Protection:
                     added.setdefault("Cache-Control", "no-store")
             await send(message)
 
-        if self._local_only and not is_local_name(
-            headers.get("host", ""), self._allowed
+        is_api = scope["path"].startswith("/api/")
+        if not is_local_name(headers.get("host", ""), self._allowed):
+            await _refuse(send_protected, 421, "unknown_host", is_api)
+        elif (scope["method"] not in _SAFE_METHODS and from_another_site(headers)) or (
+            is_api and headers.get("sec-fetch-site") in _OTHER_SITES
         ):
-            await _refuse(send_protected, 421, "unknown_host")
-        elif scope["method"] not in _SAFE_METHODS and from_another_site(headers):
             await _refuse(send_protected, 403, "other_site")
         elif not _small(headers):
             await _refuse(send_protected, 413, "too_large")
@@ -100,14 +117,17 @@ def _small(headers: Headers) -> bool:
     return length.isdecimal() and int(length) <= _MAX_BODY
 
 
-async def _refuse(send: Send, status: int, reason: str) -> None:
+async def _refuse(send: Send, status: int, reason: str, is_api: bool = True) -> None:
     body = json.dumps({"detail": reason}).encode()
+    kind = b"application/json"
+    if not is_api:  # A person sees this one.
+        body, kind = _UNKNOWN_HOST.encode(), b"text/plain; charset=utf-8"
     await send(
         {
             "type": "http.response.start",
             "status": status,
             "headers": [
-                (b"content-type", b"application/json"),
+                (b"content-type", kind),
                 (b"content-length", str(len(body)).encode()),
             ],
         }

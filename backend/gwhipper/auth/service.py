@@ -21,6 +21,9 @@ _FREE_TRIES = 5
 _FIRST_WAIT = 30
 _LONGEST_WAIT = 15 * 60
 _CLIENTS_REMEMBERED = 10_000
+# For everyone together who hasn't signed in from their device before.
+_SHARED_TRIES = 20
+_SECONDS_PER_TRY = 5 * 60
 
 
 class SetupNotAllowed(Exception):
@@ -76,6 +79,26 @@ class _Waits:
         self._failures.pop(client, None)
 
 
+class _SharedTries:
+    """Limits wrong answers in total, because anyone can change their address."""
+
+    def __init__(self, clock: Callable[[], float]) -> None:
+        self._clock = clock
+        self._left = float(_SHARED_TRIES)
+        self._counted = clock()
+
+    def check(self) -> None:
+        now = self._clock()
+        gained = max(now - self._counted, 0) / _SECONDS_PER_TRY
+        self._left = min(self._left + gained, _SHARED_TRIES)
+        self._counted = now
+        if self._left < 1:
+            raise TooManyTries(int((1 - self._left) * _SECONDS_PER_TRY) + 1)
+
+    def failed(self) -> None:
+        self._left -= 1
+
+
 class AuthService:
     def __init__(
         self, database: Database, clock: Callable[[], float] = time.time
@@ -84,6 +107,7 @@ class AuthService:
         self._clock = clock
         self._hasher = PasswordHasher()
         self._waits = _Waits(clock)
+        self._shared = _SharedTries(clock)
         # Checking a password uses a lot of memory, so do one at a time.
         self._one_at_a_time = threading.Lock()
         self.setup_code: str | None = None
@@ -118,25 +142,50 @@ class AuthService:
             self._waits.succeeded(client)
             return self._new_session()
 
-    def sign_in(self, password: str, client: str) -> str:
+    def sign_in(self, password: str, client: str, device: str | None = None) -> str:
         with self._one_at_a_time:
-            self._waits.check(client)
-            if not self._matches(password):
-                self._waits.failed(client)
-                raise WrongSecret
-            self._waits.succeeded(client)
+            self._check_password(password, client, device)
             return self._new_session()
 
-    def change_password(self, current: str, new: str, client: str) -> str:
+    def change_password(
+        self, current: str, new: str, client: str, device: str | None = None
+    ) -> str:
         """Change the password and sign out everywhere. Returns a new session."""
         with self._one_at_a_time:
-            self._waits.check(client)
-            if not self._matches(current):
-                self._waits.failed(client)
-                raise WrongSecret
-            self._waits.succeeded(client)
+            self._check_password(current, client, device)
             self._save_password(new)
             return self._new_session()
+
+    def _check_password(self, password: str, client: str, device: str | None) -> None:
+        """Wrong passwords from others never make a known device wait."""
+        known = self._is_known(device)
+        who = f"device {device}" if known else client
+        self._waits.check(who)
+        if not known:
+            self._shared.check()
+        if not self._matches(password):
+            self._waits.failed(who)
+            if not known:
+                self._shared.failed()
+            raise WrongSecret
+        self._waits.succeeded(who)
+
+    def new_device(self) -> str:
+        """Proves later that someone signed in from this browser before. It doesn't
+        sign anyone in."""
+        name = secrets.token_urlsafe(16)
+        return f"{name}.{self._signature(name)}"
+
+    def _is_known(self, device: str | None) -> bool:
+        name, _, signature = (device or "").partition(".")
+        expected = self._signature(name)
+        return hmac.compare_digest(signature.encode(), expected.encode())
+
+    def _signature(self, name: str) -> str:
+        # Every new password has another hash, which only gwhipper knows. So a new
+        # password also forgets the devices.
+        key = (self._password_hash() or secrets.token_hex(32)).encode()
+        return hmac.new(key, b"device " + name.encode(), "sha256").hexdigest()
 
     def is_signed_in(self, token: str | None) -> bool:
         if not token:

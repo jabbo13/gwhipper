@@ -11,6 +11,8 @@ dependencies = [
     "httpx>=0.29.0",
     "mutagen>=1.48.1",
     "pyyaml>=6",
+    "requests>=2.34.2",
+    "urllib3>=2.8.1",
     "uvicorn>=0.58.0",
 ]
 
@@ -26,8 +28,18 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
+
+# What hatchling itself needs. Every image is then built with the same tools.
+[tool.uv]
+build-constraint-dependencies = [
+    "packaging==26.4",
+    "pathspec==1.1.1",
+    "pluggy==1.7.0",
+    "tomlkit==0.15.3",
+    "trove-classifiers==2026.9.21.13",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["gwhipper"]

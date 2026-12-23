@@ -84,7 +84,7 @@ Decisions from the milestone 4 interview and the approved sketches.
 
 - One alert service, given as an Apprise address. It is treated as a secret: never
   shown again, sent to the page, or written to the log. Alert types that act on
-  the computer itself instead of the network are refused.
+  the computer itself instead of the network, or that read its files, are refused.
 - Nothing may be left waiting without an alert, because people don't watch the screen.
 - Nine alerts, each with its own switch and all on at first: a rip starts, finishes,
   fails or is interrupted, several releases match, no release matches, a disc is a

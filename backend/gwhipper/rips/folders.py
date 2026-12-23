@@ -3,6 +3,7 @@
 import errno
 import logging
 import os
+import secrets
 import shutil
 import threading
 import time
@@ -174,13 +175,40 @@ class Folders:
         self, top: Path, folder: str, target: Path, wanted: str, incomplete: bool
     ) -> str:
         source = self._inside(top, folder)
-        name = self._move(source, target, wanted, incomplete)
-        self._tidy(source.parent, top)
-        return name
+        if not self._holds_others(source):
+            name = self._move(source, target, wanted, incomplete)
+            self._tidy(source.parent, top)
+            return name
+        alone = top / f".gwhipper-{secrets.token_hex(4)}-moving"
+        alone.mkdir()
+        try:
+            self._move_files(source, alone)
+            return self._move(alone, target, wanted, incomplete)
+        finally:
+            if alone.exists():  # it couldn't be moved
+                self._move_files(alone, source)
+                alone.rmdir()
+
+    @staticmethod
+    def _holds_others(folder: Path) -> bool:
+        """A rip has no folders of its own. If there is one, it's another rip, such
+        as "Album/Disc 1" inside "Album"."""
+        return folder.is_dir() and any(p.is_dir() for p in folder.iterdir())
+
+    @staticmethod
+    def _move_files(source: Path, target: Path) -> None:
+        for file in list(source.iterdir()):
+            if not file.is_dir():
+                file.rename(target / file.name)
 
     def delete(self, folder: str, pending: bool = False) -> None:
         top = self.pending if pending else self.failed
         source = self._inside(top, folder)
+        if self._holds_others(source):
+            for file in list(source.iterdir()):
+                if not file.is_dir():
+                    file.unlink()
+            return
         if source.exists():
             shutil.rmtree(source)
         self._tidy(source.parent, top)

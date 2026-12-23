@@ -1,7 +1,13 @@
 import pytest
 
-from gwhipper.library.names import Problem, examples, name_rip, problem_with
-from gwhipper.metadata.model import Release
+from gwhipper.library.names import (
+    Problem,
+    examples,
+    name_rip,
+    problem_with,
+    track_file,
+)
+from gwhipper.metadata.model import Release, ReleaseTrack
 from gwhipper.settings import Arrangement, NamingSettings
 
 
@@ -108,6 +114,21 @@ def test_long_names_still_fit():
     folder, _ = named(title="é" * 300)
     last = folder.split("/")[-1]
     assert len(last.encode()) <= 200 and last.startswith("éé")
+
+
+@pytest.mark.parametrize("pattern", ["%n %t", "%d - %t. %n", "%t. %n"])
+def test_long_names_keep_the_track_number(pattern):
+    title = "日本" * 60
+    tracks = tuple(ReleaseTrack(title=title, artist="A") for _ in range(3))
+    long = release(title=title, tracks=tracks)
+    files = name_rip(long, "disc", custom("%A/%D", pattern)).files
+    made = [
+        track_file(files, long, "disc", True, (n, title, "A", "A")) for n in (1, 2, 3)
+    ]
+    assert len(set(made)) == 3 and all(len(name.encode()) <= 200 for name in made)
+    # Names that fit stay as they are.
+    short = release(tracks=(ReleaseTrack(title="Song", artist="A"),))
+    assert name_rip(short, "disc", custom("%A/%D", pattern)).files == pattern
 
 
 @pytest.mark.parametrize(
