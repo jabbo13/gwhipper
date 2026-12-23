@@ -55,14 +55,18 @@ Not discussed with the maintainer one by one. All are easy to change.
 | The barcode matches none, and automatic ripping is off | The card asks to check the release, too, instead of showing "Disc ready" |
 | Checking a single release | It is already selected in the window, so that one press rips it |
 | "No barcode to compare" | The disc has none, the drive can't read it, or MusicBrainz lists none for any matching release. If it lists some, and none is the disc's, gwhipper asks |
-| Comparing barcodes | Zeros at the start don't count. A barcode of only zeros is no barcode |
+| Comparing barcodes | Zeros at the start don't count. A barcode of only zeros, or whose last digit doesn't fit the others, is no barcode |
+| A drive takes long to read the barcode | After 10 seconds gwhipper goes on without it |
+| A drive loses sight of its disc for a moment, or is plugged in again | That doesn't count as putting a CD in |
+| A rip can't start by itself, such as when the disk is full | An alert says so |
 | Releases sold in several countries | Count for each country that MusicBrainz lists. "Europe" and "Worldwide" can be chosen, but only match releases listed that way |
 | Cards of empty drives | Say that a CD will be ripped automatically |
 | No alert service is set up | The setting says that nobody will be told when a rip needs an answer |
 | Alerts | The switch for several matching releases also covers a release that needs a check |
 
-## To confirm while building
+## To confirm on a real drive
 
-The barcode has to be readable before the rip starts, without slowing the lookup much. So far it was
-only seen in cue sheets that whipper made during rips: three of four real CDs had one, and all three
+gwhipper asks the drive for the barcode with the same kind of request as for the table of contents,
+while MusicBrainz is being asked. This hasn't been tried on a real drive yet. So far the barcode was only
+seen in cue sheets that whipper made during rips: three of four real CDs had one, and all three
 matched MusicBrainz.

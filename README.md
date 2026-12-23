@@ -45,6 +45,9 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
   even for identical drives.
 - **Choosing the release on the page.** It looks the disc up on MusicBrainz first. If several releases match, you
   compare them and choose, and gwhipper tells whipper which one to use.
+- **Automatic ripping**, if you turn it on. Put a CD in, and the rip starts by itself. If several
+  releases match, gwhipper compares the barcode stored on many CDs with MusicBrainz, then uses your preferred
+  country. If it still isn't sure, it asks you.
 - **CDs that MusicBrainz doesn't recognize.** Search MusicBrainz for the release, add the disc to it
   yourself, or type the details. gwhipper then names and tags the files. Albums that still need track
   titles wait on their own page.
@@ -67,7 +70,7 @@ album's folder name is taken, the new rip gets a number, such as "Album (2004) (
 |---|---|
 | ![The same dashboard in the light theme](docs/images/dashboard-light.png) | <img src="docs/images/phone.png" alt="The dashboard on a phone, with one drive below the other" width="260"> |
 
-**Not built yet:** Discogs lookup, automatic ripping, and a history of rips.
+**Not built yet:** Discogs lookup, and a history of rips.
 
 ## Install
 

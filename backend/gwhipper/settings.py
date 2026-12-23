@@ -40,6 +40,12 @@ class RipSettings(_Saved):
 
     options: RipOptions = RipOptions()
     cdr_without_asking: bool = False
+    # A rip starts when a CD is put in, if it's clear which release it is.
+    automatic: bool = False
+    # Only for automatic rips. Empty means no preference.
+    country: Annotated[str, Field(pattern=r"^([A-Z]{2})?$")] = ""
+    # Rip the only release that matches, even if it isn't from that country.
+    other_country: bool = False
     # Adds "(incomplete)" to the folder of a kept rip that misses tracks.
     mark_incomplete: bool = False
 

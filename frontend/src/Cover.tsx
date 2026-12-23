@@ -20,11 +20,14 @@ export function Album({
   releaseId,
   title,
   artist,
+  also,
   children,
 }: {
   releaseId: string | null;
   title: string;
   artist: string;
+  /** Less important than what the children say. */
+  also?: string;
   children?: string | undefined;
 }) {
   return (
@@ -36,6 +39,7 @@ export function Album({
         <p className="album">{title}</p>
         {artist && <p className="quiet">{artist}</p>}
         {children && <p>{children}</p>}
+        {also && <p className="quiet">{also}</p>}
       </div>
     </div>
   );

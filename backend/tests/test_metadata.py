@@ -53,7 +53,10 @@ def release(**changes):
         "artist-credit": credit,
         "date": "1993",
         "country": "GB",
-        "release-events": [{"area": {"name": "United Kingdom"}}, {"area": None}],
+        "release-events": [
+            {"area": {"name": "United Kingdom", "iso-3166-1-codes": ["GB"]}},
+            {"area": None},
+        ],
         "label-info": [{"catalog-number": "C1", "label": {"name": "L"}}, {}],
         "barcode": None,
         "packaging": "Digipak",
@@ -82,6 +85,7 @@ def test_reading_a_release(monkeypatch):
     assert (found.title, found.artist) == ("Album", "One & Two")
     assert (found.disc_number, found.disc_total) == (2, 2)
     assert found.countries == ("United Kingdom",) and found.labels == ("L",)
+    assert found.country_codes == ("GB",)
     assert found.catalog_numbers == ("C1",) and found.barcode == ""
     assert [t.artist for t in found.tracks] == ["Guest", "One & Two"]
 

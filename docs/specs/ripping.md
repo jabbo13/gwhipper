@@ -7,7 +7,7 @@ Decisions from the milestone 4 interview and the approved sketches.
 - When an audio CD goes in, gwhipper reads its table of contents and looks up its
   disc ID on MusicBrainz. No button is needed.
 - **One release matches:** the card shows "Disc ready" with the album.
-- **Several match:** the card is highlighted and asks "Which release?". Nothing is
+- **Several match**, and the barcode stored on the disc doesn't settle it: the card is highlighted and asks "Which release?". Nothing is
   selected at first. The list shows label, catalog number, barcode, date, country
   and packaging, to compare with the case.
 - **None matches:** see [unrecognized-cds.md](unrecognized-cds.md), which replaces ripping it as an
@@ -15,13 +15,15 @@ Decisions from the milestone 4 interview and the approved sketches.
 - **MusicBrainz is busy:** gwhipper keeps trying for about a minute.
 - **MusicBrainz can't be reached:** the card says so, and offers to look it up again
   or to enter its details.
-- Discogs and automatic ripping come later.
+- Automatic ripping and the barcode check: see [automatic-ripping.md](automatic-ripping.md).
+- Discogs comes later.
 
 ## Starting
 
 - One press on **Rip** starts it with the usual settings. **Rip options** changes
   settings for one rip, marks each change and can put the usual setting back. From
   there, people can go back to choose another release. Their options are kept.
+- With automatic ripping on, putting a CD in starts it.
 - A rip needs the drive's read offset, folders that gwhipper can write
   to, and 2 GB of free space.
 - **CD-R:** gwhipper asks before ripping one. A setting skips the question.

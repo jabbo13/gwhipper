@@ -14,6 +14,10 @@ _Avoid_: Edition, version, pressing
 All the **Releases** of the same album, taken together.
 _Avoid_: Album (when the difference from a release matters)
 
+**Barcode**:
+The number that identifies a **Release** in shops. Many CDs also have it stored on the **Disc**, where the CD standard calls it the Media Catalog Number. MusicBrainz lists it for each release.
+_Avoid_: UPC, EAN, MCN (on screens)
+
 **Medium**:
 One of the physical items in a **Release**, such as disc 2 of a two-CD set.
 _Avoid_: Volume

@@ -5,7 +5,7 @@ import logging
 import math
 import time
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol
@@ -22,6 +22,14 @@ from gwhipper.library.names import Names, folder_name, name_rip, name_unknown
 from gwhipper.metadata.model import Details, Found, Release
 from gwhipper.metadata.musicbrainz import LookupFailed
 from gwhipper.notify import AlertKind, Alerts
+from gwhipper.rips.choosing import (
+    Choice,
+    ChosenBy,
+    Doubt,
+    Preference,
+    choose,
+    same_barcode,
+)
 from gwhipper.rips.finishing import name_files, shown_track
 from gwhipper.rips.folders import Folders
 from gwhipper.rips.model import (
@@ -62,6 +70,10 @@ _ENOUGH_TO_ESTIMATE = 0.02
 # whipper is certainly done with MusicBrainz by then.
 _LONGEST_TURN = 60.0
 _SECONDS_TO_CANCEL = 20.0
+# A drive that can't find a barcode may search for a while.
+_BARCODE_PATIENCE = 10.0
+# So many looks at an empty drive in a row mean that someone took the disc out.
+_LOOKS_EMPTY = 2
 # How long the names of the library's folders are remembered.
 _LIBRARY_SECONDS = 600.0
 # Only say that the library is being checked if it takes this long.
@@ -100,6 +112,10 @@ class Disc(BaseModel):
     wanted: Release | None = None
     already_have: dict[str, str] = {}  # release ID: folder in the library
     checking_library: bool = False
+    barcode: str = ""  # stored on the disc
+    same_barcode: tuple[str, ...] = ()  # the IDs of releases that have it, too
+    suggested: str | None = None  # the ID of the release to rip, if that is clear
+    doubt: Doubt | None = None  # why someone should check the only match
 
 
 class MusicBrainzLike(Protocol):
@@ -131,6 +147,8 @@ class Album:
     tracks: tuple[Track, ...]
     names: Names
     release: Release | None = None  # only if gwhipper names the files itself
+    chosen_by: ChosenBy | None = None  # for automatic rips
+    country: str = ""
 
 
 def _shown_title(release: Release) -> str:
@@ -203,6 +221,7 @@ class Slot:
 
     def __init__(self) -> None:
         self.has_disc: bool | None = None  # None until the first look
+        self.looks_empty = 0  # in a row
         self.not_audio: bool | None = None  # the same, for a disc without music
         self.disc: Disc | None = None
         self.rip: Rip | None = None  # the one on the drive's card
@@ -228,6 +247,14 @@ def _drive_name(drive: DriveView) -> str:
 
 def _album_words(rip: Rip) -> str:
     return f"{rip.title} by {rip.artist}" if rip.artist else rip.title
+
+
+async def _known(barcode: str) -> str:
+    return barcode
+
+
+async def _ignoring_answer(lookup: Coroutine[Any, Any, Choice]) -> None:
+    await lookup
 
 
 def _tracks_words(numbers: list[int]) -> str:
@@ -391,12 +418,21 @@ class RipManager:
                 slot.not_audio = False
                 if not slot.has_disc:
                     new = slot.has_disc is False
+                    # Not a drive that lost sight of its disc, or was plugged in again.
+                    put_in = new and slot.looks_empty >= _LOOKS_EMPTY
                     slot.has_disc = True
                     slot.identifying = asyncio.create_task(
-                        self._identify(slot, drive, new)
+                        self._identify(slot, drive, new, put_in)
                     )
+                slot.looks_empty = 0
             elif drive.state in _EMPTY:
                 slot.has_disc = False
+                if drive.state is DriveState.TRAY_OPEN:
+                    slot.looks_empty = _LOOKS_EMPTY
+                elif drive.state is DriveState.NO_DISC:
+                    slot.looks_empty += 1
+                else:
+                    slot.looks_empty = 0
                 self._forget_disc(slot)
                 not_audio = drive.state is DriveState.NOT_AUDIO
                 if not_audio and slot.not_audio is False:
@@ -422,7 +458,9 @@ class RipManager:
             self._store.save(slot.rip.model_copy(update={"on_card": False}))
             slot.rip = None
 
-    async def _identify(self, slot: Slot, drive: DriveView, new: bool) -> None:
+    async def _identify(
+        self, slot: Slot, drive: DriveView, new: bool, put_in: bool
+    ) -> None:
         assert drive.device  # noqa: S101 - a drive with a disc has one
         try:
             toc: Toc = await asyncio.to_thread(self._detector.read_toc, drive.device)
@@ -445,19 +483,95 @@ class RipManager:
         rip = slot.rip
         if rip and (rip.disc_id != disc.id or (new and rip.state in DONE)):
             self._leave_card(slot)
-        await self._look_up(slot, disc, drive if new and not slot.rip else None)
+        settings = load(self._database, RipSettings)
+        automatic = settings.automatic and put_in
+        failed = self._failed_before(disc.id) if automatic else None
+        preference = Preference(settings.country, settings.other_country)
+        choice = await self._look_up(
+            slot,
+            disc,
+            drive if new and not slot.rip and not failed else None,
+            drive.device,
+            preference if automatic else None,
+        )
+        if automatic:
+            await self._rip_automatically(slot, drive, choice, failed)
 
-    async def _look_up(self, slot: Slot, disc: Disc, tell: DriveView | None) -> None:
+    def _failed_before(self, disc_id: str) -> Rip | None:
+        """The last rip of this disc that waits for a decision."""
+        rips = self._store.in_states(UNDECIDED)
+        return next((rip for rip in rips if rip.disc_id == disc_id), None)
+
+    async def _rip_automatically(
+        self, slot: Slot, drive: DriveView, choice: Choice, failed: Rip | None
+    ) -> None:
+        disc = slot.disc
+        if not disc or (not failed and not choice.release):
+            return  # someone has already been told what is needed
+        if failed and not failed.album and disc.lookup is Lookup.OFFLINE:
+            self._tell_offline(drive)  # whipper needs MusicBrainz for this one
+            return
+        # Reading the barcode may have kept the drive from saying what is in it.
+        await self._monitor.refresh()
+        try:
+            if failed:
+                await self._again(drive.id, disc, failed, None)
+            elif choice.release:
+                await self.start(drive.id, choice.release.id, chosen_by=choice.by)
+        except Refused as refused:
+            # Someone was faster, took the disc out, or was already told.
+            if refused.reason in ("already_ripping", "no_disc", "already_have"):
+                return
+            advice = "Its card says what is wrong when you choose “Rip”."
+            if refused.reason == "needs_setup":
+                advice = "Set up the drive first."
+            elif refused.reason.startswith("folder_"):
+                advice = "Check the folders in Settings, then choose “Rip”."
+            self._tell_disc_problem(drive, "Can't rip automatically", advice)
+
+    async def _read_barcode(self, device: str) -> str:
+        try:
+            async with asyncio.timeout(_BARCODE_PATIENCE):
+                return await asyncio.to_thread(self._detector.read_barcode, device)
+        except (OSError, TimeoutError) as error:
+            # Many discs have none, and some drives can't read it.
+            log.info("%s gave no barcode: %s", device, error or "it took too long")
+            return ""
+
+    async def _look_up(
+        self,
+        slot: Slot,
+        disc: Disc,
+        tell: DriveView | None,
+        device: str | None = None,
+        preference: Preference | None = None,
+    ) -> Choice:
+        """With a device, the barcode is read from its disc, too."""
         slot.disc = disc.model_copy(update={"lookup": Lookup.LOOKING})
         await self._monitor.announce()
         releases: list[Release] = []
+        barcode = asyncio.create_task(
+            self._read_barcode(device) if device else _known(disc.barcode)
+        )
         try:
             releases = await self._musicbrainz.look_up(disc.id)
             lookup = Lookup.FOUND if releases else Lookup.NONE
         except LookupFailed as error:
             log.warning("MusicBrainz couldn't be reached: %s", error)
             lookup = Lookup.OFFLINE
-        found = {"lookup": lookup, "releases": tuple(releases)}
+        except asyncio.CancelledError:
+            barcode.cancel()
+            raise
+        stored = await barcode
+        choice = choose(releases, stored, preference) if releases else Choice()
+        found = {
+            "lookup": lookup,
+            "releases": tuple(releases),
+            "barcode": stored,
+            "same_barcode": tuple(r.id for r in same_barcode(releases, stored)),
+            "suggested": choice.release.id if choice.release else None,
+            "doubt": choice.doubt,
+        }
         disc = disc.model_copy(update=found)
         checking = asyncio.create_task(self._already_have(disc.id, releases))
         try:
@@ -474,18 +588,31 @@ class RipManager:
         more = {"already_have": have, "is_cdr": is_cdr}
         slot.disc = disc.model_copy(update=more)
         await self._monitor.announce()
-        if tell and have and len(releases) == 1 and not slot.busy:
-            album = f"{releases[0].title} by {releases[0].artist}"
+        only = choice.release
+        if tell and only and only.id in have and not slot.busy:
+            album = f"{only.title} by {only.artist}"
             self._alerts.tell(
                 AlertKind.ALREADY_HAVE,
                 "You may already have this",
                 f"{album} in {_drive_name(tell)}. Your library has "
-                f"{have[releases[0].id]}. Swap the disc, or choose “Rip anyway”.",
+                f"{have[only.id]}. Swap the disc, or choose “Rip anyway”.",
             )
+        return choice
 
     def _tell_lookup(self, disc: Disc, tell: DriveView | None) -> None:
         releases, lookup = disc.releases, disc.lookup
-        if tell and len(releases) > 1:
+        if tell and disc.doubt:
+            why = {
+                Doubt.BARCODE: "has a different barcode than the disc",
+                Doubt.COUNTRY: "isn't from your preferred country",
+            }[disc.doubt]
+            self._alerts.tell(
+                AlertKind.SEVERAL_MATCH,
+                "Check the release",
+                f"{releases[0].title} by {releases[0].artist} in {_drive_name(tell)}. "
+                f"The only release that matches {why}. The rip waits for you.",
+            )
+        elif tell and len(releases) > 1 and not disc.suggested:
             self._alerts.tell(
                 AlertKind.SEVERAL_MATCH,
                 "Which release?",
@@ -500,12 +627,15 @@ class RipManager:
                 "Find its release, or enter its details, to start the rip.",
             )
         elif tell and lookup is Lookup.OFFLINE:
-            self._tell_disc_problem(
-                tell,
-                "Can't look up disc",
-                "MusicBrainz can't be reached. Look it up again, or enter its "
-                "details yourself.",
-            )
+            self._tell_offline(tell)
+
+    def _tell_offline(self, drive: DriveView) -> None:
+        self._tell_disc_problem(
+            drive,
+            "Can't look up disc",
+            "MusicBrainz can't be reached. Look it up again, or enter its "
+            "details yourself.",
+        )
 
     # --- The music library
 
@@ -581,7 +711,8 @@ class RipManager:
         if slot.busy:
             raise Refused("already_ripping")
         if slot.disc.lookup is not Lookup.LOOKING:
-            slot.identifying = asyncio.create_task(self._look_up(slot, slot.disc, None))
+            again = self._look_up(slot, slot.disc, None)
+            slot.identifying = asyncio.create_task(_ignoring_answer(again))
         if slot.identifying:
             await asyncio.wait({slot.identifying})
         if not slot.disc:
@@ -629,6 +760,7 @@ class RipManager:
         options: RipOptions | None = None,
         allow_cdr: bool = False,
         already_have: bool = False,
+        chosen_by: ChosenBy | None = None,
     ) -> None:
         """Rip a release that matches, one that was found, or with typed details.
 
@@ -654,14 +786,18 @@ class RipManager:
         elif disc.wanted and not release_id:
             album = _album(disc, disc.wanted, naming, matched=False)
         else:
-            chosen = [r for r in disc.releases if r.id == release_id]
-            if release_id is None and len(disc.releases) == 1:
-                chosen = list(disc.releases)
+            wanted = release_id or disc.suggested
+            chosen = [r for r in disc.releases if r.id == wanted]
             if not chosen:
                 raise Refused("choose_release")
             if chosen[0].id in disc.already_have and not already_have:
                 raise Refused("already_have", disc.already_have[chosen[0].id])
             album = _album(disc, chosen[0], naming, matched=True)
+            if chosen_by:
+                country = ""
+                if chosen_by is ChosenBy.COUNTRY:
+                    country = load(self._database, RipSettings).country
+                album = replace(album, chosen_by=chosen_by, country=country)
         await self._begin(drive_id, disc, album, options, allow_cdr)
 
     async def retry(self, rip_id: int, options: RipOptions | None) -> None:
@@ -670,6 +806,11 @@ class RipManager:
         disc = self._slots[drive_id].disc if drive_id else None
         if not drive_id or not disc:
             raise Refused("no_disc")
+        await self._again(drive_id, disc, rip, options)
+
+    async def _again(
+        self, drive_id: str, disc: Disc, rip: Rip, options: RipOptions | None
+    ) -> None:
         tracks = tuple(
             t.model_copy(update={"state": TrackState.WAITING}) for t in rip.tracks
         )
@@ -679,7 +820,16 @@ class RipManager:
         for release in (*disc.releases, *([rip.album] if rip.album else [])):
             if (release.id or None) == rip.release_id:
                 names = name_rip(release, disc.id, naming)
-        album = Album(rip.release_id, rip.title, rip.artist, tracks, names, rip.album)
+        album = Album(
+            rip.release_id,
+            rip.title,
+            rip.artist,
+            tracks,
+            names,
+            rip.album,
+            rip.chosen_by,
+            rip.country,
+        )
         await self._begin(drive_id, disc, album, options, rip.cdr)
 
     async def _begin(
@@ -728,6 +878,8 @@ class RipManager:
                     tracks=album.tracks,
                     options=order.options,
                     cdr=order.allow_cdr,
+                    chosen_by=album.chosen_by,
+                    country=album.country,
                     names=album.names,
                 )
             )

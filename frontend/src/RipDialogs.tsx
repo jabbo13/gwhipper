@@ -11,6 +11,7 @@ import { fromDraft, RETRIES_ERROR, RipFields, toDraft } from "./RipFields";
 import { usePlayer } from "./usePlayer";
 import { useSettings } from "./useSettings";
 import {
+  chosenWords,
   discSize,
   errorWords,
   isDone,
@@ -18,6 +19,7 @@ import {
   outcomeWords,
   reasonWords,
   releaseFacts,
+  releaseHelp,
   shownTracks,
   trackWords,
 } from "./words";
@@ -66,12 +68,16 @@ export function ReleaseDialog({
   others: ReactNode;
   onClose: () => void;
 }) {
-  const [chosen, setChosen] = useState<Release | null>(start);
+  const releases = drive.disc?.releases ?? [];
+  // With only one, there is nothing to choose.
+  const only = releases.length === 1 ? releases[0]! : null;
+  const [chosen, setChosen] = useState<Release | null>(start ?? only);
   const [missing, setMissing] = useState<{ text: string } | null>(null);
   const { run, busy, notice } = useAction(onClose);
   const form = useFocusOnError(missing);
   const id = useId();
-  const releases = drive.disc?.releases ?? [];
+  const same = drive.disc?.same_barcode ?? [];
+  const inOrder = [...releases].sort((a, b) => Number(same.includes(b.id)) - Number(same.includes(a.id)));
 
   function withChoice(action: (release: Release) => void) {
     if (chosen) action(chosen);
@@ -79,10 +85,9 @@ export function ReleaseDialog({
   }
 
   return (
-    <Dialog title={`Choose the release in ${name}`} onClose={onClose}>
+    <Dialog title={`${only ? "Check" : "Choose"} the release in ${name}`} onClose={onClose}>
       <p id={`${id}-help`}>
-        {releases.length} releases on MusicBrainz match this disc. Compare them with the back of
-        the case. The barcode and catalog number are the surest signs.
+        {drive.disc && releaseHelp(drive.disc)}
       </p>
       <Introduction name="releases">
         <p>
@@ -106,17 +111,22 @@ export function ReleaseDialog({
         >
           <legend className="visually-hidden">Release</legend>
           <ul className="releases">
-            {releases.map((release) => (
+            {inOrder.map((release) => (
               <ReleaseChoice
                 key={release.id}
                 group={id}
                 release={release}
                 checked={chosen?.id === release.id}
+                same={same.includes(release.id)}
                 onChoose={() => {
                   setChosen(release);
                   setMissing(null);
                 }}
-              />
+              >
+                {drive.disc?.doubt === "barcode" && (
+                  <Fact name="On your CD" value={drive.disc.barcode} />
+                )}
+              </ReleaseChoice>
             ))}
           </ul>
         </fieldset>
@@ -133,7 +143,7 @@ export function ReleaseDialog({
               target="_blank"
               rel="noreferrer"
             >
-              Compare them on MusicBrainz (opens in a new tab)
+              {only ? "See it" : "Compare them"} on MusicBrainz (opens in a new tab)
             </a>
           </p>
         )}
@@ -163,6 +173,7 @@ export function ReleaseChoice({
   release,
   checked,
   disabled,
+  same,
   onChoose,
   children,
 }: {
@@ -170,6 +181,8 @@ export function ReleaseChoice({
   release: Release;
   checked: boolean;
   disabled?: boolean;
+  /** Whether it has the barcode that is stored on the disc. */
+  same?: boolean;
   onChoose: () => void;
   children?: ReactNode;
 }) {
@@ -193,7 +206,14 @@ export function ReleaseChoice({
           <span className="quiet">{releaseFacts(release)}</span>
           <Fact name="Label" value={release.labels.join(", ")} />
           <Fact name="Catalog number" value={release.catalog_numbers.join(", ")} />
-          <Fact name="Barcode" value={release.barcode} />
+          <Fact name="Barcode" value={release.barcode}>
+            {same && (
+              <strong className="same">
+                <Icon name="done" />
+                <span>Same as your CD</span>
+              </strong>
+            )}
+          </Fact>
           {children}
         </span>
       </label>
@@ -254,10 +274,22 @@ export function HaveDialog({
   );
 }
 
-export function Fact({ name, value }: { name: string; value: string }) {
+export function Fact({
+  name,
+  value,
+  children,
+}: {
+  name: string;
+  value: string;
+  children?: ReactNode;
+}) {
   return (
     <span className="fact">
-      <span className="quiet">{name}</span> <span>{value || "None listed"}</span>
+      <span className="quiet">{name}</span>{" "}
+      <span>
+        {value || "None listed"}
+        {children}
+      </span>
     </span>
   );
 }
@@ -457,7 +489,12 @@ export function TracksDialog({
         : `${reasonWords(rip)}.`;
   return (
     <Dialog title={`Tracks in ${name}`} wide onClose={onClose}>
-      <Album releaseId={rip.release_id} title={rip.title} artist={rip.artist}>
+      <Album
+        releaseId={rip.release_id}
+        title={rip.title}
+        artist={rip.artist}
+        also={chosenWords(rip)}
+      >
         {summary}
       </Album>
       {finished && (

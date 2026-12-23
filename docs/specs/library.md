@@ -57,7 +57,7 @@ gwhipper warns when either is true, whatever the edition or year:
   which would make the cards too tall. The main
   button is **Rip anyway**, which needs no further confirmation. Nothing is replaced.
 - An alert is sent, with its own switch, on at first.
-- Automatic ripping, once it exists, stops here and waits.
+- Automatic ripping stops here and waits.
 - It is only a warning. It can miss an album with an unusual folder name, or warn about
   another edition.
 

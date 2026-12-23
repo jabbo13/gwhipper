@@ -62,6 +62,14 @@ export interface Disc {
   attach_address: string;
   /** What someone found or typed before whipper refused the CD-R. */
   wanted: Release | null;
+  /** Stored on the disc. Empty if there is none. */
+  barcode: string;
+  /** The IDs of the releases that have it, too. */
+  same_barcode: string[];
+  /** The ID of the release to rip, if that is clear. */
+  suggested: string | null;
+  /** Why someone should check the only release that matches. */
+  doubt: "barcode" | "country" | null;
 }
 
 /** One disc of a release that a search found. */
@@ -142,6 +150,10 @@ export interface Rip {
   /** In seconds since 1970. */
   ended_at: number | null;
   details: Details | null;
+  /** How an automatic rip got its release. */
+  chosen_by: "barcode" | "country" | "only_match" | null;
+  /** The code of the country that decided. */
+  country: string;
   disc_in: string | null;
   current_track: number | null;
   attempt: number;
@@ -161,6 +173,10 @@ export interface StartRip {
 export interface RipSettings {
   options: RipOptions;
   cdr_without_asking: boolean;
+  automatic: boolean;
+  /** A two-letter code, or empty for no preference. */
+  country: string;
+  other_country: boolean;
   mark_incomplete: boolean;
 }
 
@@ -247,6 +263,8 @@ export type SimulatedAction =
   | "cdr"
   | "scratched"
   | "offline"
+  | "same_barcode"
+  | "other_barcode"
   | "insert-again"
   | "insert-data"
   | "add-to-musicbrainz"

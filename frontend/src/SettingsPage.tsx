@@ -12,6 +12,7 @@ import {
   type Status,
 } from "./api";
 import { Choices, Switch } from "./Choices";
+import { countries } from "./countries";
 import { Disc } from "./Disc";
 import { Field, PageHeading, useFocusOnError } from "./Field";
 import { Icon } from "./Icon";
@@ -55,7 +56,12 @@ export function SettingsPage({
   onAppearance: (appearance: Appearance) => void;
 }) {
   const pages: Record<SettingsPageName, ReactNode> = {
-    ripping: <RippingSettings />,
+    ripping: (
+      <>
+        <AutomaticSettings />
+        <RippingSettings />
+      </>
+    ),
     files: <FileSettings />,
     alerts: <AlertSettings />,
     dashboard: <DashboardSettings drives={drives ?? []} />,
@@ -99,6 +105,83 @@ function SaveNote({ saved, problem }: { saved: string; problem: string }) {
       </p>
       <div role="alert">{problem && <p className="error">{problem}</p>}</div>
     </>
+  );
+}
+
+function AutomaticSettings() {
+  const { settings, change } = useSettings();
+  const { ripping } = settings;
+  const { save, saved, problem } = useSaving();
+  const store = (more: Partial<RipSettings>) => {
+    const next = { ...ripping, ...more };
+    return save(() => change({ ripping: next }, () => api.saveRipping(next)));
+  };
+  return (
+    <section aria-labelledby="automatic">
+      <h2 id="automatic">Automatic ripping</h2>
+      <div className="switches">
+        <Switch
+          label="Rip automatically"
+          hint="Put a CD in, and gwhipper rips it if it knows which release you have. If it isn't sure, it asks you and sends an alert."
+          on={ripping.automatic}
+          onChange={(automatic) => store({ automatic })}
+        />
+      </div>
+      {ripping.automatic && !settings.alert_service && (
+        <div className="notice">
+          <Icon name="warning" />
+          <p>
+            <strong>No alert service is set up.</strong> Nobody is told when a CD needs an answer.{" "}
+            <a href="#/settings/alerts">Set one up under Alerts</a>
+          </p>
+        </div>
+      )}
+      <div className="field country">
+        <label htmlFor="country">Preferred country</label>
+        <div className="hint" id="country-hint">
+          Decides between releases when the barcode on the CD can't. Only for automatic rips.
+        </div>
+        <select
+          id="country"
+          aria-describedby="country-hint"
+          value={ripping.country}
+          onChange={(event) => store({ country: event.target.value })}
+        >
+          <option value="">No preference</option>
+          {countries.map(([code, name]) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="switches">
+        <Switch
+          label="Rip when the only match is from another country"
+          hint="Normally gwhipper asks first, because MusicBrainz may not have your release yet. Only matters if you have a preferred country."
+          on={ripping.other_country}
+          onChange={(other_country) => store({ other_country })}
+        />
+      </div>
+      <details>
+        <summary>How gwhipper knows which release you have</summary>
+        <ol className="choosing">
+          <li>
+            <strong>Barcode.</strong> Many CDs have it stored on the disc. If exactly one release
+            has the same one, that's yours.
+          </li>
+          <li>
+            <strong>Country.</strong> If the barcode can't decide, gwhipper takes the only release
+            from your preferred country.
+          </li>
+          <li>
+            <strong>You.</strong> If that doesn't leave exactly one release, or the CD's barcode is
+            different from every release's, gwhipper asks.
+          </li>
+        </ol>
+      </details>
+      <SaveNote saved={saved} problem={problem} />
+    </section>
   );
 }
 

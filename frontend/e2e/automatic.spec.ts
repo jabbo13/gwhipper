@@ -1,0 +1,97 @@
+import type { Page } from "@playwright/test";
+import { expect, expectAccessible, type Server, test } from "./fixtures";
+
+const card = (page: Page) => page.getByRole("article", { name: "Drive 1" });
+const onCard = (page: Page, name: string) =>
+  card(page).getByRole("button", { name: `${name} for Drive 1` });
+const pretend = async (page: Page, server: Server, action: string) =>
+  expect(
+    (await page.request.post(`${server.url}/api/simulation/SIM0000/${action}`)).status(),
+  ).toBe(204);
+
+async function setUp(page: Page, server: Server) {
+  const [drive] = await (await page.request.get(`${server.url}/api/drives`)).json();
+  const data = { name: "Drive 1", location: "", type: null, read_offset: 6 };
+  await page.request.put(`${server.url}/api/drives/${drive.id}`, { data });
+}
+
+async function turnOn(page: Page, country = "") {
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("checkbox", { name: "Rip automatically" }).check();
+  await page.getByRole("combobox", { name: "Preferred country" }).selectOption(country);
+  await expect(page.getByText("Saved.").first()).toBeVisible();
+}
+const toDrives = (page: Page) => page.getByRole("link", { name: "Drives" }).click();
+const finished = (page: Page) =>
+  expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 20_000 });
+
+test("ripping starts when a CD is put in", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await turnOn(page, "US");
+  await expect(page.getByText("No alert service is set up.")).toBeVisible();
+  await page.getByText("How gwhipper knows which release you have").click();
+  await expectAccessible(page, "automatic ripping settings");
+  // They are still there after a reload.
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "Rip automatically" })).toBeChecked();
+  await expect(page.getByRole("combobox", { name: "Preferred country" })).toHaveValue("US");
+
+  await toDrives(page);
+  await expect(card(page).getByText("Insert an audio CD to rip it automatically.")).toBeVisible();
+  await pretend(page, server, "several");
+  await finished(page);
+  await onCard(page, "Show tracks").click();
+  await expect(
+    page.getByText("Release chosen automatically, by country: United States."),
+  ).toBeVisible();
+  await expectAccessible(page, "tracks of an automatic rip");
+});
+
+test("the only match is from another country", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await turnOn(page, "US");
+  await toDrives(page);
+  await expect(card(page)).toBeVisible();
+  const before = await card(page).boundingBox();
+  await pretend(page, server, "one_match");
+  await expect(card(page).getByText("Check the release")).toBeVisible();
+  await expect(card(page).getByText("Released in Germany")).toBeVisible();
+  expect(await card(page).boundingBox()).toEqual(before);
+  await expectAccessible(page, "a release to check");
+  await onCard(page, "Check release").focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("radio")).toBeChecked();
+  await expect(dialog.getByText("isn't from your preferred country")).toBeVisible();
+  await expectAccessible(page, "checking a release");
+  // One press is enough.
+  await dialog.getByRole("button", { name: "Rip this release" }).focus();
+  await page.keyboard.press("Enter");
+  await finished(page);
+});
+
+test("the barcode on the disc, without automatic ripping", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, "other_barcode");
+  await expect(card(page).getByText("Barcode differs from the CD")).toBeVisible();
+  await onCard(page, "Check release").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("0012345678905")).toBeVisible();
+  await expect(dialog.getByText("Not this one?")).toBeVisible();
+  await expectAccessible(page, "another barcode");
+  await page.keyboard.press("Escape");
+
+  // It picks one of three, but people can still choose another.
+  await pretend(page, server, "same_barcode");
+  await expect(card(page).getByText("Disc ready")).toBeVisible();
+  await expect(onCard(page, "Rip")).toBeVisible();
+  await onCard(page, "Rip options").click();
+  await dialog.getByRole("button", { name: "Choose another release" }).click();
+  await expect(dialog.getByRole("radio")).toHaveCount(3);
+  await expect(dialog.getByRole("radio").first()).toBeChecked();
+  await expect(dialog.getByText("Same as your CD")).toHaveCount(1);
+  await expectAccessible(page, "one release with the same barcode");
+  await dialog.getByRole("radio").nth(1).check();
+  await dialog.getByRole("button", { name: "Rip this release" }).click();
+  await finished(page);
+});
