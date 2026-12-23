@@ -72,7 +72,17 @@ album's folder name is taken, the new rip gets a number, such as "Album (2004) (
 |---|---|
 | ![The same dashboard in the light theme](docs/images/dashboard-light.png) | <img src="docs/images/phone.png" alt="The dashboard on a phone, with one drive below the other" width="260"> |
 
-**Not built yet:** Discogs lookup.
+## Roadmap
+
+**Before the first release**
+
+- A security audit, and fixing what it finds
+- Testing by hand with only a keyboard and with a screen reader
+- A ready-made image, so that nobody has to build it
+
+**Later**
+
+- Looking up album details on Discogs
 
 ## Install
 
