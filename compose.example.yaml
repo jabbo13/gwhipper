@@ -1,61 +1,23 @@
-# Example Docker configuration for gwhipper.
-#
-# 1. Save this file as compose.yaml, in a folder of its own.
-# 2. Change the lines marked CHANGE to match your machine.
-# 3. Make the two folders: mkdir music rips
-#    Skip "music" if you use the folder of a library you already have.
-# 4. Run: docker compose up -d
-# 5. Run: docker logs gwhipper
-#    It shows the setup code that you need the first time.
+# Every option is explained at https://github.com/jabbo13/gwhipper#options
 
 services:
   gwhipper:
     container_name: gwhipper
     image: ghcr.io/jabbo13/gwhipper:latest
     restart: unless-stopped
-    init: true
-
-    # Open http://<this machine's address>:8080 in a browser.
-    ports:
-      - "8080:8080"
-
-    # CHANGE: one line for each drive. To list your drives, run: ls /dev/sr*
-    # Connect the drives before starting gwhipper.
-    devices:
-      - /dev/sr0:/dev/sr0
-
-    # CHANGE if needed: the number of the group that may use your drives.
-    # To see it, run: stat -c %g /dev/sr0
+    user: "1000:1000"
     group_add:
       - "24"
-
-    # CHANGE if needed: who your rips belong to, as user:group.
-    # To see your own numbers, run: id
-    user: "1000:1000"
-
+    devices:
+      - /dev/sr0:/dev/sr0
+    ports:
+      - "8080:8080"
     volumes:
-      # In the next two lines, change the part before the colon. Both folders must
-      # exist, and the user above must be able to write to them.
-      #
-      # CHANGE: your music library. Finished rips go here. It may already hold your
-      # other music: gwhipper only adds albums, and never changes what is there.
+      - ./config:/config
       - ./music:/library
-      # CHANGE if needed: everything else, such as rips that are still running, failed
-      # rips, and discs without names.
       - ./rips:/output
-      # gwhipper's settings are kept here.
-      - config:/config
 
-    # environment:
-    #   # Turns sign-in off. Anyone on your network could then use gwhipper.
-    #   GWHIPPER_DISABLE_LOGIN: "true"
-    #   # Needed if you open gwhipper with your own domain name.
-    #   GWHIPPER_ALLOWED_HOSTS: "cds.example.com"
-    #   # If you use a reverse proxy: its IP address, as gwhipper sees it. Otherwise,
-    #   # wrong passwords from one device can make every new device wait.
-    #   GWHIPPER_TRUSTED_PROXIES: "172.18.0.2"
-
-    # Limits that keep gwhipper away from the rest of your machine.
+    init: true
     read_only: true
     tmpfs:
       - /tmp
@@ -72,6 +34,3 @@ services:
       options:
         max-size: 10m
         max-file: "3"
-
-volumes:
-  config:

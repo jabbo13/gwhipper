@@ -45,6 +45,7 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
   even for identical drives.
 - **Choosing the release on the page.** It looks the disc up on MusicBrainz first. If several releases
   match, you compare them and choose, and gwhipper tells whipper which one to use.
+- **Live progress** for each track, with whipper's own output if you want to see it.
 - **Automatic ripping**, if you turn it on. Put a CD in, and the rip starts by itself. If several
   releases match, gwhipper compares the barcode stored on many CDs with MusicBrainz, then uses your
   preferred country. If it still isn't sure, it asks you.
@@ -74,12 +75,6 @@ album's folder name is taken, the new rip gets a number, such as "Album (2004) (
 
 ## Roadmap
 
-**Before the first release**
-
-- Testing the installation from start to finish with the ready-made image
-
-**Later**
-
 - Looking up album details on Discogs
 
 ## Install
@@ -89,19 +84,22 @@ You need a 64-bit Linux PC (Intel or AMD) with a drive that reads audio CDs, and
 GitHub's place for Docker images. It will be there from the first release on. Until then, you can
 [build it yourself](#build-the-image-yourself).
 
-1. Make a folder for gwhipper, with one folder inside for your music library and one for everything else.
-   Then download the example configuration:
+1. Make a folder for gwhipper, with three folders inside. Then download the
+   [example configuration](compose.example.yaml):
 
    ```sh
    mkdir gwhipper
    cd gwhipper
-   mkdir music rips
+   mkdir config music rips
    curl -fLo compose.yaml https://raw.githubusercontent.com/jabbo13/gwhipper/main/compose.example.yaml
    ```
 
-2. Open `compose.yaml` and change the lines marked `CHANGE` to match your machine: your drives, the
-   group that may use them, your user number and your folders. If you already have a music library, use its
-   folder instead of `music`. The file says how to find each one.
+2. Open `compose.yaml` and change these to match your machine. [Options](#options) explains each one.
+
+   - `devices`: your drives
+   - `group_add`: the group that may use your drives
+   - `user`: who your rips belong to
+   - `volumes`: your folders. If you already have a music library, use its folder instead of `./music`.
 
 3. Start it:
 
@@ -121,6 +119,113 @@ Before its first rip, each drive needs its *read offset*, a small correction tha
 model. gwhipper shows your drive's model and links to
 [AccurateRip's list](http://www.accuraterip.com/driveoffsets.htm).
 
+### Options
+
+This is the whole example, [`compose.example.yaml`](compose.example.yaml):
+
+```yaml
+services:
+  gwhipper:
+    container_name: gwhipper
+    image: ghcr.io/jabbo13/gwhipper:latest
+    restart: unless-stopped
+    user: "1000:1000"
+    group_add:
+      - "24"
+    devices:
+      - /dev/sr0:/dev/sr0
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./config:/config
+      - ./music:/library
+      - ./rips:/output
+
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    mem_limit: 2g
+    ulimits:
+      nofile: 65536
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+```
+
+After changing `compose.yaml`, run `docker compose up -d` again.
+
+#### What to change
+
+| Option | What it does | How to find yours |
+|---|---|---|
+| `devices` | The drives that gwhipper may use, with one line for each. Write the same name on both sides of the colon | `ls /dev/sr*` |
+| `group_add` | The number of the group that may use your drives. It's often 24 | `stat -c %g /dev/sr0` |
+| `user` | The user and group that your rips belong to, as `user:group`. This user must be able to write to the three folders below | `id` |
+| `ports` | Where you open gwhipper. To use port 9000, write `"9000:8080"` | |
+
+For example, with two drives:
+
+```yaml
+    devices:
+      - /dev/sr0:/dev/sr0
+      - /dev/sr1:/dev/sr1
+```
+
+#### Folders
+
+Each line under `volumes` connects a folder on your machine to one that gwhipper sees. Change only the
+part before the colon.
+
+| Folder | What gwhipper keeps there |
+|---|---|
+| `./config:/config` | Its settings, history and covers. Keep this folder private: it has your alert address |
+| `./music:/library` | Your music library. Finished rips go here. It may already hold other music, which gwhipper never changes |
+| `./rips:/output` | Everything else: rips that are still running (`working`), failed rips (`failed`) and albums that still need track titles (`pending`) |
+
+- `./` means the folder that `compose.yaml` is in, so `./music` is the `music` folder next to it. Don't
+  leave out the `./`, or Docker looks for something else and doesn't start.
+- A folder somewhere else needs its full path, such as `/mnt/media/music:/library`.
+- Make each folder before you start gwhipper. Otherwise Docker makes it, and gwhipper can't write to it.
+- To back up your settings, run `docker compose stop`, copy the `config` folder, then run
+  `docker compose start`.
+
+#### Extra settings
+
+None of these are needed for normal use. To use one, add an `environment` part next to `ports`:
+
+```yaml
+    environment:
+      GWHIPPER_ALLOWED_HOSTS: "cds.example.com"
+```
+
+| Setting | What it does |
+|---|---|
+| `GWHIPPER_ALLOWED_HOSTS` | Your own domain name, if you open gwhipper with one. Separate several with commas |
+| `GWHIPPER_TRUSTED_PROXIES` | The IP address of your reverse proxy, as gwhipper sees it, such as `"172.18.0.2"`. Without it, wrong passwords from one device can make every new device wait |
+| `GWHIPPER_DISABLE_LOGIN` | `"true"` turns sign-in off. Anyone on your network can then use gwhipper |
+| `GWHIPPER_SIMULATED_DRIVES` | The number of pretend drives, for [demo mode](#try-it-without-a-drive) |
+
+#### What to leave as it is
+
+| Option | What it does |
+|---|---|
+| `image` | Where the ready-made image comes from. `latest` is the newest release |
+| `container_name` | The name used in commands such as `docker logs gwhipper` |
+| `restart` | Starts gwhipper again after a restart of your machine, unless you stopped it |
+| `init` | Cleans up after programs that whipper leaves behind |
+| `read_only`, `tmpfs` | Nothing in the container can be changed, except your three folders and a temporary one |
+| `cap_drop`, `security_opt` | Take away special privileges, and stop gwhipper from gaining any |
+| `pids_limit`, `mem_limit`, `ulimits` | Stop gwhipper from using up your machine. With many drives, `mem_limit` may need to be higher |
+| `logging` | Keeps gwhipper's log from filling your disk |
+
 ### Update
 
 In the same folder, run `docker compose pull`, then `docker compose up -d`. Your drives, settings and
@@ -134,7 +239,7 @@ Do this instead of step 1 above, then continue with step 2:
 git clone https://github.com/jabbo13/gwhipper.git
 cd gwhipper
 docker build --file docker/Dockerfile --tag ghcr.io/jabbo13/gwhipper:latest .
-mkdir music rips
+mkdir config music rips
 cp compose.example.yaml compose.yaml
 ```
 
@@ -170,7 +275,8 @@ Real drives aren't used while demo mode is on. Its "rips" are short test tones.
 - Sign-in is on by default. Alert addresses are never shown again after you save them.
 - gwhipper is meant for a home network. It doesn't provide HTTPS itself.
 - It only answers to IP addresses and local names. To use your own domain name, add it to
-  `GWHIPPER_ALLOWED_HOSTS` in `compose.yaml`. Behind a reverse proxy, also set `GWHIPPER_TRUSTED_PROXIES`.
+  `GWHIPPER_ALLOWED_HOSTS`. Behind a reverse proxy, also set `GWHIPPER_TRUSTED_PROXIES`. Both are
+  [extra settings](#extra-settings).
 
 Before the first release, Claude audited the code with Cloudflare's security-audit skill. It found no
 problems of critical or high severity, two of medium severity and several of low severity. All of them are

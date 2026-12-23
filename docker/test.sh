@@ -30,8 +30,14 @@ if [ -z "$image" ]; then
     docker build --file docker/Dockerfile --tag "$image" .
 fi
 
+python3 - <<'END' || fail "the README shows another configuration than compose.example.yaml"
+example = open("compose.example.yaml", encoding="utf-8").read().split("\n\n", 1)[1].strip()
+raise SystemExit(f"```yaml\n{example}\n```" not in open("README.md", encoding="utf-8").read())
+END
+pass "the README shows the example as it is"
+
 # The only changes are the image, and the ones that the example asks people to make.
-mkdir -p music rips
+mkdir -p config music rips
 sed -e "s#ghcr.io/jabbo13/gwhipper:latest#$image#" \
     -e "s#1000:1000#$(id -u):$(id -g)#" \
     -e "s#/dev/sr0:/dev/sr0#/dev/$shared:/dev/$shared#" \
@@ -90,6 +96,8 @@ expect "rips can be saved" "$(python3 -c 'import json, sys; print([f["problem"] 
 grep -q '"path":"/library"' <<<"$folders" && pass "uses the music library" || fail "the library isn't used: $folders"
 expect "the database is private" "$(in_box stat -c %a /config/gwhipper.db)" 600
 expect "saves a drive" "$(http --request PUT --json '{"name": "Kept", "read_offset": 6}' "$URL/api/drives/$(field "$shared" id)")" 200
+
+[ -f config/gwhipper.db ] && pass "keeps its settings in the folder that people choose" || fail "config is empty"
 
 compose down --timeout 10
 compose up --detach --wait --wait-timeout 60
