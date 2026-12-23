@@ -1,19 +1,44 @@
-import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useRef } from "react";
+import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./Icon";
 
 interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   hint?: ReactNode;
-  error?: string;
+  /** A longer explanation, behind an info button next to the label. */
+  more?: ReactNode;
+  error?: string | undefined;
 }
 
 /** A text box with its label, hint and error tied together for screen readers. */
-export function Field({ label, hint, error, ...input }: FieldProps) {
+export function Field({ label, hint, more, error, ...input }: FieldProps) {
   const id = useId();
+  const [open, setOpen] = useState(false);
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      {more ? (
+        <div className="label-row">
+          <label htmlFor={id}>{label}</label>
+          <button
+            type="button"
+            className="info"
+            title={`About ${label.toLowerCase()}`}
+            aria-expanded={open}
+            aria-controls={`${id}-about`}
+            onClick={() => setOpen(!open)}
+          >
+            <Icon name="info" />
+            <span className="visually-hidden">About {label.toLowerCase()}</span>
+          </button>
+        </div>
+      ) : (
+        <label htmlFor={id}>{label}</label>
+      )}
+      {more && (
+        <div className="introduction" id={`${id}-about`} hidden={!open}>
+          {more}
+        </div>
+      )}
       {hint && (
         <div className="hint" id={`${id}-hint`}>
           {hint}

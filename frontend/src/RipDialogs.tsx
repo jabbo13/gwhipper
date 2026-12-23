@@ -332,6 +332,8 @@ export function OptionsDialog({
   const [draft, setDraft] = useState(() => toDraft(start ?? usual));
   const [error, setError] = useState<{ text: string } | null>(null);
   const { run, busy, notice, found } = useAction(onClose);
+  /** The card or window before this one has already said so. */
+  const [told] = useState(have);
   const form = useFocusOnError(error);
 
   function submit(event: FormEvent) {
@@ -347,7 +349,7 @@ export function OptionsDialog({
         {album.size}
       </Album>
       <div role="status">
-        <HaveNotice folder={have ?? found} />
+        <HaveNotice folder={found ?? (have === told ? undefined : have)} />
       </div>
       <p className="after-about">
         These apply to this rip only. Your usual settings stay the same.

@@ -223,10 +223,15 @@ test("the read offset help uses AccurateRip's name for the maker", async ({ sign
   for (const [vendor, model, maker] of models) {
     await page.getByRole("button", { name: `Set up for ${vendor} ${model}` }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText(`Search for ${model} on`)).toBeVisible();
-    const listed = dialog.getByText(`It lists ${vendor} drives as ${maker}.`);
+    const listed = dialog.getByText(`Find your drive, listed under ${maker}, on AccurateRip's list`);
     await expect(listed).toHaveCount(maker ? 1 : 0);
-    if (!maker) await expect(dialog.getByText("It lists")).toHaveCount(0);
+    if (!maker) await expect(dialog.getByText("Find your drive on")).toBeVisible();
+    // The rest is only a press away.
+    const more = dialog.getByText(`Search the list for ${model}`);
+    await expect(more).toBeHidden();
+    await dialog.getByRole("button", { name: "About read offset" }).press("Enter");
+    await expect(more).toBeVisible();
+    await expectAccessible(page, "about the read offset");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
   }
@@ -280,14 +285,14 @@ test.describe("a long analysis", () => {
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("button", { name: "Save and analyze drive" }).click();
       await dialog.getByRole("button", { name: "Analyze drive" }).click();
-      await expect(dialog.getByText("Analyzing the drive…")).toBeVisible();
+      await expect(dialog.getByRole("heading", { name: "Analyzing Top drive" })).toBeVisible();
       await expectAccessible(page, "analyzing");
       await dialog.getByRole("button", { name: "Close" }).click();
       const top = card(page, "Top drive");
       await expect(top.getByText("Analyzing drive")).toBeVisible();
       await expect(top.getByRole("button", { name: /^(Rip|Eject)/ })).toHaveCount(0);
       await expectAccessible(page, "a card during an analysis");
-      await top.getByRole("button", { name: "Show analysis" }).click();
+      await top.getByRole("button", { name: "Analyzing drive for Top drive" }).click();
       await dialog.getByRole("button", { name: "Cancel analysis" }).click();
       await expect(dialog.getByText("The analysis didn't finish.")).toBeVisible();
       await dialog.getByRole("button", { name: "Do this later" }).click();

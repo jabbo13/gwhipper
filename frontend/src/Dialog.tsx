@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { Icon } from "./Icon";
 
 /** The browser's own dialog. It keeps the focus inside, closes with Escape and
  * returns the focus afterwards. */
@@ -9,7 +10,7 @@ export function Dialog({
   children,
 }: {
   title: string;
-  /** For tables, which need the room. */
+  /** For tables, which need the room. They can be long, so there is a way out at the top, too. */
   wide?: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -40,8 +41,18 @@ export function Dialog({
         onClose();
       }}
     >
-      <h2 id={id}>{title}</h2>
-      {children}
+      {wide ? (
+        <div className="dialog-top">
+          <h2 id={id}>{title}</h2>
+          <button type="button" className="dismiss" title="Close" onClick={onClose}>
+            <Icon name="close" />
+            <span className="visually-hidden">Close this window</span>
+          </button>
+        </div>
+      ) : (
+        <h2 id={id}>{title}</h2>
+      )}
+      {wide ? <div className="dialog-rest">{children}</div> : children}
     </dialog>
   );
 }
