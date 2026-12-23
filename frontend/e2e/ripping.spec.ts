@@ -271,6 +271,42 @@ test("choosing a release, by keyboard only", async ({ signedIn: page, server }) 
   await expect(card(page).getByText(/doesn't match$/)).toBeVisible();
 });
 
+test("a long window can be dismissed at the top, and nothing is lost", async ({ signedIn: page, server }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await setUp(page, server);
+  await pretend(page, server, 1, "several");
+  await press(page, "Choose release");
+  const dialog = page.getByRole("dialog");
+  const dismiss = dialog.getByRole("button", { name: "Close this window" });
+  await expect(dismiss).toBeVisible();
+  // The first thing in the window has the focus, not the way out.
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await expect(dismiss).not.toBeFocused();
+  // It is in the corner, and stays there at the end of the window.
+  const corner = async () => {
+    const window = await dialog.boundingBox();
+    const icon = await dismiss.boundingBox();
+    const title = await dialog.getByRole("heading", { level: 2 }).boundingBox();
+    return {
+      right: window!.x + window!.width - icon!.x - icon!.width,
+      top: icon!.y - title!.y,
+    };
+  };
+  await dialog.getByRole("button", { name: "Cancel" }).scrollIntoViewIfNeeded();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport();
+  await expect(dismiss).toBeInViewport({ ratio: 1 });
+  const { right, top } = await corner();
+  expect(right).toBeGreaterThanOrEqual(0);
+  expect(right).toBeLessThan(24);
+  // Level with the first line, also beside a title of several lines, as here.
+  expect(Math.abs(top)).toBeLessThan(1);
+  await dismiss.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(card(page).getByText("Which release?")).toBeVisible();
+  await expect(card(page).getByRole("button", { name: "Choose release" })).toBeFocused();
+});
+
 test("a release with several discs says which one this is", async ({ signedIn: page, server }) => {
   await setUp(page, server);
   await pretend(page, server, 1, "several");

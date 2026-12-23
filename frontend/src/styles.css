@@ -1806,7 +1806,6 @@ figure .card-body {
 
 dialog {
   width: min(38rem, calc(100vw - 2rem));
-  padding: 1.5rem;
   border: 1px solid var(--edge);
   border-radius: 0.75rem;
   background: var(--card);
@@ -1815,18 +1814,19 @@ dialog {
 dialog.wide {
   width: min(52rem, calc(100vw - 2rem));
 }
-dialog > h2,
-.dialog-top {
-  margin-bottom: 0.75rem;
-}
 /* Long windows keep their title and the way out in view. */
 .dialog-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
+  margin-bottom: 0.75rem;
 }
-dialog.wide[open] {
+/* Its first line is level with the icon, which stays in the corner beside a long title. */
+.dialog-top h2 {
+  padding-top: 0.625rem;
+}
+dialog[open] {
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1846,6 +1846,7 @@ dialog.wide[open] {
   place-items: center;
   flex: none;
   width: 2.75rem;
+  margin-right: -0.5rem;
   padding: 0;
   border-color: transparent;
 }
