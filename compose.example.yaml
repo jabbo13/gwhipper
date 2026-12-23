@@ -1,6 +1,6 @@
 # Example Docker configuration for gwhipper.
 #
-# 1. Copy this file to compose.yaml.
+# 1. Save this file as compose.yaml, in a folder of its own.
 # 2. Change the lines marked CHANGE to match your machine.
 # 3. Make the two folders: mkdir music rips
 #    Skip "music" if you use the folder of a library you already have.
@@ -11,9 +11,7 @@
 services:
   gwhipper:
     container_name: gwhipper
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
+    image: ghcr.io/jabbo13/gwhipper:latest
     restart: unless-stopped
     init: true
 

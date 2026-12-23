@@ -40,7 +40,7 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
 ### What gwhipper adds
 
 - **A web page instead of a terminal**, made for computers and phones. It's designed to work with
-  keyboards and screen readers, with WCAG 2.2 AA as the goal.
+  keyboards and screen readers, with WCAG 2.2 AA as the goal. [How that is checked](#accessibility).
 - **Several drives at once.** It runs a separate whipper for each drive and keeps their settings apart,
   even for identical drives.
 - **Choosing the release on the page.** It looks the disc up on MusicBrainz first. If several releases match, you
@@ -76,8 +76,7 @@ album's folder name is taken, the new rip gets a number, such as "Album (2004) (
 
 **Before the first release**
 
-- Testing by hand with only a keyboard and with a screen reader
-- A ready-made image, so that nobody has to build it
+- Testing the installation from start to finish with the ready-made image
 
 **Later**
 
@@ -85,24 +84,26 @@ album's folder name is taken, the new rip gets a number, such as "Album (2004) (
 
 ## Install
 
-You need a 64-bit Linux PC with a drive that reads audio CDs, and
-[Docker with Compose](https://docs.docker.com/compose/install/). There is no ready-made image yet, so
-Docker builds one from the source code.
+You need a 64-bit Linux PC (Intel or AMD) with a drive that reads audio CDs, and
+[Docker with Compose](https://docs.docker.com/compose/install/). The ready-made image comes from GHCR,
+GitHub's place for Docker images. It will be there from the first release on. Until then, you can
+[build it yourself](#build-the-image-yourself).
 
-1. Download gwhipper and make two folders, one for your music library and one for everything else:
+1. Make a folder for gwhipper, with one folder inside for your music library and one for everything else.
+   Then download the example configuration:
 
    ```sh
-   git clone https://github.com/jabbo13/gwhipper.git
+   mkdir gwhipper
    cd gwhipper
    mkdir music rips
-   cp compose.example.yaml compose.yaml
+   curl -fLo compose.yaml https://raw.githubusercontent.com/jabbo13/gwhipper/main/compose.example.yaml
    ```
 
 2. Open `compose.yaml` and change the lines marked `CHANGE` to match your machine: your drives, the
    group that may use them, your user number and your folders. If you already have a music library, use its
    folder instead of `music`. The file says how to find each one.
 
-3. Build and start it:
+3. Start it:
 
    ```sh
    docker compose up -d
@@ -120,7 +121,22 @@ Before its first rip, each drive needs its *read offset*, a small correction tha
 model. gwhipper shows your drive's model and links to
 [AccurateRip's list](http://www.accuraterip.com/driveoffsets.htm).
 
-**Good to know**
+### Update
+
+In the same folder, run `docker compose pull`, then `docker compose up -d`. Your drives, settings and
+history are kept. A running rip would be interrupted, so wait until your drives are done.
+
+### Build the image yourself
+
+```sh
+git clone https://github.com/jabbo13/gwhipper.git
+cd gwhipper
+docker build --file docker/Dockerfile --tag ghcr.io/jabbo13/gwhipper:latest .
+```
+
+Then follow the steps above. Docker uses the image you built, until you run `docker compose pull`.
+
+### Good to know
 
 - Connect your drives before you start gwhipper. After adding or reconnecting one, restart it.
 - Finished rips go to your music library. Rips that still need track titles wait in
@@ -153,6 +169,13 @@ Before the first release, Claude audited the code with Cloudflare's security-aud
 of critical or high severity. Its two problems of medium severity and the low ones are fixed.
 This isn't a guarantee: it was AI checking code that AI wrote, and it read the code without attacking a
 running gwhipper.
+
+## Accessibility
+
+The goal is WCAG 2.2 AA, a widely used standard. On every pull request, axe-core checks the pages, and
+tests do some of the tasks with only a keyboard. Automatic checks can't find every problem, and nobody
+has tested gwhipper by hand with a screen reader. If something doesn't work for you, please
+[open an issue](https://github.com/jabbo13/gwhipper/issues).
 
 ## How it was made
 
@@ -200,8 +223,6 @@ search, browser and pull request tools.
 | Page | TypeScript, React, Vite, oxlint |
 | Browser and accessibility tests | Playwright, [axe-core](https://github.com/dequelabs/axe-core) |
 | Building and checking | Docker, GitHub Actions, GitHub CLI |
-
-**Planned, but not done yet:** testing by hand with a screen reader, before the first release.
 
 ## Development
 
