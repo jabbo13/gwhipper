@@ -43,11 +43,11 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
   keyboards and screen readers, with WCAG 2.2 AA as the goal. [How that is checked](#accessibility).
 - **Several drives at once.** It runs a separate whipper for each drive and keeps their settings apart,
   even for identical drives.
-- **Choosing the release on the page.** It looks the disc up on MusicBrainz first. If several releases match, you
-  compare them and choose, and gwhipper tells whipper which one to use.
+- **Choosing the release on the page.** It looks the disc up on MusicBrainz first. If several releases
+  match, you compare them and choose, and gwhipper tells whipper which one to use.
 - **Automatic ripping**, if you turn it on. Put a CD in, and the rip starts by itself. If several
-  releases match, gwhipper compares the barcode stored on many CDs with MusicBrainz, then uses your preferred
-  country. If it still isn't sure, it asks you.
+  releases match, gwhipper compares the barcode stored on many CDs with MusicBrainz, then uses your
+  preferred country. If it still isn't sure, it asks you.
 - **CDs that MusicBrainz doesn't recognize.** Search MusicBrainz for the release, add the disc to it
   yourself, or type the details. gwhipper then names and tags the files. Albums that still need track
   titles wait on their own page.
@@ -57,8 +57,8 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
   your own pattern of whipper's naming codes. If the library seems to have an album already, gwhipper
   tells you before you rip it. It compares folder names only, so it can miss one or be wrong.
 - **Failed rips set aside** until you retry them, keep them anyway or delete them.
-- **A history of rips**, with search, the result of every track and a copy of whipper's log. It stays until you
-  remove it, and removing it never touches your music.
+- **A history of rips**, with search, the result of every track and a copy of whipper's log. It stays
+  until you remove it, and removing it never touches your music.
 - **A player** for listening to ripped tracks in the browser.
 
 gwhipper isn't a library manager. It never changes, moves or overwrites music you already have. If an
@@ -128,16 +128,23 @@ history are kept. A running rip would be interrupted, so wait until your drives 
 
 ### Build the image yourself
 
+Do this instead of step 1 above, then continue with step 2:
+
 ```sh
 git clone https://github.com/jabbo13/gwhipper.git
 cd gwhipper
 docker build --file docker/Dockerfile --tag ghcr.io/jabbo13/gwhipper:latest .
+mkdir music rips
+cp compose.example.yaml compose.yaml
 ```
 
-Then follow the steps above. Docker uses the image you built, until you run `docker compose pull`.
+Docker uses the image you built, until you run `docker compose pull`. To update, run `git pull`, the
+`docker build` line again and `docker compose up -d`.
 
 ### Good to know
 
+- gwhipper needs the internet to look discs up on MusicBrainz, get covers from the Cover Art Archive
+  and compare tracks with AccurateRip. Your music never leaves your machine.
 - Connect your drives before you start gwhipper. After adding or reconnecting one, restart it.
 - Finished rips go to your music library. Rips that still need track titles wait in
   `rips/pending`, and failed rips in `rips/failed`.
@@ -165,10 +172,10 @@ Real drives aren't used while demo mode is on. Its "rips" are short test tones.
 - It only answers to IP addresses and local names. To use your own domain name, add it to
   `GWHIPPER_ALLOWED_HOSTS` in `compose.yaml`. Behind a reverse proxy, also set `GWHIPPER_TRUSTED_PROXIES`.
 
-Before the first release, Claude audited the code with Cloudflare's security-audit skill. It found nothing
-of critical or high severity. Its two problems of medium severity and the low ones are fixed.
-This isn't a guarantee: it was AI checking code that AI wrote, and it read the code without attacking a
-running gwhipper.
+Before the first release, Claude audited the code with Cloudflare's security-audit skill. It found no
+problems of critical or high severity, two of medium severity and several of low severity. All of them are
+fixed. This isn't a guarantee: it was AI checking code that AI wrote, and it read the code without
+attacking a running gwhipper. The [threat model](THREAT-MODEL.md) lists what gwhipper protects against.
 
 ## Accessibility
 
@@ -262,7 +269,8 @@ gwhipper would be nothing without [whipper](https://github.com/whipper-team/whip
 make it. It also depends on the programs whipper uses, such as cd-paranoia, cdrdao, FLAC and SoX, and on
 the volunteers behind MusicBrainz and the Cover Art Archive.
 
-gwhipper is a separate project that isn't made or endorsed by the whipper team. The container includes whipper, built without changes from
+gwhipper is a separate project that isn't made or endorsed by the whipper team. The container includes
+whipper, built without changes from
 [this version of its source code](https://github.com/whipper-team/whipper/tree/71251a0b86dcb623301f572689a8e2b0b95643ad)
 and licensed under the GNU General Public License, version 3.
 
