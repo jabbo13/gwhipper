@@ -52,16 +52,13 @@ The usual loop:
 - **Built:** sign-in, drive setup, live drive status, ripping, choosing releases,
   automatic ripping, the history of rips, CDs that MusicBrainz doesn't recognize, failed and pending rips, playing tracks, album names, the music library and its warning, alerts
   and settings.
-- **Next:** getting ready for the first release. No new features before it.
+- **Now:** the public beta. Fixes come first.
 - **Later:** Discogs lookup.
 - Designed around 1 to 8 drives. More must still work.
 - Not a library manager. It never changes, moves or overwrites existing music.
 - Uses whipper's and MusicBrainz's terms, as listed in `GLOSSARY.md`.
 - English at first, with text kept in one place so that it can be translated.
 - Agreed behavior is in `docs/specs/`.
-
-**Undecided:** whether basic alerts move from milestone 6 to milestone 4, together
-with ripping.
 
 ## Brand Commitments
 

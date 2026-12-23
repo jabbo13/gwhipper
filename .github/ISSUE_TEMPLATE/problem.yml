@@ -1,0 +1,48 @@
+name: Something doesn't work
+description: Report a bug, or something that is hard to use or not accessible.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time. Please leave out passwords, setup codes and alert addresses.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of gwhipper
+      description: "Run: docker exec gwhipper gwhipper --version"
+    validations:
+      required: true
+  - type: input
+    id: drive
+    attributes:
+      label: Drive
+      description: Its model, as gwhipper shows it, and how it's connected (USB or inside the computer). Skip this if it isn't about a drive.
+  - type: input
+    id: system
+    attributes:
+      label: Linux version, and browser if it's about a page
+      placeholder: Debian 13, Firefox on Android
+  - type: input
+    id: disc
+    attributes:
+      label: Disc
+      description: If it's about one CD, its page on MusicBrainz, or its artist and title.
+  - type: input
+    id: assistive
+    attributes:
+      label: Assistive technology
+      description: If you use any, such as a screen reader or voice control.
+  - type: textarea
+    id: log
+    attributes:
+      label: gwhipper's log
+      description: "Run: docker logs --tail 100 gwhipper. Remove the setup code, if there is one. For a failed rip, whipper's output from the drive's card helps, too."
+      render: text

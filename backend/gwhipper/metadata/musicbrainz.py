@@ -16,9 +16,8 @@ from gwhipper import __version__
 from gwhipper.discs.toc import Toc
 from gwhipper.metadata.model import Found, Release, ReleaseTrack
 
-# MusicBrainz asks for a contact address here. Add the project's page once the
-# repository is public.
-USER_AGENT = f"gwhipper/{__version__}"
+# MusicBrainz asks for a contact address here.
+USER_AGENT = f"gwhipper/{__version__} (https://github.com/jabbo13/gwhipper)"
 _ADDRESS = "https://musicbrainz.org/ws/2/"
 _VARIOUS_ARTISTS = "89ad4ac3-39f7-470e-963a-56509c546377"
 _INCLUDE = "artist-credits+recordings+release-groups+labels"

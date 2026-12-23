@@ -1,0 +1,15 @@
+name: Idea
+description: Suggest something that gwhipper could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: The situation you're in, and what is difficult about it now.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?

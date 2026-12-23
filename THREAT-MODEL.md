@@ -6,8 +6,8 @@ gwhipper is a web interface for the whipper CD ripper. It runs as one Docker con
 Linux machine, with one admin password and no user accounts. A Python (FastAPI) server serves a React
 page, starts one whipper process for each drive, keeps its data in SQLite, and moves finished rips into
 a folder that may already hold the owner's music. It is meant for a home network, not the open internet.
-Some people put a reverse proxy with HTTPS in front of it (assumed). Tests, `docker/spike/`,
-`.github/workflows/spike-image.yml` and `docs/` don't ship. Demo mode ships, but is off by default.
+Some people put a reverse proxy with HTTPS in front of it (assumed). Tests
+and `docs/` don't ship. Demo mode ships, but is off by default.
 
 ## Principals
 - P1 Website: any site that the owner opens in a browser that can also reach gwhipper. Controls:

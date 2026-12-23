@@ -15,8 +15,8 @@ tells you when a disc is done or needs you. It runs as one Docker container on y
 > [See how it was made](#how-it-was-made).
 
 > [!WARNING]
-> **Early development.** Ripping works, but there is no release yet. Expect changes, and don't put
-> gwhipper on the open internet.
+> **gwhipper is in beta.** It works, but it has been used on only a few drives so far. Expect changes, and
+> don't put it on the open internet. [Tell us](CONTRIBUTING.md) what works and what doesn't.
 
 ![The dashboard with six drives: two ripping, one asking which release its disc is, one finished with its tray open, one ready to rip and one empty](docs/images/dashboard.png)
 
@@ -81,8 +81,7 @@ album's folder name is taken, the new rip gets a number, such as "Album (2004) (
 
 You need a 64-bit Linux PC (Intel or AMD) with a drive that reads audio CDs, and
 [Docker with Compose](https://docs.docker.com/compose/install/). The ready-made image comes from GHCR,
-GitHub's place for Docker images. It will be there from the first release on. Until then, you can
-[build it yourself](#build-the-image-yourself).
+GitHub's place for Docker images. You can also [build it yourself](#build-the-image-yourself).
 
 1. Make a folder for gwhipper, with three folders inside. Then download the
    [example configuration](compose.example.yaml):
@@ -232,6 +231,9 @@ None of these are needed for normal use. To use one, add an `environment` part n
 In the same folder, run `docker compose pull`, then `docker compose up -d`. Your drives, settings and
 history are kept. A running rip would be interrupted, so wait until your drives are done.
 
+[Releases](https://github.com/jabbo13/gwhipper/releases) lists what changed. To see which version you have,
+run `docker exec gwhipper gwhipper --version`.
+
 ### Build the image yourself
 
 Do this instead of step 1 above, then continue with step 2:
@@ -282,7 +284,7 @@ Real drives aren't used while demo mode is on. Its "rips" are short test tones.
 Before the first release, Claude audited the code with Cloudflare's security-audit skill. It found no
 problems of critical or high severity, two of medium severity and several of low severity. All of them are
 fixed. This isn't a guarantee: it was AI checking code that AI wrote, and it read the code without
-attacking a running gwhipper. The [threat model](THREAT-MODEL.md) lists what gwhipper protects against.
+attacking a running gwhipper. To report a problem privately, see [SECURITY.md](SECURITY.md). The [threat model](THREAT-MODEL.md) lists what gwhipper protects against.
 
 ## Accessibility
 
@@ -356,7 +358,7 @@ GWHIPPER_DATA_DIR=.data GWHIPPER_OUTPUT_DIR=.data/output GWHIPPER_HOST=127.0.0.1
   GWHIPPER_WEB_DIR=../frontend/dist GWHIPPER_SIMULATED_DRIVES=3 uv run gwhipper
 ```
 
-Open <http://localhost:8080>. Before opening a pull request, run these checks:
+Open <http://localhost:8080>. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to take part. Before opening a pull request, run these checks:
 
 | Folder | Commands |
 |---|---|

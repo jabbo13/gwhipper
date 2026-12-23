@@ -1,14 +1,17 @@
 import asyncio
 import json
+import re
 
 import pytest
 from fastapi.testclient import TestClient
 
+from gwhipper.__main__ import main
 from gwhipper.api import app as app_module
 from gwhipper.api.app import create_app
 from gwhipper.api.protection import is_local_name, who
 from gwhipper.config import BadSetting, Config
 from gwhipper.database import Database
+from gwhipper.metadata.musicbrainz import USER_AGENT
 
 GOOD = "correct horse battery"
 
@@ -384,3 +387,13 @@ def test_settings_from_the_environment():
 def test_a_mistyped_setting_stops_the_start(env):
     with pytest.raises(BadSetting):
         Config.from_environment(env)
+
+
+def test_gwhipper_says_who_it_is(capsys, monkeypatch):
+    # MusicBrainz blocks programs that don't say how to reach their makers.
+    assert re.fullmatch(r"gwhipper/[\d.]+\S* \(https://\S+/gwhipper\)", USER_AGENT)
+    monkeypatch.setattr("sys.argv", ["gwhipper", "--version"])
+    with pytest.raises(SystemExit) as ended:
+        main()
+    assert ended.value.code == 0
+    assert capsys.readouterr().out.startswith("gwhipper ")
