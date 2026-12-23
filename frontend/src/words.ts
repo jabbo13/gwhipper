@@ -1,5 +1,6 @@
 /** All the text on the page, in one place so that it can be translated later. */
 
+import { countryName } from "./countries";
 import {
   ApiError,
   type AlertKind,
@@ -167,13 +168,18 @@ export const isUndecided = (rip: Rip) => rip.state === "failed" || rip.state ===
 /** What there is to say about a disc that isn't being ripped. */
 export function discStatus(disc: Disc) {
   if (disc.lookup !== "found") return disc.lookup;
-  if (disc.releases.length > 1) return "several";
+  if (disc.doubt) return "check";
+  if (!disc.suggested) return "several";
   return alreadyHave(disc) ? "have" : "ready";
 }
 
-/** The library's folder for the only release that matches, if there is one. */
+/** The release that would be ripped, if that is clear. */
+export const suggested = (disc: Disc): Release | undefined =>
+  disc.releases.find((release) => release.id === disc.suggested);
+
+/** The library's folder for the release that would be ripped, if there is one. */
 export function alreadyHave(disc: Disc): string | undefined {
-  const only = disc.releases.length === 1 ? disc.releases[0] : undefined;
+  const only = suggested(disc);
   return only && disc.already_have[only.id];
 }
 
@@ -182,6 +188,7 @@ const discWords: Record<ReturnType<typeof discStatus>, string> = {
   ready: "Disc ready",
   have: "You may already have this",
   several: "Which release?",
+  check: "Check the release",
   none: "No release matches",
   offline: "Can't look up disc",
   unreadable: "Can't read disc",
@@ -246,7 +253,10 @@ export const alertWords: Record<AlertKind, [string, string]> = {
   finished: ["A rip finishes", "The drive is free for the next CD."],
   failed: ["A rip fails", "You decide what to do with it."],
   interrupted: ["A rip is interrupted", "For example, a drive was unplugged."],
-  several_match: ["Several releases match", "The rip waits until you choose."],
+  several_match: [
+    "Several releases match",
+    "Or the only one may not be yours. The rip waits until you choose.",
+  ],
   none_match: ["No release matches", "The rip waits until you find the release or enter its details."],
   cdr: ["A disc is a CD-R", "The rip waits until you choose “Rip anyway”."],
   already_have: [
@@ -459,7 +469,43 @@ export function trayWords(drive: Drive): string | null {
     : state;
 }
 
-export function cardWords(drive: Drive): CardWords {
+function doubtWords(disc: Disc): string {
+  if (disc.doubt === "barcode") return "Barcode differs from the CD";
+  const from = disc.releases[0]?.countries.join(", ");
+  return from ? `Released in ${from}` : "No country listed";
+}
+
+/** What to compare when someone has to choose a release. */
+export function releaseHelp(disc: Disc): string {
+  if (disc.doubt === "barcode") {
+    return "The only release that matches has a different barcode, so you may have another one. Compare it with the back of the case.";
+  }
+  if (disc.doubt === "country") {
+    return "The only release that matches isn't from your preferred country, so you may have another one. Compare it with the back of the case.";
+  }
+  const count = disc.releases.length;
+  const same = disc.same_barcode.length;
+  if (count === 1) return "This is the only release on MusicBrainz that matches this disc.";
+  if (same === 1) {
+    return `${count} releases on MusicBrainz match this disc. One has the barcode that is stored on it, so that's probably yours.`;
+  }
+  if (same > 1) {
+    return `${count} releases on MusicBrainz match this disc, and ${same} have the barcode that is stored on it. Compare those with the back of the case.`;
+  }
+  return `${count} releases on MusicBrainz match this disc. Compare them with the back of the case. The barcode and catalog number are the surest signs.`;
+}
+
+/** How the release of an automatic rip was chosen. */
+export function chosenWords(rip: Rip): string {
+  if (rip.chosen_by === "barcode") return "Release chosen automatically, by the CD's barcode.";
+  if (rip.chosen_by === "country") {
+    return `Release chosen automatically, by country: ${countryName(rip.country)}.`;
+  }
+  return rip.chosen_by ? "Release chosen automatically. It was the only match." : "";
+}
+
+/** "Automatic" means that a rip starts when a disc is put in. */
+export function cardWords(drive: Drive, automatic = false): CardWords {
   const { rip, disc } = drive;
   if (rip) {
     const album = { album: rip.title, artist: rip.artist };
@@ -473,9 +519,12 @@ export function cardWords(drive: Drive): CardWords {
   }
   const state = stateWords[drive.state];
   const working = drive.state !== "cant_open" && drive.state !== "not_connected";
-  const only = disc?.wanted ?? (disc?.releases.length === 1 ? disc.releases[0] : undefined);
+  const only = disc && (disc.wanted ?? suggested(disc) ?? (disc.doubt ? disc.releases[0] : undefined));
   const album = only && { album: only.title, artist: only.artist };
   if (drive.needs_setup && working) return { ...album, main: "Needs setup", say: state };
+  if (automatic && (drive.state === "no_disc" || drive.state === "tray_open")) {
+    return { main: state, say: "Insert an audio CD to rip it automatically." };
+  }
   if (drive.state !== "disc_ready" || !disc) return { main: state, say: cardHelp[drive.state] };
   const have = alreadyHave(disc);
   if (disc.is_cdr) {
@@ -491,6 +540,7 @@ export function cardWords(drive: Drive): CardWords {
       : discSize(disc.track_count, disc.seconds),
     have: "",
     several: `${disc.releases.length} releases match`,
+    check: doubtWords(disc),
     none: discSize(disc.track_count, disc.seconds),
     offline: "Can't reach MusicBrainz",
     unreadable: "Clean it, or try another drive.",

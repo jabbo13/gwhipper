@@ -60,6 +60,10 @@ MIGRATIONS = [
     UPDATE rips SET state = 'pending'
         WHERE release_id IS NULL AND state IN ('finished', 'kept');
     """,
+    """
+    ALTER TABLE rips ADD COLUMN chosen_by TEXT;
+    ALTER TABLE rips ADD COLUMN country TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

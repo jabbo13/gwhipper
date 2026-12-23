@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 from gwhipper.library.names import Names
 from gwhipper.metadata.model import Release
+from gwhipper.rips.choosing import ChosenBy
 from gwhipper.settings import RipOptions
 
 
@@ -75,6 +76,8 @@ class Rip(BaseModel):
     tracks: tuple[Track, ...]
     options: RipOptions
     cdr: bool = False
+    chosen_by: ChosenBy | None = None  # how an automatic rip got its release
+    country: str = ""  # the one that decided, if it did
     reason: Reason | None = None
     folder: str | None = None  # inside the library, or the failed or pending folder
     names: Names | None = None  # what it should be called. None for the oldest rips

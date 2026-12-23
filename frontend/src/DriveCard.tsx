@@ -17,6 +17,7 @@ import {
   missingNames,
   needsYou,
   shownTracks,
+  suggested,
   trayWords,
 } from "./words";
 
@@ -67,6 +68,9 @@ function cardButtons(drive: Drive): { main?: Button; also: Button[] } {
   if (disc.is_cdr && disc.wanted) {
     return { main: ["rip", "Rip anyway"], also: [options, settings] };
   }
+  if (status === "check") {
+    return { main: ["release", "Check release"], also: [settings] };
+  }
   if (status === "several") {
     return { main: ["release", disc.is_cdr ? "Rip anyway" : "Choose release"], also: [settings] };
   }
@@ -91,16 +95,18 @@ export function DriveCard({
   drive,
   name,
   detailed,
+  automatic,
   onAction,
 }: {
   drive: Drive;
   name: string;
   detailed: boolean;
+  automatic: boolean;
   onAction: (action: CardAction) => void;
 }) {
   const card = useKeptFocus<HTMLElement>();
   const { rip, disc } = drive;
-  const { main, album, artist, say } = cardWords(drive);
+  const { main, album, artist, say } = cardWords(drive, automatic);
   const tray = trayWords(drive);
   const { main: button, also } = cardButtons(drive);
   const look =
@@ -113,7 +119,7 @@ export function DriveCard({
           : isWorking(drive)
             ? "working"
             : "";
-  const only = disc?.wanted ?? (disc?.releases.length === 1 ? disc.releases[0] : undefined);
+  const only = disc && (disc.wanted ?? suggested(disc));
   const releaseId = rip ? rip.release_id : only?.id || null;
   const ready = !rip && !drive.needs_setup && drive.state === "disc_ready";
   const explain = ready && disc !== null && !disc.is_cdr && discStatus(disc) === "have";

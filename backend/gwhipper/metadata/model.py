@@ -30,6 +30,7 @@ class Release(BaseModel):
     kind: str = ""  # such as "Album" or "Compilation"
     date: str = ""
     countries: tuple[str, ...] = ()
+    country_codes: tuple[str, ...] = ()  # such as "US", or "XE" for Europe
     labels: tuple[str, ...] = ()
     catalog_numbers: tuple[str, ...] = ()
     barcode: str = ""

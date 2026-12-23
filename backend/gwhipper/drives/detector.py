@@ -13,6 +13,7 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from pathlib import Path
 from typing import Protocol
 
+from gwhipper.discs.barcode import read_barcode
 from gwhipper.discs.toc import Toc, read_toc
 from gwhipper.drives.model import DetectedDrive, DriveState
 
@@ -43,6 +44,8 @@ class Detector(Protocol):
     def release(self, device: str) -> None: ...
 
     def read_toc(self, device: str) -> Toc: ...
+
+    def read_barcode(self, device: str) -> str: ...
 
     def eject(self, device: str) -> None: ...
 
@@ -93,6 +96,9 @@ class LinuxDetector:
 
     def read_toc(self, device: str) -> Toc:
         return read_toc(device)
+
+    def read_barcode(self, device: str) -> str:
+        return read_barcode(device)
 
     def eject(self, device: str) -> None:
         subprocess.run(  # noqa: S603 - no shell, and gwhipper found the device itself

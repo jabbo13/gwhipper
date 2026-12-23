@@ -68,6 +68,9 @@ class SimulatedDetector:
     def read_toc(self, device: str) -> Toc:
         return self.disc(device).toc
 
+    def read_barcode(self, device: str) -> str:
+        return self.disc(device).barcode
+
     def eject(self, device: str) -> None:
         serial = next(s for s, d in self._drives.items() if d.device == device)
         self.set_state(serial, DriveState.TRAY_OPEN)

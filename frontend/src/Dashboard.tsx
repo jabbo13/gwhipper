@@ -35,6 +35,7 @@ import {
   missingNames,
   nameAmong,
   needsYou,
+  suggested,
   waitingWords,
 } from "./words";
 
@@ -75,7 +76,8 @@ export function Dashboard({
 }) {
   const [open, setOpen] = useState<Open | null>(null);
   const [problem, setProblem] = useState("");
-  const { columns } = useSettings().settings.dashboard;
+  const { dashboard, ripping } = useSettings().settings;
+  const { columns } = dashboard;
 
   async function attempt(action: () => Promise<void>) {
     try {
@@ -117,6 +119,7 @@ export function Dashboard({
                 drive={drive}
                 name={nameAmong(drive, drives)}
                 detailed={drives.length === 1 && (!columns || columns === 1)}
+                automatic={ripping.automatic}
                 onAction={(action) => act(drive, action)}
               />
             </li>
@@ -195,7 +198,7 @@ function CardDialog({
     );
     const chosen = options && { options };
     const go = (next: Partial<Open>) => onChange({ ...open, ...next });
-    const only = disc.releases[0];
+    const only = suggested(now.disc);
     const folder = alreadyHave(now.disc);
     if (action === "have" && only && folder) {
       return (
@@ -218,7 +221,7 @@ function CardDialog({
           onOptions={(release) => go({ action: "options", release, from: "release" })}
           others={
             <OtherWays
-              title="None of these?"
+              title={disc.releases.length === 1 ? "Not this one?" : "None of these?"}
               onFind={() => go({ action: "find" })}
               onDetails={() => go({ action: "details" })}
               onAdd={() => go({ action: "add", from: "release" })}
@@ -273,7 +276,9 @@ function CardDialog({
       const { from } = open;
       const found = from === "find" ? open.search?.chosen : null;
       const typed = from === "details" && open.details ? check(open.details).details : null;
-      const matching = open.release ?? (disc.releases.length === 1 ? disc.releases[0] : null);
+      const matching = open.release ?? suggested(disc);
+      // The barcode picked one, but it may still be another.
+      const others = !from && !disc.wanted && disc.releases.length > 1;
       const release = typed ? null : (found ?? disc.wanted ?? matching);
       const choice: StartRip = typed
         ? { details: typed }
@@ -294,8 +299,18 @@ function CardDialog({
           have={release ? have[release.id] : undefined}
           start={open.options}
           action="Rip with these options"
-          back={from === "details" ? "Back to details" : "Back to releases"}
-          onBack={from ? (set) => go({ action: from, options: set }) : undefined}
+          back={
+            others
+              ? "Choose another release"
+              : from === "details"
+                ? "Back to details"
+                : "Back to releases"
+          }
+          onBack={
+            from || others
+              ? (set) => go({ action: from ?? "release", options: set, release: matching ?? null })
+              : undefined
+          }
           onRip={(set, anyway) => start({ ...choice, options: set }, anyway)}
           onClose={onClose}
         />

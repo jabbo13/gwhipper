@@ -133,7 +133,8 @@ def _read(data: dict[str, Any], medium: dict[str, Any], number: int = 1) -> Rele
     media = data.get("media") or []
     credits = data.get("artist-credit") or ()
     artist = _credit(credits)
-    areas = [(e.get("area") or {}).get("name") for e in data.get("release-events", ())]
+    areas = [e.get("area") or {} for e in data.get("release-events") or ()]
+    codes = [code for a in areas for code in a.get("iso-3166-1-codes") or ()]
     info = data.get("label-info") or ()
     return Release(
         id=data["id"],
@@ -145,7 +146,9 @@ def _read(data: dict[str, Any], medium: dict[str, Any], number: int = 1) -> Rele
         ),
         kind=_kind(data.get("release-group")),
         date=data.get("date") or "",
-        countries=_unique(areas) or _unique([data.get("country")]),
+        countries=_unique(a.get("name") for a in areas)
+        or _unique([data.get("country")]),
+        country_codes=_unique(codes) or _unique([data.get("country")]),
         labels=_unique((i.get("label") or {}).get("name") for i in info),
         catalog_numbers=_unique(i.get("catalog-number") for i in info),
         barcode=data.get("barcode") or "",

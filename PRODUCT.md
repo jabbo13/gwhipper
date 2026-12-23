@@ -50,9 +50,9 @@ The usual loop:
 ## Capabilities and Constraints
 
 - **Built:** sign-in, drive setup, live drive status, ripping, choosing releases,
-  CDs that MusicBrainz doesn't recognize, failed and pending rips, playing tracks, album names, the music library and its warning, alerts
+  automatic ripping, CDs that MusicBrainz doesn't recognize, failed and pending rips, playing tracks, album names, the music library and its warning, alerts
   and settings.
-- **Planned:** Discogs, automatic ripping and history.
+- **Planned:** Discogs and history.
 - Designed around 1 to 8 drives. More must still work.
 - Not a library manager. It never changes, moves or overwrites existing music.
 - Uses whipper's and MusicBrainz's terms, as listed in `GLOSSARY.md`.

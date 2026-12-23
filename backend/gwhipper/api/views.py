@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 from gwhipper.drives.model import DriveState, DriveType, DriveView
 from gwhipper.metadata.model import Details, Release
+from gwhipper.rips.choosing import ChosenBy, Doubt
 from gwhipper.rips.manager import Disc, Lookup, RipManager
 from gwhipper.rips.model import Reason, Rip, RipState, Track
 from gwhipper.settings import RipOptions
@@ -29,6 +30,10 @@ class DiscOut(BaseModel):
     checking_library: bool
     attach_address: str
     wanted: Release | None
+    barcode: str  # stored on the disc
+    same_barcode: tuple[str, ...]  # the IDs of releases that have it, too
+    suggested: str | None  # the ID of the release to rip, if that is clear
+    doubt: Doubt | None
 
     @classmethod
     def of(cls, disc: Disc) -> Self:
@@ -43,6 +48,10 @@ class DiscOut(BaseModel):
             already_have=disc.already_have,
             checking_library=disc.checking_library,
             attach_address=disc.attach_address,
+            barcode=disc.barcode,
+            same_barcode=disc.same_barcode,
+            suggested=disc.suggested,
+            doubt=disc.doubt,
             wanted=disc.wanted and disc.wanted.model_copy(update={"tracks": ()}),
         )
 
@@ -61,6 +70,8 @@ class RipOut(BaseModel):
     messages: tuple[str, ...]
     has_files: bool
     ended_at: int | None
+    chosen_by: ChosenBy | None
+    country: str
     # What someone typed, which can still be changed.
     details: Details | None = None
     # The drive that holds this disc now and could rip it again.

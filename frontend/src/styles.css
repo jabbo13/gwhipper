@@ -239,6 +239,16 @@ legend {
 details {
   margin-top: 1.5rem;
 }
+.choosing {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+.country select {
+  width: 100%;
+  max-width: 24rem;
+}
 summary {
   cursor: pointer;
   padding-block: 0.5rem;
@@ -879,6 +889,11 @@ button.danger {
   display: grid;
   grid-template-columns: 8rem minmax(0, 1fr);
   gap: 0.5rem;
+}
+.same {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 @media (width < 34rem) {
   .releases label {

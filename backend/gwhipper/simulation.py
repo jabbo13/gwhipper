@@ -47,6 +47,8 @@ class DiscKind(StrEnum):
     CDR = "cdr"
     SCRATCHED = "scratched"
     OFFLINE = "offline"
+    SAME_BARCODE = "same_barcode"  # as one of several releases
+    OTHER_BARCODE = "other_barcode"  # than the only release
 
 
 _ALBUMS: dict[DiscKind, list[tuple[str, str, int]]] = {
@@ -62,12 +64,16 @@ _ALBUMS: dict[DiscKind, list[tuple[str, str, int]]] = {
     DiscKind.CDR: [("Open Water", "Sable & Finch", 6)],
     DiscKind.SCRATCHED: [("Glasshouse", "Oren Vale", 9)],
     DiscKind.OFFLINE: [("Overnight Mail", "The Postals", 9)],
+    DiscKind.SAME_BARCODE: [("Evening Tide", "Harriet Cole", 7)],
+    DiscKind.OTHER_BARCODE: [("Loose Change", "Mara Holt", 8)],
 }
 _EDITIONS = [
-    ("2004-03-08", "Germany", "Lantern Records", "LR 0417", "4012345678901", ""),
-    ("2004-05", "United States", "Lantern Records", "LR 0417-2", "012345678905", ""),
-    ("2011", "Europe", "Northlight", "NL 88", "", "remastered"),
+    ("2004-03-08", "DE", "Lantern Records", "LR 0417", "4012345678901", ""),
+    ("2004-05", "US", "Lantern Records", "LR 0417-2", "012345678905", ""),
+    ("2011", "XE", "Northlight", "NL 88", "", "remastered"),
 ]
+_COUNTRIES = {"DE": "Germany", "US": "United States", "XE": "Europe"}
+_WITH_BARCODE = {DiscKind.SAME_BARCODE, DiscKind.OTHER_BARCODE}
 
 
 @dataclass(frozen=True)
@@ -77,6 +83,7 @@ class SimulatedDisc:
     releases: tuple[Release, ...]
     # MusicBrainz has these too, but doesn't know that the disc is one of them.
     unlinked: tuple[Release, ...] = ()
+    barcode: str = ""  # stored on the disc
 
     def for_whipper(self, track_seconds: float) -> dict[str, str]:
         """Tells the pretend whipper what is in the drive."""
@@ -118,14 +125,16 @@ def make_disc(kind: DiscKind, turn: int = 0) -> SimulatedDisc:
     tracks = tuple(
         ReleaseTrack(title=name, artist=artist) for name in _tracks(title, count)
     )
-    editions = _EDITIONS if kind is DiscKind.SEVERAL else _EDITIONS[:1]
+    several = kind in (DiscKind.SEVERAL, DiscKind.SAME_BARCODE)
+    editions = _EDITIONS if several else _EDITIONS[:1]
     releases = tuple(
         Release(
             id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{title}/{number}")),
             title=title,
             artist=artist,
             date=date,
-            countries=(country,),
+            countries=(_COUNTRIES[country],),
+            country_codes=(country,),
             labels=(label,),
             catalog_numbers=(catalog,),
             barcode=barcode,
@@ -139,7 +148,9 @@ def make_disc(kind: DiscKind, turn: int = 0) -> SimulatedDisc:
     )
     if kind is DiscKind.UNKNOWN:
         return SimulatedDisc(kind, toc, (), releases)
-    return SimulatedDisc(kind, toc, releases)
+    # The one of the American release, as a drive would read it.
+    barcode = "0012345678905" if kind in _WITH_BARCODE else ""
+    return SimulatedDisc(kind, toc, releases, barcode=barcode)
 
 
 def _expanded(release: Release) -> Release:
