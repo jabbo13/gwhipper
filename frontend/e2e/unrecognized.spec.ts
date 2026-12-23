@@ -166,8 +166,15 @@ test("moving to the library anyway, and deleting", async ({ signedIn: page, serv
   await expect(dialog.getByText("gwhipper can't change the album after that.")).toBeVisible();
   await expect(dialog.getByText(/“Unknown Track 1”/)).toBeVisible();
   await expectAccessible(page, "move anyway");
+  // The list can change before the answer arrives. The focus must survive that, too.
+  await page.route("**/to-library", async (route) => {
+    const reply = await route.fetch();
+    await expect(page.getByText(/None right now/)).toBeVisible();
+    await route.fulfill({ response: reply });
+  });
   await dialog.getByRole("button", { name: "Move to library" }).click();
   await expect(page.getByText("Kitchen Tapes is now in your library.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pending" })).toBeFocused();
 
   // The same CD again. gwhipper only now knows what it is called.
   await page.getByRole("link", { name: "Drives" }).click();

@@ -13,7 +13,9 @@ export function useKeptFocus<T extends HTMLElement>(target?: string) {
       const from = event.target as Node;
       // A button that was removed is no longer on the page a moment later.
       queueMicrotask(() => {
-        if (from.isConnected) inside.current = element.contains(document.activeElement);
+        // One that is only disabled, such as while something is saved, lost it by itself.
+        const lost = !from.isConnected || (from as Element).matches(":disabled");
+        if (!lost) inside.current = element.contains(document.activeElement);
       });
     };
     element.addEventListener("focusin", came);
