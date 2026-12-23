@@ -1,5 +1,7 @@
 """Automatic ripping, and telling which release a disc is."""
 
+import time
+
 import pytest
 
 from gwhipper.discs.barcode import checked, plain
@@ -261,3 +263,18 @@ def test_the_country_must_be_a_code(box):
     for bad in ("us", "USA", "United States"):
         body = ripping | {"country": bad}
         assert box.client.put("/api/settings/ripping", json=body).status_code == 422
+
+
+def test_a_disc_for_analyzing_the_drive_isnt_ripped(box):
+    box.client.put("/api/settings/ripping", json={"automatic": True})
+    address = f"/api/drives/{box.drive()['id']}/setting-up"
+    assert box.client.put(address, json={"waiting": True}).status_code == 204
+    box.insert("one_match")
+    time.sleep(0.5)
+    assert box.drive()["rip"] is None
+    # Once that is over, or was left for later, the next one is.
+    assert box.client.put(address, json={"waiting": False}).status_code == 204
+    box.post("simulation/SIM0000/open")
+    box.until(lambda: box.drive()["state"] == "tray_open")
+    box.post("simulation/SIM0000/one_match")
+    box.until(lambda: box.drive()["rip"])

@@ -1,5 +1,6 @@
 import { type CSSProperties, useState } from "react";
 import { api, type Drive, type Release, type RipOptions, type StartRip } from "./api";
+import { AnalyzeDialog } from "./AnalyzeDialog";
 import { Demo } from "./Demo";
 import { Disc } from "./Disc";
 import { type CardAction, cardId, DriveCard } from "./DriveCard";
@@ -157,10 +158,20 @@ function CardDialog({
   const name = nameAmong(open.drive, drives);
   const usual = useSettings().settings.ripping.options;
   if (action === "settings") {
-    return <DriveDialog drive={open.drive} name={name} onClose={onClose} />;
+    return (
+      <DriveDialog
+        drive={open.drive}
+        name={name}
+        onAnalyze={() => onChange({ ...open, action: "analyze" })}
+        onClose={onClose}
+      />
+    );
   }
 
   const now = drives.find((drive) => drive.id === open.drive.id);
+  if (now && action === "analyze") {
+    return <AnalyzeDialog drive={now} name={nameAmong(now, drives)} onClose={onClose} />;
+  }
   const rip = now?.rip?.id === open.drive.rip?.id ? now?.rip : null;
   if (rip) {
     if (action === "tracks") return <TracksDialog rip={rip} name={name} onClose={onClose} />;

@@ -117,7 +117,8 @@ GitHub's place for Docker images. It will be there from the first release on. Un
 
 Before its first rip, each drive needs its *read offset*, a small correction that depends on the
 model. gwhipper shows your drive's model and links to
-[AccurateRip's list](http://www.accuraterip.com/driveoffsets.htm).
+[AccurateRip's list](http://www.accuraterip.com/driveoffsets.htm). It then asks for a popular CD
+and has whipper analyze the drive's *audio cache*, a memory that can hide reading errors.
 
 ### Options
 

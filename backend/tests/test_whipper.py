@@ -1,10 +1,12 @@
+import configparser
 import time
 
 import pytest
 
 from gwhipper.rips.model import TrackState
 from gwhipper.settings import CoverArt, RipOptions
-from gwhipper.whipper.command import Order, arguments, write_settings
+from gwhipper.whipper.analysis import read_result
+from gwhipper.whipper.command import Analyzed, Order, arguments, write_settings
 from gwhipper.whipper.log import read_log
 from gwhipper.whipper.output import Progress
 
@@ -55,7 +57,39 @@ def test_whippers_settings_file(tmp_path):
     for choice in (True, False):
         write_settings(tmp_path, order(windows_names=choice))
         text = (tmp_path / "whipper" / "whipper.conf").read_text()
-        assert text == f"[main]\npath_filter_vfat = {choice}\n"
+        assert text == f"[main]\npath_filter_vfat = {choice}\n\n"
+
+
+def test_whipper_is_told_about_the_audio_cache(tmp_path):
+    for answer in (True, False):
+        drive = Analyzed("ACME ", "100% CD", " 1.0", answer)
+        write_settings(tmp_path, order(drive=drive))
+        parser = configparser.ConfigParser(inline_comment_prefixes=";")
+        parser.read(tmp_path / "whipper" / "whipper.conf")
+        found = dict(parser["drive:gwhipper"])
+        assert found == {
+            "vendor": "ACME",
+            "model": "100% CD",
+            "release": "1.0",
+            "defeats_cache": str(answer),
+        }
+
+
+def test_reading_what_an_analysis_found(tmp_path):
+    assert read_result(tmp_path) is None
+    file = tmp_path / "whipper" / "whipper.conf"
+    file.parent.mkdir()
+    # In the form that whipper saves it.
+    drive = "[drive:ACME%3A100%25]\nvendor = ACME\nmodel = 100%\nrelease = 1\n"
+    for text, result in (
+        (drive, None),
+        (drive + "defeats_cache = True\n", True),
+        (drive + "defeats_cache = False\n", False),
+        (drive + "defeats_cache = perhaps\n", None),
+        ("nonsense", None),
+    ):
+        file.write_text(text)
+        assert read_result(tmp_path) is result
 
 
 # Messages in the exact form that whipper prints them.

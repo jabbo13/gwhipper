@@ -28,6 +28,20 @@ Decisions from the milestone 4 interview and the approved sketches.
   to, and 2 GB of free space.
 - **CD-R:** gwhipper asks before ripping one. A setting skips the question.
 
+## Analyzing a drive
+
+- After someone saves a new drive's read offset, a second window asks for "a relatively popular CD
+  that has a good chance of being in the AccurateRip database", as whipper's guide does, and
+  runs `whipper drive analyze` with it. It finds out whether whipper can defeat the
+  drive's audio cache.
+- "Do this later" is possible, and a drive that was never analyzed can still rip. Its settings say "Not analyzed yet",
+  and can start the analysis at any time.
+- While that window waits for a CD, automatic ripping leaves the CD alone.
+- The analysis goes on if the window is closed. The drive can't rip or eject until it ends.
+- The answer is kept with the drive and written in the log of every rip, as "Defeat audio cache".
+  It doesn't change how whipper rips.
+- If the analysis fails, the last answer is kept and an alert is sent.
+
 ## Settings
 
 | Setting | Usual | Choices |

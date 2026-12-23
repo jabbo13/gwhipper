@@ -5,6 +5,7 @@ music files are only a few words of text. Start it with the same options.
 """
 
 import argparse
+import configparser
 import json
 import logging
 import os
@@ -58,6 +59,33 @@ def _options() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _settings() -> Path:
+    return Path(os.environ["XDG_CONFIG_HOME"]) / "whipper" / "whipper.conf"
+
+
+def _analyze() -> int:
+    """Like "whipper drive analyze", which saves what it found in its settings."""
+    disc = json.loads(os.environ["GWHIPPER_PRETEND"])
+    time.sleep(float(disc["track_seconds"]) * 3)
+    if disc["unreadable"]:
+        log.critical("cannot analyze the drive: is there a CD in it?")
+        return 0
+    found = {"vendor": "SIMULAT", "model": "Drive", "release": "1.0"}
+    # So that both answers can be seen, it depends on the disc.
+    settings = configparser.ConfigParser()
+    settings["drive:Pretend"] = found | {"defeats_cache": str(not disc["mismatched"])}
+    _settings().parent.mkdir(parents=True, exist_ok=True)
+    with _settings().open("w", encoding="utf-8") as file:
+        settings.write(file)
+    return 0
+
+
+def _defeats_cache() -> str:
+    settings = configparser.ConfigParser()
+    settings.read(_settings(), encoding="utf-8")
+    return settings.get("drive:gwhipper", "defeats_cache", fallback="null")
+
+
 def _embed_cover(file: Path) -> None:
     picture = Picture()
     picture.data = b"A pretend cover."
@@ -68,6 +96,8 @@ def _embed_cover(file: Path) -> None:
 
 def main() -> int:
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
+    if sys.argv[1:3] == ["drive", "analyze"]:
+        return _analyze()
     options = _options()
     disc = json.loads(os.environ["GWHIPPER_PRETEND"])
     seconds = float(disc["track_seconds"])
@@ -124,7 +154,9 @@ def main() -> int:
                 break
             attempt += 1
 
-    lines = ["Log created by: a pretend whipper", "", "Tracks:"]
+    lines = ["Log created by: a pretend whipper", ""]
+    lines += ["Ripping phase information:"]
+    lines += [f"  Defeat audio cache: {_defeats_cache()}", "", "Tracks:"]
     for number in range(1, count + 1):
         result = _accuraterip(disc, number)
         status = "Track not ripped (skipped)" if number in skipped else "Copy OK"

@@ -27,7 +27,8 @@ test("a card moves only when its drive is first set up", async ({
   const untouched = await places(page);
   await page.getByRole("button", { name: /^Set up/ }).last().click();
   await page.getByLabel("Read offset").fill("+6");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await page.getByRole("button", { name: "Do this later" }).click();
   // The others may be left for later, so they aren't highlighted or counted.
   await expect(page.getByText("Nothing needs you right now")).toBeVisible();
   await expect(page.getByText("3 drives connected, 2 not set up")).toBeVisible();
@@ -43,7 +44,7 @@ test("a card moves only when its drive is first set up", async ({
 
   await edit.click();
   await page.getByLabel("Name (optional)").fill("Tower");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(saved.getByRole("heading", { name: "Tower" })).toBeVisible();
   expect(await places(page), "saved again").toEqual(before);
 

@@ -29,6 +29,10 @@ export interface Drive extends DriveSettings {
   state: DriveState;
   saved: boolean;
   needs_setup: boolean;
+  /** Whether whipper can defeat its audio cache. null until it was analyzed. */
+  defeats_cache: boolean | null;
+  /** The last analysis since gwhipper started. */
+  analysis: { number: number; state: "running" | "done" | "failed" | "canceled" } | null;
   disc: Disc | null;
   rip: Rip | null;
 }
@@ -354,6 +358,10 @@ export const api = {
   orderDrives: (drives: string[]) => request<void>("PUT", "/drive-order", { drives }),
   startRip: (driveId: string, rip: StartRip) =>
     request<void>("POST", `/drives/${driveId}/rip`, rip),
+  settingUp: (driveId: string, waiting: boolean) =>
+    request<void>("PUT", `/drives/${driveId}/setting-up`, { waiting }),
+  analyze: (driveId: string) => request<{ number: number }>("POST", `/drives/${driveId}/analysis`),
+  cancelAnalysis: (driveId: string) => request<void>("DELETE", `/drives/${driveId}/analysis`),
   eject: (driveId: string) => request<void>("POST", `/drives/${driveId}/eject`),
   lookUp: (driveId: string) => request<Pick<Disc, "lookup">>("POST", `/drives/${driveId}/look-up`),
   search: (driveId: string, words: SearchWords) =>

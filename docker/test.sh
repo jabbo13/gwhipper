@@ -79,6 +79,30 @@ p = program.Program(config.Config())
 print(p.getPath(\".\", \"album/%t. %n\", \"x\", None, track_number=1), p._filter.filter(\"a?b:c/d\"))"')
 expect "whipper names files as gwhipper expects" "$named" "album/01. Unknown Track 1 a_b_c_d"
 
+# gwhipper reads what an analysis found from whipper's settings, and passes it on to each rip.
+output=$(whipper drive analyze "--device=/dev/$shared") || true
+grep -qiE 'usage:|unrecognized|invalid|ModuleNotFound|ImportError' <<<"$output" && fail "analyzing a drive: $output"
+pass "whipper can analyze a drive ($(tail -1 <<<"$output"))"
+in_box /opt/gwhipper/bin/python -c '
+from pathlib import Path
+from gwhipper.settings import RipOptions
+from gwhipper.whipper.command import Analyzed, Order, write_settings
+drive = Analyzed("ACME ", "100% CD", "1.0", True)
+order = Order("/dev/sr0", 6, None, RipOptions(), False, drive=drive)
+write_settings(Path("/tmp/a"), order)'
+known=$(in_box env XDG_CONFIG_HOME=/tmp/a HOME=/tmp/a /opt/whipper/bin/python -c '
+from whipper.common import config
+print(config.Config().getDefeatsCache("ACME    ", "100% CD         ", "1.0 "))')
+expect "whipper knows what gwhipper tells it about a drive" "$known" True
+in_box env XDG_CONFIG_HOME=/tmp/b HOME=/tmp/b /opt/whipper/bin/python -c '
+from whipper.common import config
+config.Config().setDefeatsCache("ACME", "BD-RE 5", "1.0", False)'
+found=$(in_box /opt/gwhipper/bin/python -c '
+from pathlib import Path
+from gwhipper.whipper.analysis import read_result
+print(read_result(Path("/tmp/b")))')
+expect "gwhipper reads what whipper found" "$found" False
+
 ask() { curl --silent --show-error --cookie "$JAR" --cookie-jar "$JAR" "$@"; }
 http() { ask --output /dev/null --write-out '%{http_code}' "$@"; }
 expect "drives need sign-in" "$(http $URL/api/drives)" 401

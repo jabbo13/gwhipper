@@ -3,6 +3,7 @@ import { api, type Drive, type DriveType } from "./api";
 import { Dialog } from "./Dialog";
 import { Field, useFocusOnError } from "./Field";
 import {
+  cacheWords,
   errorWords,
   makerOnAccurateRip,
   modelName,
@@ -35,6 +36,7 @@ export function DriveDetails({ drive, inCard }: { drive: Drive; inCard?: boolean
     const offset = drive.read_offset;
     details.push(["Read offset", offset === null ? "Not set" : showOffset(offset)]);
   }
+  if (!drive.needs_setup) details.push(["Audio cache", cacheWords(drive.defeats_cache)]);
   return (
     <dl>
       {details.map(([term, value]) => (
@@ -50,10 +52,13 @@ export function DriveDetails({ drive, inCard }: { drive: Drive; inCard?: boolean
 export function DriveDialog({
   drive,
   name: shownName,
+  onAnalyze,
   onClose,
 }: {
   drive: Drive;
   name: string;
+  /** Goes on to the analysis of its audio cache. */
+  onAnalyze: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(drive.name);
@@ -69,29 +74,37 @@ export function DriveDialog({
   const form = useFocusOnError(offsetError);
   const typeId = useId();
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>, next = onClose) {
     setBusy(true);
     setProblem("");
     try {
       await action();
-      onClose();
+      next();
     } catch (error) {
       setProblem(errorWords(error));
       setBusy(false);
     }
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  const usable = drive.state !== "not_connected" && drive.state !== "cant_open";
+  const isNew = drive.needs_setup && usable;
+
+  async function save(analyze: boolean) {
     const readOffset = parseOffset(offset);
     if (readOffset === undefined) {
       setOffsetError({ text: "Enter a whole number with its plus or minus sign, such as +6 or -102." });
       return;
     }
     setOffsetError(null);
-    await run(() =>
-      api.saveDrive(drive.id, { name, location, type: type || null, read_offset: readOffset }),
+    await run(
+      () => api.saveDrive(drive.id, { name, location, type: type || null, read_offset: readOffset }),
+      analyze && readOffset !== null ? onAnalyze : onClose,
     );
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void save(isNew);
   }
 
   const maker = makerOnAccurateRip(drive);
@@ -157,8 +170,13 @@ export function DriveDialog({
         <div role="alert">{problem && <p className="error">{problem}</p>}</div>
         <div className="actions">
           <button type="submit" className="primary" disabled={busy}>
-            Save
+            {isNew ? "Save and continue" : "Save"}
           </button>
+          {!drive.needs_setup && usable && (
+            <button type="button" disabled={busy} onClick={() => void save(true)}>
+              Save and analyze drive
+            </button>
+          )}
           <button type="button" onClick={onClose}>
             Cancel
           </button>

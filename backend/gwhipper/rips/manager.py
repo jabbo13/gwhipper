@@ -24,6 +24,7 @@ from gwhipper.discs.toc import Toc
 from gwhipper.drives.detector import Detector
 from gwhipper.drives.model import DriveState, DriveView
 from gwhipper.drives.monitor import DriveMonitor
+from gwhipper.drives.store import DriveStore
 from gwhipper.library.index import LibraryIndex, read_library
 from gwhipper.library.names import Names, folder_name, name_rip, name_unknown
 from gwhipper.metadata.model import Details, Found, Release
@@ -58,7 +59,8 @@ from gwhipper.settings import (
     RipSettings,
     load,
 )
-from gwhipper.whipper.command import Order, arguments, write_settings
+from gwhipper.whipper.analysis import analyze
+from gwhipper.whipper.command import Analyzed, Order, arguments, write_settings
 from gwhipper.whipper.log import log_text, read_log
 from gwhipper.whipper.output import Progress
 from gwhipper.whipper.process import run_whipper
@@ -89,6 +91,10 @@ _LOOKS_EMPTY = 2
 _LIBRARY_SECONDS = 600.0
 # Only say that the library is being checked if it takes this long.
 _LIBRARY_PATIENCE = 0.5
+# Analyzing a drive takes a few minutes. After this, it isn't going to end.
+_LONGEST_ANALYSIS = 900.0
+# How long a CD for analyzing a drive may take to find, before it counts as any other.
+_SETTING_UP_SECONDS = 900.0
 # whipper's own names for files, until gwhipper names them.
 _UNNAMED = "%t. %n"
 
@@ -222,6 +228,22 @@ def _names(rip: Rip) -> Names:
     return Names(folder=folder, files="%t. %n")
 
 
+class AnalysisState(StrEnum):
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+    CANCELED = "canceled"
+
+
+class Analysis(BaseModel):
+    """whipper's look at how a drive handles its audio cache."""
+
+    model_config = ConfigDict(frozen=True)
+
+    number: int  # tells one from the next
+    state: AnalysisState
+
+
 class Stopping(StrEnum):
     CANCELED = "canceled"
     UNPLUGGED = "unplugged"
@@ -241,6 +263,10 @@ class Slot:
         self.working: asyncio.Task[int] | None = None  # whipper itself
         self.starting = False
         self.ejecting = False  # because someone asked
+        self.analyzing: asyncio.Task[None] | None = None
+        self.analysis: Analysis | None = None  # the last one
+        # Until then, a disc that is put in is for analyzing the drive.
+        self.setting_up_until = 0.0
         self.stopping: Stopping | None = None
         self.device: str | None = None  # that is being ripped from
         self.progress = Progress()
@@ -250,7 +276,7 @@ class Slot:
 
     @property
     def busy(self) -> bool:
-        return self.starting or self.ripping is not None
+        return self.starting or self.ripping is not None or self.analyzing is not None
 
 
 def _drive_name(drive: DriveView) -> str:
@@ -311,6 +337,7 @@ class RipManager:
         self._whipper = whipper
         self._alerts = alerts
         self._store = RipStore(database)
+        self._drives = DriveStore(database)
         self._slots: dict[str, Slot] = {}
         self._background: set[asyncio.Task[None]] = set()
         self.undecided: list[Rip] = []  # the "Failed rips" page, newest first
@@ -345,7 +372,7 @@ class RipManager:
         tasks = [
             task
             for slot in self._slots.values()
-            for task in (slot.identifying, slot.ripping)
+            for task in (slot.identifying, slot.ripping, slot.analyzing)
             if task
         ]
         for task in tasks:
@@ -487,7 +514,10 @@ class RipManager:
     def _drives_seen(self, drives: list[DriveView]) -> None:
         for drive in drives:
             slot = self._slot(drive.id)
-            if slot.working:
+            if slot.analyzing:
+                if drive.device != slot.device:
+                    slot.analyzing.cancel()
+            elif slot.working:
                 if drive.device != slot.device and not slot.stopping:
                     # whipper would keep trying to read a drive that is gone.
                     slot.stopping = Stopping.UNPLUGGED
@@ -564,7 +594,8 @@ class RipManager:
         if rip and (rip.disc_id != disc.id or (new and rip.state in DONE)):
             self._leave_card(slot)
         settings = load(self._database, RipSettings)
-        automatic = settings.automatic and put_in
+        setting_up = time.monotonic() < slot.setting_up_until
+        automatic = settings.automatic and put_in and not setting_up
         failed = self._failed_before(disc.id) if automatic else None
         preference = Preference(settings.country, settings.other_country)
         choice = await self._look_up(
@@ -945,6 +976,11 @@ class RipManager:
                 allow_cdr=allow_cdr or usual.cdr_without_asking,
                 files=_UNNAMED if album.release else album.names.files,
                 windows_names=load(self._database, NamingSettings).windows_names,
+                drive=None
+                if drive.defeats_cache is None
+                else Analyzed(
+                    drive.vendor, drive.model, drive.revision, drive.defeats_cache
+                ),
             )
             previous = slot.rip
             self._leave_card(slot)
@@ -1312,6 +1348,75 @@ class RipManager:
                 log.warning("%s couldn't eject its disc: %s", order.device, error)
 
     # --- What people decide
+
+    # --- Analyzing a drive
+
+    def set_up(self, drive_id: str, waiting: bool) -> None:
+        """Someone is about to put a CD in for the analysis, or changed their mind."""
+        slot = self._slots.get(drive_id)
+        if slot:
+            until = time.monotonic() + _SETTING_UP_SECONDS if waiting else 0.0
+            slot.setting_up_until = until
+
+    async def analyze(self, drive_id: str) -> int:
+        """Start "whipper drive analyze". Returns the number of this analysis."""
+        slot, drive = self._slots.get(drive_id), self._monitor.get(drive_id)
+        if slot and slot.busy:
+            raise Refused("already_ripping")
+        if not slot or not drive or not drive.device or slot.ejecting:
+            raise Refused("no_disc")
+        if drive.state is not DriveState.DISC_READY:
+            raise Refused("no_disc")
+        if drive.needs_setup:
+            raise Refused("needs_setup")
+        number = slot.analysis.number + 1 if slot.analysis else 1
+        slot.analysis = Analysis(number=number, state=AnalysisState.RUNNING)
+        slot.device = drive.device
+        slot.analyzing = asyncio.create_task(self._analyze(slot, drive, number))
+        await self._monitor.announce()
+        return number
+
+    async def _analyze(self, slot: Slot, drive: DriveView, number: int) -> None:
+        assert drive.device  # noqa: S101 - checked before it started
+        defeats: bool | None = None
+        state = AnalysisState.FAILED
+        try:
+            if slot.identifying and not slot.identifying.done():
+                # Two programs shouldn't read the same disc.
+                await asyncio.wait({slot.identifying}, timeout=_LONGEST_TURN)
+            async with asyncio.timeout(_LONGEST_ANALYSIS):
+                defeats = await analyze(
+                    self._whipper.command,
+                    drive.device,
+                    self._whipper.tell(drive.device),
+                )
+            if defeats is not None:
+                await asyncio.to_thread(
+                    self._drives.set_defeats_cache, drive.id, defeats
+                )
+                state = AnalysisState.DONE
+        except asyncio.CancelledError:
+            state = AnalysisState.CANCELED
+            raise
+        except Exception:
+            log.exception("%s couldn't be analyzed", drive.device)
+        finally:
+            slot.analysis = Analysis(number=number, state=state)
+            slot.analyzing = None
+            slot.setting_up_until = 0.0
+            self._announce()
+        await self._monitor.refresh()
+        if state is AnalysisState.FAILED:
+            self._tell_disc_problem(
+                drive, "Can't analyze drive", "Try again, or use another CD."
+            )
+
+    async def cancel_analysis(self, drive_id: str) -> None:
+        slot = self._slots.get(drive_id)
+        if not slot or not slot.analyzing:
+            raise Refused("already_done")
+        slot.analyzing.cancel()
+        await asyncio.wait({slot.analyzing}, timeout=_SECONDS_TO_CANCEL)
 
     async def eject(self, drive_id: str) -> None:
         """Open the tray, unless a rip needs the disc."""

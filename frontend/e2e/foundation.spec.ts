@@ -96,7 +96,8 @@ test("setting up one of two identical drives, then unplugging it", async ({ sign
   await dialog.getByLabel("Name (optional)").fill("Top drive");
   await dialog.getByLabel("Location (optional)").fill("Rack 2, top left");
   await dialog.getByLabel("Type (optional)").selectOption({ label: "External, slim" });
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Save and continue" }).click();
+  await dialog.getByRole("button", { name: "Do this later" }).click();
   await expect(dialog).toBeHidden();
 
   const top = card(page, "Top drive");
@@ -118,7 +119,7 @@ test("setting up one of two identical drives, then unplugging it", async ({ sign
   // The sign is kept, and a number without one counts as plus.
   for (const [typed, shown] of [["-102", "-102"], ["48", "+48"]] as const) {
     await dialog.getByLabel("Read offset").fill(typed);
-    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toBeHidden();
     await page.getByRole("button", { name: "Drive settings for Top drive" }).click();
     await expect(dialog.getByLabel("Read offset")).toHaveValue(shown);
@@ -229,4 +230,70 @@ test("the read offset help uses AccurateRip's name for the maker", async ({ sign
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
   }
+});
+
+test("setting up a drive leads to analyzing it with a CD", async ({ signedIn: page, server }) => {
+  // Even with automatic ripping, this CD is for the analysis.
+  await page.request.put(`${server.url}/api/settings/ripping`, { data: { automatic: true } });
+  await page.getByRole("button", { name: "Set up for SIMULAT BD-RE SLIM 10" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Read offset").fill("+6");
+  await dialog.getByLabel("Name (optional)").fill("Top drive");
+  await dialog.getByRole("button", { name: "Save and continue" }).click();
+  await expect(dialog.getByRole("heading", { name: "Analyze Top drive" })).toBeVisible();
+  await expect(dialog.getByText("a relatively popular CD that has a good chance")).toBeVisible();
+  await expect(dialog.getByText("Waiting for a CD.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Analyze drive" }).click({ force: true });
+  await expect(dialog.getByText("Insert an audio CD first.")).toBeVisible();
+  await expectAccessible(page, "waiting for a CD");
+
+  await page.request.post(`${server.url}/api/simulation/SIM0000/one_match`);
+  await expect(dialog.getByText("A CD is in.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Analyze drive" }).click();
+  await expect(dialog.getByText("whipper can defeat this drive's audio cache.")).toBeVisible();
+  await expectAccessible(page, "analyzed");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(card(page, "Top drive").getByText("Disc ready")).toBeVisible();
+
+  // Its settings keep the answer, and can ask again.
+  await page.getByRole("button", { name: "Drive settings for Top drive" }).click();
+  await expect(dialog.getByText("whipper can defeat it")).toBeVisible();
+  await expectAccessible(page, "settings of an analyzed drive");
+  await page.request.post(`${server.url}/api/simulation/SIM0000/scratched`);
+  await dialog.getByRole("button", { name: "Save and analyze drive" }).click();
+  await expect(dialog.getByText("A CD is in.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Analyze drive" }).click();
+  await expect(dialog.getByText("The analysis didn't finish.")).toBeVisible();
+});
+
+test.describe("a long analysis", () => {
+  test("goes on without its window, and can be canceled", async ({ page }) => {
+    const slow = new Server();
+    try {
+      await slow.start({ GWHIPPER_SIMULATED_TRACK_MS: "8000", GWHIPPER_DISABLE_LOGIN: "true" });
+      const drives = await (await page.request.get(`${slow.url}/api/drives`)).json();
+      const saved = { name: "Top drive", location: "", type: null, read_offset: 6 };
+      await page.request.put(`${slow.url}/api/drives/${drives[0].id}`, { data: saved });
+      await page.request.post(`${slow.url}/api/simulation/SIM0000/one_match`);
+      await page.goto(slow.url);
+      await page.getByRole("button", { name: "Drive settings for Top drive" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Save and analyze drive" }).click();
+      await dialog.getByRole("button", { name: "Analyze drive" }).click();
+      await expect(dialog.getByText("Analyzing the drive…")).toBeVisible();
+      await expectAccessible(page, "analyzing");
+      await dialog.getByRole("button", { name: "Close" }).click();
+      const top = card(page, "Top drive");
+      await expect(top.getByText("Analyzing drive")).toBeVisible();
+      await expect(top.getByRole("button", { name: /^(Rip|Eject)/ })).toHaveCount(0);
+      await expectAccessible(page, "a card during an analysis");
+      await top.getByRole("button", { name: "Show analysis" }).click();
+      await dialog.getByRole("button", { name: "Cancel analysis" }).click();
+      await expect(dialog.getByText("The analysis didn't finish.")).toBeVisible();
+      await dialog.getByRole("button", { name: "Do this later" }).click();
+      await expect(top.getByRole("button", { name: "Rip for Top drive" })).toBeVisible();
+    } finally {
+      await slow.cleanUp();
+    }
+  });
 });

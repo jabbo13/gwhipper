@@ -12,6 +12,7 @@ import {
   discStatus,
   driveName,
   driveWhere,
+  isAnalyzing,
   isDone,
   isWorking,
   missingNames,
@@ -23,6 +24,7 @@ import {
 
 export type CardAction =
   | "settings"
+  | "analyze"
   | "rip"
   | "have"
   | "options"
@@ -53,6 +55,7 @@ const canEject = (drive: Drive) =>
 function cardButtons(drive: Drive): Buttons {
   const { rip, disc } = drive;
   const settings: Button = ["settings", actionWords(drive)];
+  if (isAnalyzing(drive)) return { also: [["analyze", "Show analysis"]] };
   const missing = rip && missingNames(rip);
   const add: Button | undefined = missing ? ["details", addWords[missing]] : undefined;
   if (rip?.state === "ripping") {

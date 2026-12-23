@@ -7,6 +7,7 @@ from gwhipper.drives.model import DriveSettings, DriveType, DriveView, SavedDriv
 
 
 def _saved(row: Row) -> SavedDrive:
+    defeats_cache = row["defeats_cache"]
     return SavedDrive(
         id=row["id"],
         vendor=row["vendor"],
@@ -20,6 +21,7 @@ def _saved(row: Row) -> SavedDrive:
             type=DriveType(row["type"]) if row["type"] else None,
             read_offset=row["read_offset"],
         ),
+        defeats_cache=None if defeats_cache is None else bool(defeats_cache),
     )
 
 
@@ -57,6 +59,13 @@ class DriveStore:
                     settings.type,
                     settings.read_offset,
                 ),
+            )
+
+    def set_defeats_cache(self, drive_id: str, defeats: bool) -> None:
+        with self._database.change() as db:
+            db.execute(
+                "UPDATE drives SET defeats_cache = ? WHERE id = ?",
+                (int(defeats), drive_id),
             )
 
     def set_port(self, drive_id: str, port: str) -> None:

@@ -67,6 +67,14 @@ class LookupResult(BaseModel):
     lookup: Lookup
 
 
+class SettingUp(Body):
+    waiting: bool  # for a CD to analyze the drive with
+
+
+class StartedAnalysis(BaseModel):
+    number: int
+
+
 class Output(BaseModel):
     lines: list[str]
     now: str  # the line that whipper keeps rewriting
@@ -101,6 +109,18 @@ def add_addresses(
             body.allow_cdr,
             body.already_have,
         )
+
+    @private.put("/drives/{drive_id}/setting-up", status_code=204)
+    async def setting_up(drive_id: str, body: SettingUp) -> None:
+        manager.set_up(drive_id, body.waiting)
+
+    @private.post("/drives/{drive_id}/analysis")
+    async def analyze(drive_id: str) -> StartedAnalysis:
+        return StartedAnalysis(number=await manager.analyze(drive_id))
+
+    @private.delete("/drives/{drive_id}/analysis", status_code=204)
+    async def cancel_analysis(drive_id: str) -> None:
+        await manager.cancel_analysis(drive_id)
 
     @private.post("/drives/{drive_id}/eject", status_code=204)
     async def eject(drive_id: str) -> None:
