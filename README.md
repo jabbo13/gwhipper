@@ -19,7 +19,7 @@ tells you when a disc is done or needs you. It runs as one Docker container on y
 
 ![The dashboard with six drives: two ripping, one asking which release its disc is, one finished with its tray open, one ready to rip and one empty](docs/images/dashboard.png)
 
-<sub>The screenshots show simulated drives and invented albums.</sub>
+<sub>The screenshots show simulated drives. Album covers belong to their respective owners, are shown only to illustrate gwhipper, and aren't covered by its license. No artist or label endorses gwhipper.</sub>
 
 ## What it does
 
