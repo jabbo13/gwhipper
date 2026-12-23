@@ -67,6 +67,8 @@ services:
       - no-new-privileges:true
     pids_limit: 512
     mem_limit: 2g
+    ulimits:
+      nofile: 65536
     logging:
       driver: json-file
       options:

@@ -1,11 +1,15 @@
 import asyncio
+import contextlib
+import gzip
 import json
 import logging
 import socket
 import threading
+import tracemalloc
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+import requests
 
 from gwhipper import notify
 from gwhipper.database import Database
@@ -129,8 +133,9 @@ def test_long_alerts_are_shortened(database, service):
     assert len(message["title"]) == 200 and len(message["message"]) == 1500
 
 
-def test_the_network_library_cant_log_the_address(database, caplog):
-    """It would mention the address if the reply has headers that make no sense."""
+@contextlib.contextmanager
+def replying(reply):
+    """A service that always gives the same reply. Yields its address."""
 
     def answer(server):
         connection, _ = server.accept()
@@ -138,14 +143,53 @@ def test_the_network_library_cant_log_the_address(database, caplog):
             received = b""
             while b"message" not in received:
                 received += connection.recv(65536)
-            connection.sendall(
-                b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nnonsense\r\nA: b\r\n\r\n"
-            )
+            with contextlib.suppress(OSError):  # gwhipper may have heard enough
+                connection.sendall(reply)
 
-    caplog.set_level(logging.DEBUG)
     with socket.create_server(("127.0.0.1", 0)) as server:
         threading.Thread(target=answer, args=(server,), daemon=True).start()
+        yield f"json://127.0.0.1:{server.getsockname()[1]}/{SECRET}"
+
+
+def test_the_network_library_cant_log_the_address(database, caplog):
+    """It would mention the address if the reply has headers that make no sense."""
+    caplog.set_level(logging.DEBUG)
+    reply = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nnonsense\r\nA: b\r\n\r\n"
+    with replying(reply) as address:
         alerts = Alerts(database)
-        alerts.connect(f"json://127.0.0.1:{server.getsockname()[1]}/{SECRET}")
+        alerts.connect(address)
         assert asyncio.run(alerts.send("a", "b"))
     assert SECRET not in caplog.text
+
+
+def compressed(size, chunked):
+    body = gzip.compress(bytes(size))
+    head = b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n"
+    if chunked:
+        body = b"%x\r\n%s\r\n0\r\n\r\n" % (len(body), body)
+        return head + b"Transfer-Encoding: chunked\r\n\r\n" + body
+    return head + b"Content-Length: %d\r\n\r\n%s" % (len(body), body)
+
+
+@pytest.mark.parametrize("chunked", [False, True])
+def test_a_reply_cant_fill_the_memory(database, chunked):
+    alerts = Alerts(database)
+    with replying(compressed(300 * 1024 * 1024, chunked)) as address:
+        alerts.connect(address)
+        tracemalloc.start()
+        try:
+            assert not asyncio.run(alerts.send("a", "b"))
+            assert tracemalloc.get_traced_memory()[1] < 20 * 1024 * 1024
+        finally:
+            tracemalloc.stop()
+    with replying(compressed(1000, chunked)) as address:
+        alerts.connect(address)
+        assert asyncio.run(alerts.send("a", "b"))
+
+
+def test_the_text_of_a_reply_can_still_be_read():
+    with replying(b'HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n{"ok":true}') as at:
+        reply = requests.post(at.replace("json", "http", 1), "message", timeout=5)
+    assert (
+        reply.json() == {"ok": True} and next(iter(reply.iter_content(5))) == b'{"ok"'
+    )

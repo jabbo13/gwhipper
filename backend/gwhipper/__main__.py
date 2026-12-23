@@ -7,6 +7,7 @@ import sys
 import uvicorn
 
 from gwhipper.api.app import create_app
+from gwhipper.api.connections import LimitedConnection
 from gwhipper.auth.service import forget_password
 from gwhipper.config import BadSetting, Config
 from gwhipper.database import Database, DatabaseTooNew
@@ -48,6 +49,7 @@ def main() -> int:
         port=config.port,
         log_level="info",
         access_log=False,
+        http=LimitedConnection,
         server_header=False,
         # Only these may say who a request really comes from.
         forwarded_allow_ips=["127.0.0.1", "::1", *config.trusted_proxies],

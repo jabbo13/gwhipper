@@ -10,6 +10,7 @@ from apprise.manager_attachment import AttachmentManager
 from apprise.manager_plugins import NotificationManager
 
 from gwhipper.database import Database
+from gwhipper.replies import limit_replies
 from gwhipper.settings import AlertSwitches, load
 
 log = logging.getLogger(__name__)
@@ -29,6 +30,7 @@ _manager().disable(*_ON_THIS_COMPUTER)
 # and it could send a file of this computer to someone else.
 _attachments: Any = AttachmentManager
 _attachments().remove("file")
+limit_replies()
 
 _KEY = "alert_service"
 _SECONDS = 30.0

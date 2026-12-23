@@ -150,7 +150,7 @@ Real drives aren't used while demo mode is on. Its "rips" are short test tones.
   `GWHIPPER_ALLOWED_HOSTS` in `compose.yaml`. Behind a reverse proxy, also set `GWHIPPER_TRUSTED_PROXIES`.
 
 Before the first release, Claude audited the code with Cloudflare's security-audit skill. It found nothing
-of critical or high severity. Both problems of medium severity are fixed, and so are most of the low ones.
+of critical or high severity. Its two problems of medium severity and the low ones are fixed.
 This isn't a guarantee: it was AI checking code that AI wrote, and it read the code without attacking a
 running gwhipper.
 

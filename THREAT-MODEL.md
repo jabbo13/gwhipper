@@ -70,6 +70,8 @@ Some people put a reverse proxy with HTTPS in front of it (assumed). Tests, `doc
     `backend/gwhipper/auth/service.py` `_Waits`, `_SharedTries`, `_is_known`.
   - I6 Only hashes of passwords (Argon2) and session tokens are stored, and changing the password ends
     every session. Enforced: `backend/gwhipper/auth/service.py` `_save_password`.
+  - I15 A connection that doesn't finish asking for something is closed, and one address can only have so
+    many. Enforced: `backend/gwhipper/api/connections.py` `LimitedConnection`.
 - sinks: session creation, every action of the rip manager
 
 ### S2 The page
@@ -114,6 +116,8 @@ Some people put a reverse proxy with HTTPS in front of it (assumed). Tests, `doc
     `backend/gwhipper/metadata/covers.py` `_fetch`.
   - I14 Alert services that act on this computer are switched off, and errors never contain the address.
     Enforced: `backend/gwhipper/notify.py` `_service`.
+  - I16 The reply of an alert service is read up to 1 MB. Enforced: `backend/gwhipper/replies.py`
+    `_limited_response`.
 - sinks: outgoing requests, cover files
 
 ### S6 Container and build
