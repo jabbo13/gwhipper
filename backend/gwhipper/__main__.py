@@ -6,6 +6,7 @@ import sys
 
 import uvicorn
 
+from gwhipper import __version__
 from gwhipper.api.app import create_app
 from gwhipper.api.connections import LimitedConnection
 from gwhipper.auth.service import forget_password
@@ -21,6 +22,9 @@ def main() -> int:
         default="serve",
         choices=["serve", "forget-password"],
         help="'forget-password' clears the password, so it can be chosen again",
+    )
+    parser.add_argument(
+        "--version", action="version", version=f"gwhipper {__version__}"
     )
     command = parser.parse_args().command
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")

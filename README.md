@@ -8,15 +8,14 @@ use it from a browser, on several drives at once. Load your drives, press Rip an
 tells you when a disc is done or needs you. It runs as one Docker container on your own machine.
 
 > [!IMPORTANT]
-> **This project was vibe coded by Claude.** Claude, an AI model made by Anthropic, wrote all of
-> gwhipper's code, tests, design and documentation, including this page. A person who isn't a
-> developer decided what to build, approved every merge and provided the real CD drives for testing.
+> **This project was vibe coded by Claude.** Claude wrote all of
+> gwhipper's code, tests, design and documentation. A person who isn't a
+> developer decided what to build, approved every merge, provided the real CD drives for testing, and reviewed the public-facing documents (like this README).
 > **No human developer has reviewed the code. Its only security audit was also done by AI.**
 > [See how it was made](#how-it-was-made).
 
 > [!WARNING]
-> **Early development.** Ripping works, but there is no release yet. Expect changes, and don't put
-> gwhipper on the open internet.
+> **gwhipper is in beta.** Expect changes, and don't put it on the open internet. [Tell us](CONTRIBUTING.md) what works and what doesn't.
 
 ![The dashboard with six drives: two ripping, one asking which release its disc is, one finished with its tray open, one ready to rip and one empty](docs/images/dashboard.png)
 
@@ -39,31 +38,18 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
 
 ### What gwhipper adds
 
-- **A web page instead of a terminal**, made for computers and phones. It's designed to work with
-  keyboards and screen readers, with WCAG 2.2 AA as the goal. [How that is checked](#accessibility).
-- **Several drives at once.** It runs a separate whipper for each drive and keeps their settings apart,
-  even for identical drives.
-- **Choosing the release on the page.** It looks the disc up on MusicBrainz first. If several releases
-  match, you compare them and choose, and gwhipper tells whipper which one to use.
-- **Live progress** for each track, with whipper's own output if you want to see it.
-- **Automatic ripping**, if you turn it on. Put a CD in, and the rip starts by itself. If several
-  releases match, gwhipper compares the barcode stored on many CDs with MusicBrainz, then uses your
-  preferred country. If it still isn't sure, it asks you.
-- **CDs that MusicBrainz doesn't recognize.** Search MusicBrainz for the release, add the disc to it
-  yourself, or type the details. gwhipper then names and tags the files. Albums that still need track
-  titles wait on their own page.
-- **Alerts** when a rip starts, ends or needs you, through any network service that
-  [Apprise](https://github.com/caronc/apprise) supports.
-- **Your music library.** Finished rips go straight into it, in the folder arrangement you choose, or in
-  your own pattern of whipper's naming codes. If the library seems to have an album already, gwhipper
-  tells you before you rip it. It compares folder names only, so it can miss one or be wrong.
+- **A web page instead of a terminal**, made to be functional on your computer or phone.
+- **Several drives at once.** It runs a separate whipper instance for each drive and keeps their settings apart, even for identical drives.
+- **Additional options for choosing a release.** gwhipper looks the disc up on MusicBrainz first. If several releases match, you compare them and choose. gwhipper also includes search functionality to find a release.
+- **Automatic ripping**, if you turn it on. Put a CD in, and the rip starts by itself. If several releases match, gwhipper compares the barcode stored on many CDs with MusicBrainz, then uses your preferred country. If it still isn't sure, it asks you.
+- **CDs that MusicBrainz doesn't recognize.** Search MusicBrainz for the release, add the disc to it yourself, or type the details. gwhipper then names and tags the files.
+- **Alerts** when a rip starts, ends or needs you, through any network service that [Apprise](https://github.com/caronc/apprise) supports.
+- **Duplicate rip and overwrite protection.** Before starting a rip, gwhipper checks your library to see if you already have a copy of that album. It compares folder names only, so it can miss one or be wrong. gwhipper will never overwrite an album in your library. If you save a duplicate, its folder name gets a number, such as "(2)".
 - **Failed rips set aside** until you retry them, keep them anyway or delete them.
-- **A history of rips**, with search, the result of every track and a copy of whipper's log. It stays
-  until you remove it, and removing it never touches your music.
+- **A history of rips**, with search, the result of every track and a copy of whipper's log. It stays until you remove it, and removing it never touches your music.
 - **A player** for listening to ripped tracks in the browser.
 
-gwhipper isn't a library manager. It never changes, moves or overwrites music you already have. If an
-album's folder name is taken, the new rip gets a number, such as "Album (2004) (2)".
+gwhipper isn't a library manager. It never changes, moves or overwrites music you already have.
 
 | Choosing between releases | Checking a finished rip |
 |---|---|
@@ -80,9 +66,7 @@ album's folder name is taken, the new rip gets a number, such as "Album (2004) (
 ## Install
 
 You need a 64-bit Linux PC (Intel or AMD) with a drive that reads audio CDs, and
-[Docker with Compose](https://docs.docker.com/compose/install/). The ready-made image comes from GHCR,
-GitHub's place for Docker images. It will be there from the first release on. Until then, you can
-[build it yourself](#build-the-image-yourself).
+[Docker with Compose](https://docs.docker.com/compose/install/). The image is hosted on GHCR. You can also [build it yourself](#build-the-image-yourself).
 
 1. Make a folder for gwhipper, with three folders inside. Then download the
    [example configuration](compose.example.yaml):
@@ -232,6 +216,9 @@ None of these are needed for normal use. To use one, add an `environment` part n
 In the same folder, run `docker compose pull`, then `docker compose up -d`. Your drives, settings and
 history are kept. A running rip would be interrupted, so wait until your drives are done.
 
+[Releases](https://github.com/jabbo13/gwhipper/releases) lists what changed. To see which version you have,
+run `docker exec gwhipper gwhipper --version`.
+
 ### Build the image yourself
 
 Do this instead of step 1 above, then continue with step 2:
@@ -247,7 +234,7 @@ cp compose.example.yaml compose.yaml
 Docker uses the image you built, until you run `docker compose pull`. To update, run `git pull`, the
 `docker build` line again and `docker compose up -d`.
 
-### Good to know
+### Other Tips and Reminders
 
 - gwhipper needs the internet to look discs up on MusicBrainz, get covers from the Cover Art Archive
   and compare tracks with AccurateRip. Your music never leaves your machine.
@@ -282,7 +269,7 @@ Real drives aren't used while demo mode is on. Its "rips" are short test tones.
 Before the first release, Claude audited the code with Cloudflare's security-audit skill. It found no
 problems of critical or high severity, two of medium severity and several of low severity. All of them are
 fixed. This isn't a guarantee: it was AI checking code that AI wrote, and it read the code without
-attacking a running gwhipper. The [threat model](THREAT-MODEL.md) lists what gwhipper protects against.
+attacking a running gwhipper. To report a problem privately, see [SECURITY.md](SECURITY.md). The [threat model](THREAT-MODEL.md) lists what gwhipper protects against.
 
 ## Accessibility
 
@@ -305,8 +292,6 @@ These tools helped Claude. They aren't part of gwhipper, and you don't need them
 
 ### Skills
 
-Skills are written instructions that Claude follows for one kind of task.
-
 | Skill | Used for |
 |---|---|
 | [Superpowers](https://github.com/obra/superpowers) | Writing the plans, and guidance for building, testing and debugging |
@@ -317,17 +302,12 @@ Skills are written instructions that Claude follows for one kind of task.
 
 ### MCP servers
 
-MCP servers connect Claude to other programs and services.
-
 | Server | Used for |
 |---|---|
 | [Context7](https://github.com/upstash/context7) | Current documentation of the libraries |
 | [GitHub](https://github.com/github/github-mcp-server) | Reading the repository and its issues |
 | [Playwright](https://github.com/microsoft/playwright-mcp) | Opening pages in a browser |
 | [Axe](https://www.deque.com/blog/axe-mcp-server-now-has-a-free-plan/) | Checking a page's accessibility |
-
-Claude also used the tools built into Claude Code and its desktop app, such as the file, terminal, web
-search, browser and pull request tools.
 
 ### Development tools
 
@@ -356,7 +336,7 @@ GWHIPPER_DATA_DIR=.data GWHIPPER_OUTPUT_DIR=.data/output GWHIPPER_HOST=127.0.0.1
   GWHIPPER_WEB_DIR=../frontend/dist GWHIPPER_SIMULATED_DRIVES=3 uv run gwhipper
 ```
 
-Open <http://localhost:8080>. Before opening a pull request, run these checks:
+Open <http://localhost:8080>. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to take part. Before opening a pull request, run these checks:
 
 | Folder | Commands |
 |---|---|

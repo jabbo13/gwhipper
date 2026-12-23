@@ -1,13 +1,17 @@
 # Threat model: gwhipper
 <!-- threat-model-format: 1 -->
 
+Claude wrote this document as part of a security audit of gwhipper, using Cloudflare's
+[security-audit skill](https://github.com/cloudflare/security-audit-skill). The layout and the labels, such as P1 and
+W1, come from that skill. Cloudflare itself did not review gwhipper.
+
 ## System
 gwhipper is a web interface for the whipper CD ripper. It runs as one Docker container on a home
 Linux machine, with one admin password and no user accounts. A Python (FastAPI) server serves a React
 page, starts one whipper process for each drive, keeps its data in SQLite, and moves finished rips into
 a folder that may already hold the owner's music. It is meant for a home network, not the open internet.
-Some people put a reverse proxy with HTTPS in front of it (assumed). Tests, `docker/spike/`,
-`.github/workflows/spike-image.yml` and `docs/` don't ship. Demo mode ships, but is off by default.
+Some people put a reverse proxy with HTTPS in front of it (assumed). Tests
+and `docs/` don't ship. Demo mode ships, but is off by default.
 
 ## Principals
 - P1 Website: any site that the owner opens in a browser that can also reach gwhipper. Controls:
@@ -125,9 +129,9 @@ Some people put a reverse proxy with HTTPS in front of it (assumed). Tests, `doc
 - reached by: P5
 - input: base images, packages, whipper's source
 - invariants:
-  - I15 gwhipper runs as a normal user, with no extra privileges, a read-only system and no Docker
+  - I17 gwhipper runs as a normal user, with no extra privileges, a read-only system and no Docker
     socket. Enforced: `docker/Dockerfile` `USER`, `compose.example.yaml` `cap_drop`.
-  - I16 Base images, whipper and locked packages are pinned. Enforced: `docker/Dockerfile`
+  - I18 Base images, whipper and locked packages are pinned. Enforced: `docker/Dockerfile`
     `WHIPPER_COMMIT`, `backend/uv.lock`, `frontend/package-lock.json`.
 - sinks: the published image
 

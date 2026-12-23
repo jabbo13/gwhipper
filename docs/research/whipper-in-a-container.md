@@ -1,6 +1,7 @@
 # Can whipper rip in a container with no special privileges?
 
-**Yes.** Tested on 22 December 2026 with the image in `docker/spike/`.
+**Yes.** Tested on 22 December 2026 with a small test image that is no longer
+in the repository.
 
 ## Setup
 

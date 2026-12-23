@@ -50,6 +50,8 @@ in_box() { docker exec gwhipper "$@"; }
 expect "runs as a normal user" "$(in_box id -u)" "$(id -u)"
 status=$(in_box grep -E '^(Uid|CapEff|CapBnd|NoNewPrivs):' /proc/1/status | tr -s '\t' ' ')
 expect "has no special privileges" "$(grep -c 0000000000000000 <<<"$status")" 2
+in_box gwhipper --version | grep -qE '^gwhipper [0-9]' && pass "says its version" || fail "no version"
+in_box grep -q "Meta Platforms" /opt/gwhipper/web/licenses/page.md && pass "comes with the page's licenses" || fail "licenses are missing"
 grep -q 'NoNewPrivs: 1' <<<"$status" && pass "can't gain privileges" || fail "$status"
 in_box touch /opt/gwhipper/x 2>/dev/null && fail "program files can be changed" || pass "program files can't be changed"
 in_box test -e /var/run/docker.sock && fail "Docker's control socket is visible" || pass "no access to Docker"

@@ -1,0 +1,30 @@
+# Suggests updates of what gwhipper is built from, once a month, in one pull
+# request for each kind. Security updates come separately, as soon as they exist.
+#
+# Not covered, on purpose: whipper itself (docs/adr/0001-use-a-pinned-unreleased-whipper.md).
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      server: { patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      page: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /docker
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      image: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      checks: { patterns: ["*"] }
