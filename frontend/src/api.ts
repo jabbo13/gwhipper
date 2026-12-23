@@ -361,6 +361,8 @@ export const api = {
     request<void>("PUT", `/rips/${id}/details`, details),
   moveToLibrary: (id: number) => request<void>("POST", `/rips/${id}/to-library`),
   cancelRip: (id: number) => request<void>("POST", `/rips/${id}/cancel`),
+  ripOutput: (id: number) =>
+    request<{ lines: string[]; now: string }>("GET", `/rips/${id}/output`),
   clearRip: (id: number) => request<void>("POST", `/rips/${id}/clear`),
   retryRip: (id: number, options: RipOptions) =>
     request<void>("POST", `/rips/${id}/retry`, { options }),

@@ -43,6 +43,8 @@ test("one press rips a disc, and nothing moves", async ({ signedIn: page, server
   await press(page, "Rip");
   await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 15_000 });
   await expect(card(page).getByText(/^All \d+ tracks accurate$/)).toBeVisible();
+  await expect(card(page)).toHaveClass(/finished/);
+  await expect(card(page).locator(".badge")).toHaveCount(1);
   await expect(page.getByTestId("announcements")).toContainText("Drive 1: Rip finished.");
   expect(await places(page), "finished").toEqual(before);
   await expectAccessible(page, "finished");
@@ -61,6 +63,28 @@ test("one press rips a disc, and nothing moves", async ({ signedIn: page, server
   await page.keyboard.press("Escape");
   await press(page, "Clear");
   await expect(card(page).getByText("Rip finished")).toHaveCount(0);
+  await expect(card(page)).not.toHaveClass(/finished/);
+});
+
+test("whipper's output can be followed during a rip", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "one_match");
+  await press(page, "Rip");
+  await press(page, "See rip progress");
+  const dialog = page.getByRole("dialog", { name: "Rip progress in Drive 1" });
+  await dialog.getByText("whipper's output").focus();
+  await page.keyboard.press("Enter");
+  const output = dialog.getByRole("region", { name: "whipper's output" });
+  await expect(output).toContainText("ripping track 1 of");
+  await expectAccessible(page, "whipper's output");
+  const left = () => output.evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight);
+  // It stays there once the rip has ended, at its newest line.
+  await expect(dialog.getByText("whipper is done.")).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByText(/^Rip finished/)).toBeVisible();
+  await expect.poll(left).toBeLessThan(8);
+  await page.keyboard.press("Escape");
+  await press(page, "Show tracks");
+  await expect(page.getByRole("dialog", { name: "Tracks in Drive 1" })).toBeVisible();
 });
 
 test("a card shows the tray after a rip", async ({ signedIn: page, server }) => {
@@ -154,7 +178,7 @@ test("the track list always shows which track is being ripped", async ({
       JSON.stringify({ drives: [{ ...drives[0], rip: now }, drives[1]], failed_rips: [] }),
     );
     await page.reload();
-    await press(page, "Show tracks");
+    await press(page, "See rip progress");
   };
   // Every page shows that a rip is running.
   await show(["ripping"], 1);

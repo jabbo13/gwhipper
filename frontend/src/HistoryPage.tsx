@@ -4,6 +4,7 @@ import { Album, Cover } from "./Cover";
 import { Dialog } from "./Dialog";
 import { PageHeading } from "./Field";
 import { Icon, type IconName } from "./Icon";
+import { OutputText } from "./OutputText";
 import { ConfirmDialog, Tracks } from "./RipDialogs";
 import { useKeptFocus } from "./useKeptFocus";
 import {
@@ -350,45 +351,15 @@ function factsOf({ rip, minutes, folder, has_tracks, no_cover }: HistoryDetails)
 
 /** whipper's log, or what it said if there is none. */
 function Log({ details }: { details: HistoryDetails }) {
-  const text = useRef<HTMLPreElement>(null);
-  const [said, setSaid] = useState("");
   const name = details.log === null ? "What whipper said" : "whipper's log";
   const content = details.log ?? details.rip.messages.join("\n");
   if (!content) return <p className="quiet after-about">There is no log of this rip.</p>;
-
-  async function copy() {
-    setSaid("");
-    const copied = await copyText(content, text.current);
-    setSaid(copied ? "Copied." : "The browser didn't allow that. Select the text to copy it.");
-  }
   return (
     <details className="log">
       <summary>{name}</summary>
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- it scrolls, so the keyboard must reach it */}
-      <pre ref={text} tabIndex={0} role="region" aria-label={name}>
+      <OutputText name={name} copyWords={details.log === null ? "Copy" : "Copy the log"}>
         {content}
-      </pre>
-      <div className="actions">
-        <button type="button" onClick={copy}>
-          {details.log === null ? "Copy" : "Copy the log"}
-        </button>
-        <span role="status">{said}</span>
-      </div>
+      </OutputText>
     </details>
   );
-}
-
-async function copyText(content: string, shown: HTMLElement | null): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(content);
-    return true;
-  } catch {
-    // Browsers only offer that on https addresses, and many people have none at home.
-    const selection = getSelection();
-    if (!shown || !selection) return false;
-    selection.selectAllChildren(shown);
-    const copied = document.execCommand("copy");
-    if (copied) selection.removeAllRanges();
-    return copied;
-  }
 }

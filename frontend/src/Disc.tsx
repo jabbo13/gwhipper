@@ -33,6 +33,7 @@ export function Disc({
   releaseId = null,
   icon: chosenIcon,
   busy = false,
+  finished = false,
 }: {
   state: DriveState;
   tracks?: Track[] | undefined;
@@ -40,6 +41,8 @@ export function Disc({
   icon?: IconName | undefined;
   /** Whether the disc is being read or looked up. A wave then goes round the ring. */
   busy?: boolean;
+  /** Whether a rip has just ended well. */
+  finished?: boolean;
 }) {
   const icon = chosenIcon ?? (tracks ? undefined : stateIcons[state]);
   const look = tracks ? "ripped" : chosenIcon ? "asking" : state;
@@ -64,6 +67,11 @@ export function Disc({
       </svg>
       {!icon && <Cover key={releaseId} releaseId={releaseId} />}
       {icon && <Icon name={icon} />}
+      {finished && (
+        <span className="badge">
+          <Icon name="done" />
+        </span>
+      )}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { useFocusOnError } from "./Field";
 import { Icon, type IconName } from "./Icon";
 import { Introduction } from "./Introduction";
 import { fromDraft, RETRIES_ERROR, RipFields, toDraft } from "./RipFields";
+import { LiveOutput } from "./OutputText";
 import { usePlayer } from "./usePlayer";
 import { useSettings } from "./useSettings";
 import {
@@ -486,6 +487,8 @@ export function TracksDialog({
   onClose: () => void;
 }) {
   const finished = isDone(rip);
+  // Someone who is watching a rip keeps its output when it ends.
+  const [watching] = useState(rip.state === "ripping");
   const summary =
     rip.state === "ripping"
       ? "Whether tracks are accurate is checked at the end. You can listen to them after that."
@@ -495,7 +498,7 @@ export function TracksDialog({
           }`
         : `${reasonWords(rip)}.`;
   return (
-    <Dialog title={`Tracks in ${name}`} wide onClose={onClose}>
+    <Dialog title={watching ? `Rip progress in ${name}` : `Tracks in ${name}`} wide onClose={onClose}>
       <Album
         releaseId={rip.release_id}
         title={rip.title}
@@ -515,6 +518,7 @@ export function TracksDialog({
         </Introduction>
       )}
       <Tracks rip={rip} />
+      {watching && <LiveOutput rip={rip} />}
       <div className="actions foot">
         <button type="button" className="primary" onClick={onClose}>
           Close

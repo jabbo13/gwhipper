@@ -46,7 +46,7 @@ function cardButtons(drive: Drive): { main?: Button; also: Button[] } {
   const missing = rip && missingNames(rip);
   const add: Button | undefined = missing ? ["details", addWords[missing]] : undefined;
   if (rip?.state === "ripping") {
-    const also: Button[] = [["tracks", "Show tracks"], ["cancel", "Cancel rip"]];
+    const also: Button[] = [["tracks", "See rip progress"], ["cancel", "Cancel rip"]];
     return add ? { main: add, also } : { also };
   }
   if (rip && isDone(rip)) {
@@ -118,7 +118,9 @@ export function DriveCard({
           ? "away"
           : isWorking(drive)
             ? "working"
-            : "";
+            : rip?.state === "finished"
+              ? "finished"
+              : "";
   const only = disc && (disc.wanted ?? suggested(disc));
   const releaseId = rip ? rip.release_id : only?.id || null;
   const ready = !rip && !drive.needs_setup && drive.state === "disc_ready";
@@ -152,6 +154,7 @@ export function DriveCard({
           releaseId={releaseId}
           icon={asking ? "question" : undefined}
           busy={!rip && isWorking(drive)}
+          finished={look === "finished"}
         />
         <div className="card-text">
           <div className="card-state">

@@ -92,6 +92,16 @@ Decisions from the milestone 4 interview and the approved sketches.
 - No alert for a canceled rip or for a disc that is ready.
 - An alert that can't be sent never affects the rip.
 
+## Following a rip
+
+- During a rip, the card's button is "See rip progress". Afterwards it is "Show tracks".
+- That window also has whipper's output, folded away at first: the last 500 lines, exactly as whipper
+  printed them. The percentage that whipper keeps rewriting is one line of its own.
+- It is fetched once a second, only while it is unfolded. It follows the newest line until someone
+  scrolls up. Screen readers can read it, but it isn't announced.
+- Names in it come from MusicBrainz, so it is only ever shown as plain text.
+- gwhipper keeps the last 60 lines of a rip that has ended, next to whipper's log.
+
 ## Listening
 
 - "Show tracks" can play the ripped tracks of a finished rip on a card, and of a failed or

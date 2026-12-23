@@ -67,6 +67,11 @@ class LookupResult(BaseModel):
     lookup: Lookup
 
 
+class Output(BaseModel):
+    lines: list[str]
+    now: str  # the line that whipper keeps rewriting
+
+
 class StartRip(Body):
     release_id: Annotated[str, Field(max_length=64)] | None = None
     disc_number: DiscNumber | None = None  # for a release found by searching
@@ -133,6 +138,14 @@ def add_addresses(
     @private.delete("/rips/{rip_id}", status_code=204)
     async def delete(rip_id: int) -> None:
         await manager.delete(rip_id)
+
+    @private.get("/rips/{rip_id}/output")
+    async def output(rip_id: int) -> Output:
+        printed = manager.output(rip_id)
+        if printed is None:
+            raise HTTPException(404, "no_rip")
+        lines, now = printed
+        return Output(lines=lines, now=now)
 
     @private.get("/rips/{rip_id}/tracks/{number}")
     async def track(rip_id: int, number: Annotated[int, Path(ge=0, le=99)]) -> Response:

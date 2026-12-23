@@ -218,6 +218,27 @@ def test_canceling_deletes_everything_ripped_so_far(quick_toc, slow, told):
     assert slow.post(f"rips/{rip['id']}/cancel") == 409
 
 
+def test_whippers_output_can_be_followed(quick_toc, slow):
+    slow.rip()
+    address = f"/api/rips/{reading(slow)['id']}/output"
+    output = slow.until(lambda: (o := slow.client.get(address).json())["now"] and o)
+    assert (
+        "Reading track 1 of" in output["now"] or "Verifying track 1 of" in output["now"]
+    )
+    assert any("ripping track 1 of" in line for line in output["lines"])
+    assert slow.client.get("/api/rips/999/output").status_code == 404
+
+
+def test_whippers_output_after_a_rip(box):
+    box.set_up()
+    box.insert("one_match")
+    box.rip()
+    rip = box.state("finished")
+    output = box.client.get(f"/api/rips/{rip['id']}/output").json()
+    assert output["lines"] and output["now"] == ""
+    assert len(rip["messages"]) <= 60
+
+
 def test_unplugging_a_drive_interrupts_its_rip(quick_toc, slow, told):
     slow.rip()
     reading(slow)

@@ -94,11 +94,20 @@ def test_problems():
     assert len(progress.messages) == 3
 
 
+def test_the_line_that_whipper_keeps_rewriting():
+    progress = Progress()
+    progress.feed("out", "Reading track 1 of 2 (1 of 9) ...  40 %\r")
+    assert progress.now == "Reading track 1 of 2 (1 of 9) ...  40 %"
+    assert not progress.messages
+    progress.feed("log", "INFO:x:CRCs match for track 1\n")
+    assert progress.now == "" and len(progress.messages) == 1
+
+
 def test_messages_cant_grow_without_end():
     progress = Progress()
-    for _ in range(100):
+    for _ in range(600):
         progress.feed("log", "x" * 5000 + "\n")
-    assert len(progress.messages) == 60 and len(progress.messages[0]) == 500
+    assert len(progress.messages) == 500 and len(progress.messages[0]) == 500
 
 
 @pytest.mark.parametrize(

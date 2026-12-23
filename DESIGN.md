@@ -342,8 +342,9 @@ never go on a card. They open in a dialog, so that cards stay short.
 
 | Look | When | How it differs |
 |---|---|---|
-| Idle | Nothing is needed or happening, a rip has finished, or nobody has set the drive up yet | Plum card, no outline |
+| Idle | Nothing is needed or happening, or nobody has set the drive up yet | Plum card, no outline |
 | Working | Reading a disc, looking it up or ripping it | Violet card, brighter than the plum of an idle one. It turns back to plum when the work ends |
+| Finished | A rip has finished, until its card is cleared or another disc goes in | Slightly lighter plum card with a lilac outline, a soft lilac glow behind the disc (never behind words) and a check mark on it. A ripple goes out from the ring twice, then it stays still. Quieter than the highlight, and never in its color |
 | Needs someone | Choosing a release, a disc that can't be looked up, a CD-R, an album that may already be in the library, a failed or interrupted rip, or "Not an audio CD" | The whole card is the highlight color. In the light theme it also has a dark outline |
 | Fault | "Can't open" | Normal card with a red outline, ring, icon and status |
 | Not connected | "Not connected" | Page color, dashed outline and dashed ring |

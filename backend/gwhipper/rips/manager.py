@@ -77,6 +77,7 @@ _MISSING = {TrackState.WAITING, TrackState.FAILED}
 _ENOUGH_TO_ESTIMATE = 0.02
 # whipper is certainly done with MusicBrainz by then.
 _LONGEST_TURN = 60.0
+_KEPT_MESSAGES = 60  # of each rip, once it has ended
 _SECONDS_TO_CANCEL = 20.0
 # A drive that can't find a barcode may search for a while.
 _BARCODE_PATIENCE = 10.0
@@ -362,6 +363,17 @@ class RipManager:
 
     def has_files(self, rip: Rip) -> bool:
         return rip.state is RipState.PENDING or rip.id in self._with_files
+
+    def output(self, rip_id: int) -> tuple[list[str], str] | None:
+        """What whipper has printed so far, and the line that it is rewriting now."""
+        for slot in self._slots.values():
+            if slot.rip and slot.rip.id == rip_id and slot.progress.messages:
+                ripping = slot.rip.state is RipState.RIPPING
+                return list(
+                    slot.progress.messages
+                ), slot.progress.now if ripping else ""
+        rip = self._store.get(rip_id)
+        return (list(rip.messages), "") if rip else None
 
     async def track_file(self, rip_id: int, number: int) -> Path | None:
         """A track to listen to."""
@@ -1083,7 +1095,9 @@ class RipManager:
     ) -> None:
         assert slot.rip  # noqa: S101 - a running rip is always on its card
         progress = slot.progress
-        rip = slot.rip.model_copy(update={"messages": tuple(progress.messages)})
+        rip = slot.rip.model_copy(
+            update={"messages": tuple(progress.messages)[-_KEPT_MESSAGES:]}
+        )
         refused = progress.is_cdr and code != 0 and not order.allow_cdr
         if slot.stopping is Stopping.CANCELED or refused:
             await asyncio.to_thread(self._folders.clean_up, rip.id)
