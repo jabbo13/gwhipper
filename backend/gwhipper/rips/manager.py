@@ -613,7 +613,7 @@ class RipManager:
             drive if new and not slot.rip and not failed else None,
             drive.device,
             preference if automatic else None,
-            check_others=automatic and not failed and not settings.with_others,
+            check_others=not failed,
         )
         if automatic:
             await self._rip_automatically(slot, drive, choice, failed)
@@ -666,13 +666,14 @@ class RipManager:
         tell: DriveView | None,
         device: str | None = None,
         preference: Preference | None = None,
-        check_others: bool = False,
+        check_others: bool = True,
     ) -> Choice:
         """With a device, the barcode is read from its disc, too.
 
-        Checking others means that the only match isn't trusted if the album has
-        other releases that fit.
+        Unless gwhipper may pick a release, the only match isn't trusted if the album
+        has other releases that fit.
         """
+        pick = load(self._database, RipSettings).pick_release
         slot.disc = disc.model_copy(update={"lookup": Lookup.LOOKING})
         await self._monitor.announce()
         releases: list[Release] = []
@@ -689,9 +690,11 @@ class RipManager:
             barcode.cancel()
             raise
         stored = await barcode
-        choice = choose(releases, stored, preference) if releases else Choice()
+        choice = Choice()
+        if releases:
+            choice = choose(releases, stored, preference, pick=pick)
         others = None
-        if check_others and choice.release and choice.by is ChosenBy.ONLY_MATCH:
+        if check_others and not pick and choice.release:
             try:
                 others = await self._others(disc, choice.release, releases)
             except LookupFailed as error:

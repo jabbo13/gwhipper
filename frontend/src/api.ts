@@ -220,7 +220,8 @@ export interface RipSettings {
   /** A two-letter code, or empty for no preference. */
   country: string;
   other_country: boolean;
-  with_others: boolean;
+  /** Whether gwhipper may choose between the releases that a disc could be. */
+  pick_release: boolean;
   mark_incomplete: boolean;
 }
 

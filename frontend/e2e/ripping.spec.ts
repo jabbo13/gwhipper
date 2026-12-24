@@ -703,11 +703,20 @@ test("choosing how albums are named", async ({ signedIn: page }) => {
   await expect(page.getByLabel("Album folder")).toHaveValue("%A/%y - %D");
 });
 
+/** gwhipper only trusts a single match of an album with other releases if it may choose. */
+async function letPick(page: Page, server: Server) {
+  const { ripping } = await (await page.request.get(`${server.url}/api/settings`)).json();
+  const data = { ...ripping, pick_release: true };
+  const reply = await page.request.put(`${server.url}/api/settings/ripping`, { data });
+  expect(reply.status()).toBe(204);
+}
+
 const chooser = (page: Page) => page.getByRole("dialog", { name: /the release in Drive 1/ });
 
 test("another release than the one that matches", async ({ signedIn: page, server }) => {
   await setUp(page, server);
   const before = await places(page);
+  await letPick(page, server);
   await pretend(page, server, 1, "other_releases");
   await expect(card(page).getByText("Disc ready")).toBeVisible();
   // Enough to notice that it's the wrong one, without opening anything.
@@ -750,6 +759,7 @@ test("another release than the one that matches", async ({ signedIn: page, serve
 
 test("another release with other rip options", async ({ signedIn: page, server }) => {
   await setUp(page, server);
+  await letPick(page, server);
   await pretend(page, server, 1, "other_releases");
   // From the options of the match, too.
   await press(page, "Rip options");
@@ -781,6 +791,7 @@ test("the other releases can't be listed", async ({ signedIn: page, server }) =>
   await page.route("**/other-releases", (route) =>
     route.fulfill({ status: 409, json: { detail: "musicbrainz_unreachable" } }),
   );
+  await letPick(page, server);
   await pretend(page, server, 1, "other_releases");
   await press(page, "Choose another release");
   const dialog = chooser(page);
@@ -794,6 +805,7 @@ test("the other releases can't be listed", async ({ signedIn: page, server }) =>
 
 test("another release turns out to be in the library", async ({ signedIn: page, server }) => {
   await setUp(page, server);
+  await letPick(page, server);
   await pretend(page, server, 1, "other_releases");
   await press(page, "Choose another release");
   const dialog = chooser(page);

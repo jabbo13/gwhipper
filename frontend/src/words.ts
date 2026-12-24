@@ -610,7 +610,7 @@ export function releaseHelp(disc: Disc): string {
   }
   if (count === 1) return "Only one release on MusicBrainz matches this disc ID, but yours may be another one. Compare it with the back of the case.";
   if (same === 1) {
-    return `${count} releases on MusicBrainz match this disc. One has the barcode that is stored on it, so that's probably yours.`;
+    return `${count} releases on MusicBrainz match this disc. One has the barcode that is stored on it, but some CDs carry another release's barcode. Compare them with the back of the case.`;
   }
   if (same > 1) {
     return `${count} releases on MusicBrainz match this disc, and ${same} have the barcode that is stored on it. Compare those with the back of the case.`;

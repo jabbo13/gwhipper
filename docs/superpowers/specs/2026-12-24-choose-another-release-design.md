@@ -1,6 +1,6 @@
 # Choose another release: design
 
-Approved by the maintainer on 2026-12-24.
+Approved by the maintainer on 2026-12-24. Changed the same day, after a second CD: see "Asking is the default".
 
 ## Why
 
@@ -18,17 +18,29 @@ deluxe edition. It was ripped with the wrong date, cover and disc number.
 - **Which ones fit:** those in the same release group, on a CD (or with no format listed) with as many tracks.
 - **Automatic ripping:** if the only match isn't confirmed by the barcode and the album has other
   releases that fit, gwhipper waits and sends an alert.
-- **Setting:** "Rip when the album has other releases" skips that. It is off at first.
 - **MusicBrainz can't list them:** the card still works and offers search. An automatic rip waits,
-  unless the setting is on.
-- Several matches and barcode matches work as before.
+  unless gwhipper may choose the release.
+
+## Asking is the default
+
+A 2018 CD, sold on its own, had the barcode of a 21-disc box set stored on it. Five releases share its
+disc ID, and only the box set has that barcode, so gwhipper took the box set. A barcode on the disc
+is no proof.
+
+- gwhipper asks whenever a CD could be more than one release, with or without automatic ripping: if several
+  match the disc ID, or if one does and its album has others that fit. A matching barcode is
+  shown, but doesn't decide.
+- **Let gwhipper choose the release** is a setting, off at first, with a warning that it can choose the
+  wrong one. It then uses the barcode and the preferred country, and trusts a single match.
+- The card has a line with the disc's number in a set, the disambiguation, the date and the country.
+- This needs one more request for every CD with a single match.
 
 ## Approaches
 
 | Approach | Trade-off |
 |---|---|
-| Look up the release group when it's needed (chosen) | One more request, only for automatic rips with a single match and when someone opens the window |
-| Look it up for every CD | Simpler page, but every card waits longer and MusicBrainz gets more requests |
+| Look up the release group only for automatic rips and when someone opens the window (first choice) | Fewest requests, but a CD that is ripped by hand can still get the wrong release |
+| Look it up for every CD with a single match (chosen, now that asking is the default) | Such a card waits a second or two longer |
 | Only link to the search | No new request, but people must type what gwhipper already knows, and automatic rips stay wrong |
 
 ## Not included

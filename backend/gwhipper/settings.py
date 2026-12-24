@@ -46,8 +46,9 @@ class RipSettings(_Saved):
     country: Annotated[str, Field(pattern=r"^([A-Z]{2})?$")] = ""
     # Rip the only release that matches, even if it isn't from that country.
     other_country: bool = False
-    # Rip it, even if the album has other releases that the disc could be.
-    with_others: bool = False
+    # Choose between the releases that a disc could be, instead of asking. That can
+    # go wrong: releases share disc IDs, and some CDs carry another one's barcode.
+    pick_release: bool = False
     # Adds "(incomplete)" to the folder of a kept rip that misses tracks.
     mark_incomplete: bool = False
 

@@ -61,7 +61,24 @@ STORED = "0012345678905"
     ],
 )
 def test_choosing(releases, barcode, preference, expected):
-    assert choose(releases, barcode, preference) == expected
+    assert choose(releases, barcode, preference, pick=True) == expected
+
+
+@pytest.mark.parametrize(
+    ("releases", "barcode", "preference", "expected"),
+    [
+        # Several match, so someone chooses. A barcode can be wrong, too.
+        ([A, C, D], STORED, US, Choice()),
+        ([C, D, F], "", US, Choice()),
+        # Only one matches. What speaks against it still counts.
+        ([A], STORED, None, Choice(A, ChosenBy.BARCODE)),
+        ([D], "", None, Choice(D, ChosenBy.ONLY_MATCH)),
+        ([C], STORED, None, Choice(doubt=Doubt.BARCODE)),
+        ([C], "", US, Choice(doubt=Doubt.COUNTRY)),
+    ],
+)
+def test_someone_chooses_at_first(releases, barcode, preference, expected):
+    assert choose(releases, barcode, preference, pick=False) == expected
 
 
 def test_only_real_barcodes_count():
@@ -73,7 +90,11 @@ def test_only_real_barcodes_count():
 
 
 def turn_on(box: Box, **more) -> None:
-    ripping = box.get("settings")["ripping"] | {"automatic": True} | more
+    change(box, automatic=True, **more)
+
+
+def change(box: Box, **more) -> None:
+    ripping = box.get("settings")["ripping"] | more
     reply = box.client.put("/api/settings/ripping", json=ripping)
     assert reply.status_code == 204, reply.text
 
@@ -119,8 +140,18 @@ def test_it_is_off_at_first(box):
     assert box.state("finished")["chosen_by"] is None
 
 
-def test_the_country_decides(box, told):
+def test_several_match_a_cd_with_a_barcode(box, told):
+    """The barcode that is stored on a CD can belong to another release."""
+    assert box.get("settings")["ripping"]["pick_release"] is False
     turn_on(box, country="US")
+    insert(box, "same_barcode")
+    disc = settled(box)["disc"]
+    assert disc["suggested"] is None and len(disc["same_barcode"]) == 1
+    assert told == ["Which release?"]
+
+
+def test_the_country_decides(box, told):
+    turn_on(box, country="US", pick_release=True)
     insert(box, "several")
     rip = box.state("finished")
     assert (rip["chosen_by"], rip["country"]) == ("country", "US")
@@ -128,7 +159,7 @@ def test_the_country_decides(box, told):
 
 
 def test_several_without_a_preference(box, told):
-    turn_on(box)
+    turn_on(box, pick_release=True)
     insert(box, "several")
     assert settled(box)["disc"]["suggested"] is None
     assert told == ["Which release?"]
@@ -148,7 +179,7 @@ def test_the_only_match_is_from_another_country(box, told):
 
 
 def test_the_barcode_decides(box, told):
-    turn_on(box, country="DE")
+    turn_on(box, country="DE", pick_release=True)
     insert(box, "same_barcode")
     assert box.state("finished")["chosen_by"] == "barcode"
     insert(box, "other_barcode")
@@ -158,6 +189,7 @@ def test_the_barcode_decides(box, told):
 
 
 def test_the_barcode_helps_without_automatic_ripping(box, told):
+    change(box, pick_release=True)
     disc = box.insert("same_barcode")
     assert len(disc["releases"]) == 3
     assert disc["same_barcode"] == [disc["suggested"]] and told == []
@@ -301,19 +333,28 @@ def test_the_album_has_other_releases(box, told):
     assert told == ["Check the release"]
 
 
-def test_a_barcode_leaves_no_doubt(box, told, monkeypatch):
-    """The only match has the CD's barcode, so other releases don't matter."""
+def test_a_barcode_doesnt_rule_out_other_releases(box, told, monkeypatch):
     kind = type(box.app.state.manager._detector)
     monkeypatch.setattr(kind, "read_barcode", lambda self, device: "4012345678901")
     unreachable(monkeypatch)
     turn_on(box)
     insert(box, "one_match")
-    assert box.state("finished")["chosen_by"] == "barcode"
+    assert settled(box)["disc"]["doubt"] == "others"
+
+
+def test_it_asks_without_automatic_ripping_too(box, told):
+    disc = box.insert("other_releases")
+    assert (disc["doubt"], disc["suggested"]) == ("others", None)
+    assert (box.rip(), box.reason) == (409, "choose_release")
+    # Looking it up again doesn't make it any clearer.
+    assert box.post(f"drives/{box.drive()['id']}/look-up") == 200
+    assert box.drive()["disc"]["doubt"] == "others"
+    assert told == ["Check the release"]
 
 
 def test_rip_although_there_are_others(box, monkeypatch):
     unreachable(monkeypatch)  # it isn't even asked
-    turn_on(box, with_others=True)
+    turn_on(box, pick_release=True)
     insert(box, "other_releases")
     assert box.state("finished")["chosen_by"] == "only_match"
 
@@ -332,10 +373,10 @@ def test_other_releases_cant_be_listed(box, told, monkeypatch):
 
 
 def test_a_failed_cd_with_other_releases_is_retried(box):
-    turn_on(box, with_others=True)
+    turn_on(box, pick_release=True)
     insert(box, "other_releases")
     rip = box.state("finished")
-    turn_on(box)
+    turn_on(box, pick_release=False)
     store = box.app.state.manager._store
     failed = store.get(rip["id"]).model_copy(update={"state": "failed"})
     box.app.state.manager._failed_before = lambda disc_id: failed
@@ -351,6 +392,7 @@ def test_a_failed_cd_with_other_releases_is_retried(box):
 
 
 def test_choosing_another_release(box, told):
+    change(box, pick_release=True)
     disc = box.insert("other_releases")
     match = disc["releases"][0]["id"]
     assert (disc["suggested"], disc["doubt"], disc["others"]) == (match, None, None)
@@ -392,6 +434,7 @@ def test_another_release_may_be_in_the_library(box):
 
 def two_cds(box, monkeypatch, of_the_match: bool) -> dict:
     """MusicBrainz lists a release with two CDs that both fit."""
+    change(box, pick_release=True)  # so that they are only listed when asked for
     disc = box.insert("other_releases")
     original = SimulatedMusicBrainz.others
 
@@ -437,6 +480,7 @@ def test_a_second_try_finds_no_other_releases(box, monkeypatch):
 
 def test_the_disc_is_swapped_while_its_others_are_listed(box, monkeypatch):
     original = SimulatedMusicBrainz.others
+    change(box, pick_release=True)
 
     async def others(self, group, track_count):
         found = await original(self, group, track_count)
