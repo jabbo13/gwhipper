@@ -491,7 +491,8 @@ dd {
   line-height: inherit;
 }
 /* What explains the main words sits right below them. */
-.card-state .about {
+.card-state .about,
+.card-album .another {
   display: block;
   min-height: 1.5rem;
 }

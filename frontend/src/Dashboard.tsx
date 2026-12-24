@@ -205,6 +205,11 @@ function CardDialog({
     const chosen = options && { options };
     const go = (next: Partial<Open>) => onChange({ ...open, ...next });
     const only = suggested(now.disc);
+    // gwhipper has to look up the names of one that doesn't match the disc ID.
+    const pick = ({ id, disc_number }: Release): StartRip =>
+      disc.releases.some((release) => release.id === id)
+        ? { release_id: id }
+        : { release_id: id, disc_number };
     const folder = alreadyHave(now.disc);
     if (action === "have" && only && folder) {
       return (
@@ -221,13 +226,13 @@ function CardDialog({
         <ReleaseDialog
           drive={now}
           name={name}
-          start={open.release}
+          start={open.release ?? only}
           changedOptions={changed}
-          onRip={(id) => start({ release_id: id, ...chosen })}
+          onRip={(release) => start({ ...pick(release), ...chosen })}
           onOptions={(release) => go({ action: "options", release, from: "release" })}
           others={
             <OtherWays
-              title={disc.releases.length === 1 ? "Not this one?" : "None of these?"}
+              title={disc.releases.length === 1 && !now.disc.others?.length ? "Not this one?" : "None of these?"}
               onFind={() => go({ action: "find", findFrom: "release" })}
               onDetails={() => go({ action: "details", detailsFrom: "release" })}
               onAdd={() => go({ action: "add", from: "release" })}
@@ -288,15 +293,15 @@ function CardDialog({
       const found = from === "find" ? open.search?.chosen : null;
       const typed = from === "details" && open.details ? check(open.details).details : null;
       const matching = open.release ?? suggested(disc);
-      // The barcode picked one, but it may still be another.
-      const others = !from && !disc.wanted && disc.releases.length > 1;
+      // gwhipper picked one, but it may still be another.
+      const others = !from && !disc.wanted && matching !== undefined;
       const release = typed ? null : (found ?? disc.wanted ?? matching);
       const choice: StartRip = typed
         ? { details: typed }
         : found
           ? { release_id: found.id, disc_number: found.disc_number }
           : matching && !disc.wanted
-            ? { release_id: matching.id }
+            ? pick(matching)
             : {};
       return (
         <OptionsDialog

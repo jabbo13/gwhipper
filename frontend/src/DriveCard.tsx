@@ -152,6 +152,8 @@ export function DriveCard({
   const releaseId = rip ? rip.release_id : only?.id || null;
   const ready = !rip && !drive.needs_setup && drive.state === "disc_ready";
   const explain = ready && disc !== null && !disc.is_cdr && discStatus(disc) === "have";
+  // A disc ID can be listed for the wrong release, or for only one of several.
+  const changeable = ready && disc !== null && !disc.wanted && suggested(disc) !== undefined;
   const asking = !rip && !drive.needs_setup && disc !== null && needsYou(drive);
   const press = (action: CardAction, words: ReactNode, className?: string, icon?: boolean) => (
     <button key={action} type="button" className={className} onClick={() => onAction(action)}>
@@ -201,6 +203,7 @@ export function DriveCard({
               <div className="card-album">
                 <p className="album">{album}</p>
                 {artist && <p className="quiet one-line">{artist}</p>}
+                {changeable && press("release", "Choose another release", "link another")}
               </div>
             )}
           </div>

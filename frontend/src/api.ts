@@ -73,7 +73,9 @@ export interface Disc {
   /** The ID of the release to rip, if that is clear. */
   suggested: string | null;
   /** Why someone should check the only release that matches. */
-  doubt: "barcode" | "country" | null;
+  doubt: "barcode" | "country" | "others" | null;
+  /** The album's other releases that the disc could be. Null if they aren't listed yet. */
+  others: Found[] | null;
 }
 
 /** One disc of a release that a search found. */
@@ -201,7 +203,7 @@ export interface HistoryDetails {
 
 export interface StartRip {
   release_id?: string;
-  /** Only for a release that was found by searching. */
+  /** Only for a release that doesn't match the disc ID. */
   disc_number?: number;
   details?: Details;
   allow_cdr?: boolean;
@@ -216,6 +218,7 @@ export interface RipSettings {
   /** A two-letter code, or empty for no preference. */
   country: string;
   other_country: boolean;
+  with_others: boolean;
   mark_incomplete: boolean;
 }
 
@@ -304,6 +307,7 @@ export type SimulatedAction =
   | "offline"
   | "same_barcode"
   | "other_barcode"
+  | "other_releases"
   | "insert-again"
   | "insert-data"
   | "add-to-musicbrainz"
@@ -364,6 +368,7 @@ export const api = {
   cancelAnalysis: (driveId: string) => request<void>("DELETE", `/drives/${driveId}/analysis`),
   eject: (driveId: string) => request<void>("POST", `/drives/${driveId}/eject`),
   lookUp: (driveId: string) => request<Pick<Disc, "lookup">>("POST", `/drives/${driveId}/look-up`),
+  listOthers: (driveId: string) => request<void>("POST", `/drives/${driveId}/other-releases`),
   search: (driveId: string, words: SearchWords) =>
     request<{ releases: Found[]; more: boolean }>("POST", `/drives/${driveId}/search`, words),
   saveDetails: (id: number, details: Details) =>

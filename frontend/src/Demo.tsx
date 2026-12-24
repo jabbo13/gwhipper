@@ -7,6 +7,7 @@ const actions: [SimulatedAction, string][] = [
   ["several", "Insert a CD with several matches"],
   ["same_barcode", "Insert a CD with several matches, one with its barcode"],
   ["other_barcode", "Insert a CD with a different barcode than its match"],
+  ["other_releases", "Insert a CD whose album has other releases"],
   ["unknown", "Insert a CD with no match"],
   ["cdr", "Insert a CD-R"],
   ["scratched", "Insert a scratched CD"],

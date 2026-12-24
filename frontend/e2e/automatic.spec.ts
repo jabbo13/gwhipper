@@ -103,3 +103,31 @@ test("the barcode on the disc, without automatic ripping", async ({ signedIn: pa
   await dialog.getByRole("button", { name: "Rip this release" }).click();
   await finished(page);
 });
+
+test("the album has other releases", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await turnOn(page);
+  const anyway = page.getByRole("checkbox", { name: "Rip when the album has other releases" });
+  await expect(anyway).not.toBeChecked();
+  await toDrives(page);
+  await pretend(page, server, "other_releases");
+  await expect(card(page).getByText("Check the release")).toBeVisible();
+  await expect(card(page).getByText("The album has other releases")).toBeVisible();
+  await expect(onCard(page, "Choose another release")).toHaveCount(0);
+  await expectAccessible(page, "an album with other releases");
+  await onCard(page, "Check release").click();
+  const dialog = page.getByRole("dialog", { name: "Check the release in Drive 1" });
+  await expect(dialog.getByRole("radio")).toHaveCount(3);
+  await expect(dialog.getByRole("radio").first()).toBeChecked();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await anyway.check();
+  await expect(page.getByText("Saved.").first()).toBeVisible();
+  await page.reload();
+  await expect(anyway).toBeChecked();
+  await toDrives(page);
+  await expect(card(page)).toBeVisible();
+  await pretend(page, server, "insert-again");
+  await finished(page);
+});

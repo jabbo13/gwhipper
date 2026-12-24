@@ -556,6 +556,9 @@ export function trayWords(drive: Drive): string | null {
 
 function doubtWords(disc: Disc): string {
   if (disc.doubt === "barcode") return "Barcode differs from the CD";
+  if (disc.doubt === "others") {
+    return disc.others ? "The album has other releases" : "Can't check for other releases";
+  }
   const from = disc.releases[0]?.countries.join(", ");
   return from ? `Released in ${from}` : "No country listed";
 }
@@ -568,9 +571,14 @@ export function releaseHelp(disc: Disc): string {
   if (disc.doubt === "country") {
     return "The only release that matches isn't from your preferred country, so you may have another one. Compare it with the back of the case.";
   }
+  if (disc.doubt === "others") {
+    return disc.others
+      ? "Only one release matches this disc, but the album has others, so you may have another one. Compare them with the back of the case."
+      : "Only one release matches this disc, but the album may have others. Compare it with the back of the case.";
+  }
   const count = disc.releases.length;
-  const same = disc.same_barcode.length;
-  if (count === 1) return "This is the only release on MusicBrainz that matches this disc.";
+  const same = disc.releases.filter((release) => disc.same_barcode.includes(release.id)).length;
+  if (count === 1) return "Only one release on MusicBrainz matches this disc ID, but yours may be another one. Compare it with the back of the case.";
   if (same === 1) {
     return `${count} releases on MusicBrainz match this disc. One has the barcode that is stored on it, so that's probably yours.`;
   }

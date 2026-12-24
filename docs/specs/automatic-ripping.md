@@ -25,11 +25,15 @@ United States, the United Kingdom, Canada, Germany and Japan.
 | The barcode matches exactly one release | Rips it, whatever its country |
 | The barcode matches several | Rips the one from the preferred country. If that doesn't leave exactly one, it asks |
 | The barcode matches none | Asks |
-| No barcode to compare, one release matches | Rips it. If it isn't from the preferred country, it asks |
+| No barcode to compare, one release matches | Rips it. If it isn't from the preferred country, or the album has other releases that fit, it asks |
 | No barcode to compare, several match | Rips the one from the preferred country. If that doesn't leave exactly one, it asks |
 
 - **Rip when the only match is from another country** is a setting, off at first. When it is on,
   gwhipper doesn't ask in that case.
+- **Rip when the album has other releases** is a setting, off at first. MusicBrainz may know the disc ID
+  for only one of an album's releases, although the CD is another one. When it is on, gwhipper doesn't
+  look for others and rips the only match. When it is off and MusicBrainz can't list them, gwhipper asks.
+- Releases that fit are in the same release group, and have a CD with as many tracks as the disc.
 - Everything else that stops a rip today still does: no match, a CD-R, and an album that may
   already be in the library.
 - Asking always sends an alert.

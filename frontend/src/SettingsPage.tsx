@@ -168,6 +168,12 @@ function AutomaticSettings() {
           on={ripping.other_country}
           onChange={(other_country) => store({ other_country })}
         />
+        <Switch
+          label="Rip when the album has other releases"
+          hint="Normally gwhipper asks first if only one release matches and the CD has no barcode to confirm it, because MusicBrainz may not know that your disc belongs to another one."
+          on={ripping.with_others}
+          onChange={(with_others) => store({ with_others })}
+        />
       </div>
       <details>
         <summary>How gwhipper knows which release you have</summary>
@@ -182,7 +188,8 @@ function AutomaticSettings() {
           </li>
           <li>
             <strong>You.</strong> If that doesn't leave exactly one release, or the CD's barcode is
-            different from every release's, gwhipper asks.
+            different from every release's, gwhipper asks. It also asks if only one release
+            matches, no barcode confirms it, and the album has others that fit.
           </li>
         </ol>
       </details>

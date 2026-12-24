@@ -1,6 +1,6 @@
 /** The questions around a rip. */
 
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { api, ApiError, type Drive, type Release, type Rip, type RipOptions, type TrackState } from "./api";
 import { Album, Cover } from "./Cover";
 import { Dialog } from "./Dialog";
@@ -63,13 +63,14 @@ export function ReleaseDialog({
   /** What was chosen before, for someone who comes back from the rip options. */
   start?: Release | null | undefined;
   changedOptions: boolean;
-  onRip: (releaseId: string) => Promise<void>;
+  onRip: (release: Release) => Promise<void>;
   onOptions: (release: Release) => void;
   /** What else can be done if none of them is right. */
   others: ReactNode;
   onClose: () => void;
 }) {
-  const releases = drive.disc?.releases ?? [];
+  const { disc } = drive;
+  const releases = disc?.releases ?? [];
   // With only one, there is nothing to choose.
   const only = releases.length === 1 ? releases[0]! : null;
   const [chosen, setChosen] = useState<Release | null>(start ?? only);
@@ -77,18 +78,43 @@ export function ReleaseDialog({
   const { run, busy, notice } = useAction(onClose);
   const form = useFocusOnError(missing);
   const id = useId();
-  const same = drive.disc?.same_barcode ?? [];
-  const inOrder = [...releases].sort((a, b) => Number(same.includes(b.id)) - Number(same.includes(a.id)));
+  const same = disc?.same_barcode ?? [];
+  const sorted = <T extends Release>(list: T[]) =>
+    [...list].sort((a, b) => Number(same.includes(b.id)) - Number(same.includes(a.id)));
+  const more = disc?.others;
+  // If several match and nothing decides, those are the ones to choose from.
+  const wantsMore = Boolean(disc && !more && (disc.suggested || disc.doubt));
+  const [unlisted, setUnlisted] = useState(false);
+  useEffect(() => {
+    if (!wantsMore) return;
+    api.listOthers(drive.id).catch(() => setUnlisted(true));
+  }, [wantsMore, drive.id]);
 
   function withChoice(action: (release: Release) => void) {
     if (chosen) action(chosen);
     else setMissing({ text: "Choose a release first." });
   }
 
+  const choice = (release: Release, fact?: ReactNode) => (
+    <ReleaseChoice
+      key={`${release.id} ${release.disc_number}`}
+      group={id}
+      release={release}
+      checked={chosen?.id === release.id && chosen.disc_number === release.disc_number}
+      same={same.includes(release.id)}
+      onChoose={() => {
+        setChosen(release);
+        setMissing(null);
+      }}
+    >
+      {fact}
+    </ReleaseChoice>
+  );
+
   return (
-    <Dialog title={`${only ? "Check" : "Choose"} the release in ${name}`} onClose={onClose}>
+    <Dialog title={`${only && disc?.doubt ? "Check" : "Choose"} the release in ${name}`} onClose={onClose}>
       <p id={`${id}-help`}>
-        {drive.disc && releaseHelp(drive.disc)}
+        {disc && releaseHelp(disc)}
       </p>
       <Introduction name="releases">
         <p>
@@ -102,7 +128,7 @@ export function ReleaseDialog({
         noValidate
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
-          withChoice((release) => run(() => onRip(release.id)));
+          withChoice((release) => run(() => onRip(release)));
         }}
       >
         <fieldset
@@ -112,25 +138,34 @@ export function ReleaseDialog({
         >
           <legend className="visually-hidden">Release</legend>
           <ul className="releases">
-            {inOrder.map((release) => (
-              <ReleaseChoice
-                key={release.id}
-                group={id}
-                release={release}
-                checked={chosen?.id === release.id}
-                same={same.includes(release.id)}
-                onChoose={() => {
-                  setChosen(release);
-                  setMissing(null);
-                }}
-              >
-                {drive.disc?.doubt === "barcode" && (
-                  <Fact name="On your CD" value={drive.disc.barcode} />
-                )}
-              </ReleaseChoice>
-            ))}
+            {sorted(releases).map((release) =>
+              choice(
+                release,
+                <>
+                  {disc?.doubt === "barcode" && <Fact name="On your CD" value={disc.barcode} />}
+                  {more && more.length > 0 && (
+                    <strong className="same">
+                      <Icon name="done" />
+                      <span>Matches your disc ID</span>
+                    </strong>
+                  )}
+                </>,
+              ),
+            )}
           </ul>
+          {more && more.length > 0 && (
+            <>
+              <h3>Other releases of this album</h3>
+              <ul className="releases">{sorted(more).map((release) => choice(release))}</ul>
+            </>
+          )}
         </fieldset>
+        <p role="status" className="quiet">
+          {wantsMore && !unlisted && "Looking for other releases of this album…"}
+          {wantsMore && unlisted && "Can't list the album's other releases. You can still search."}
+          {more?.length === 0 &&
+            "MusicBrainz lists no other release of this album that fits this disc."}
+        </p>
         {missing && (
           <p className="error" id={`${id}-missing`}>
             <Icon name="warning" />
