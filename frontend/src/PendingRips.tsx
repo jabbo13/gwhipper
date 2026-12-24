@@ -53,7 +53,7 @@ export function PendingRips({ rips }: { rips: Rip[] | null }) {
               <li key={each.id}>
                 <div className="sleeve">
                   <Icon name="drives" />
-                  <Cover releaseId={each.release_id} />
+                  <Cover releaseId={each.release_id} group={each.release_group} />
                 </div>
                 <div>
                   <h2>{each.title}</h2>

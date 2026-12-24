@@ -39,7 +39,7 @@ export function FailedRips({ rips, drives }: { rips: Rip[] | null; drives: Drive
           {rips.map((rip) => (
             <li key={rip.id}>
               <div className="sleeve">
-                <Cover releaseId={rip.release_id} />
+                <Cover releaseId={rip.release_id} group={rip.release_group} />
               </div>
               <div>
                 <h2>{rip.title}</h2>

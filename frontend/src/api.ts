@@ -39,6 +39,8 @@ export interface Drive extends DriveSettings {
 
 export interface Release {
   id: string;
+  /** The ID of its release group: all releases of the album. */
+  group: string;
   title: string;
   artist: string;
   date: string;
@@ -159,6 +161,7 @@ export interface Rip {
   drive_name: string;
   disc_id: string;
   release_id: string | null;
+  release_group: string;
   title: string;
   artist: string;
   tracks: Track[];

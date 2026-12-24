@@ -38,7 +38,7 @@ from gwhipper.rips.choosing import (
     choose,
     same_barcode,
 )
-from gwhipper.rips.finishing import has_cover, name_files, shown_track
+from gwhipper.rips.finishing import add_cover, has_cover, name_files, shown_track
 from gwhipper.rips.folders import Folders
 from gwhipper.rips.history import Entry
 from gwhipper.rips.model import (
@@ -166,6 +166,7 @@ class Album:
     artist: str
     tracks: tuple[Track, ...]
     names: Names
+    group: str = ""  # the ID of the release group
     release: Release | None = None  # only if gwhipper names the files itself
     chosen_by: ChosenBy | None = None  # for automatic rips
     country: str = ""
@@ -195,6 +196,7 @@ def _album(
         release.artist,
         tuple(tracks),
         name_rip(release, disc.id, settings),
+        release.group,
         None if matched else release,
     )
 
@@ -335,7 +337,7 @@ class RipManager:
         musicbrainz: MusicBrainzLike,
         whipper: Whipper,
         alerts: Alerts,
-        find_cover: Callable[[str], Awaitable[bytes | None]],
+        find_cover: Callable[[str, str], Awaitable[bytes | None]],
     ) -> None:
         self._find_cover = find_cover
         self._database = database
@@ -1022,6 +1024,7 @@ class RipManager:
             rip.artist,
             tracks,
             names,
+            rip.release_group,
             rip.album,
             rip.chosen_by,
             rip.country,
@@ -1075,6 +1078,7 @@ class RipManager:
                     drive_name=_drive_name(drive),
                     disc_id=disc.id,
                     release_id=album.release_id,
+                    release_group=album.group,
                     album=album.release,
                     title=album.title,
                     artist=album.artist,
@@ -1274,7 +1278,7 @@ class RipManager:
             except OSError as error:
                 log.error("A finished rip couldn't be named: %s", error)
                 return Reason.CANT_NAME
-        rip = await self._with_cover_note(rip, self._folders.working)
+        rip = await self._with_cover(rip, self._folders.working)
         try:
             folder = await asyncio.to_thread(
                 self._folders.finish, rip.id, _names(rip).folder, named
@@ -1310,9 +1314,6 @@ class RipManager:
         """Give the files their names and tags, unless whipper already did."""
         if not rip.album:
             return rip
-        cover_art, cover = rip.options.cover_art, None
-        if rip.album.id and cover_art is not CoverArt.OFF:
-            cover = await self._find_cover(rip.album.id)
         folder = await asyncio.to_thread(self._folders.album, rip.id, rip.folder, place)
         if not folder:
             raise FileNotFoundError("The folder of the rip is gone")
@@ -1323,8 +1324,6 @@ class RipManager:
             rip.disc_id,
             _names(rip).files,
             load(self._database, NamingSettings).windows_names,
-            cover_art,
-            cover,
         )
         tracks = tuple(
             t.model_copy(update={"file": files.get(t.number, t.file)})
@@ -1332,21 +1331,29 @@ class RipManager:
         )
         return rip.model_copy(update={"tracks": tracks})
 
-    async def _with_cover_note(self, rip: Rip, place: Path) -> Rip:
-        """The history mentions it if there was no cover art."""
-        if not rip.release_id or rip.options.cover_art is CoverArt.OFF:
+    async def _with_cover(self, rip: Rip, place: Path) -> Rip:
+        """Add cover art, unless whipper already did.
+
+        whipper only looks for the release's own, and only if it matches the disc ID.
+        The history mentions it if there is none.
+        """
+        cover_art = rip.options.cover_art
+        if not rip.release_id or cover_art is CoverArt.OFF:
             return rip
-
-        def found() -> bool:
-            album = self._folders.album(rip.id, rip.folder, place)
-            return album is None or has_cover(album)
-
         try:
-            missing = not await asyncio.to_thread(found)
+            album = await asyncio.to_thread(
+                self._folders.album, rip.id, rip.folder, place
+            )
+            missing = album and not await asyncio.to_thread(has_cover, album)
+            if album and missing:
+                cover = await self._find_cover(rip.release_id, rip.release_group)
+                if cover:
+                    await asyncio.to_thread(add_cover, album, cover_art, cover)
+                    missing = False
         except (OSError, ValueError) as error:
-            log.warning("The cover art couldn't be checked: %s", error)
+            log.warning("The cover art couldn't be added: %s", error)
             return rip
-        return rip.model_copy(update={"no_cover": missing})
+        return rip.model_copy(update={"no_cover": bool(missing)})
 
     def _added(self, folder: str | None, named: bool) -> None:
         if folder and named and self._library:
@@ -1564,7 +1571,7 @@ class RipManager:
         try:
             if named:
                 rip = await self._name(rip, self._folders.failed)
-                rip = await self._with_cover_note(rip, self._folders.failed)
+                rip = await self._with_cover(rip, self._folders.failed)
                 self._store.save(rip)
             if rip.folder:
                 folder = await asyncio.to_thread(

@@ -1,6 +1,7 @@
 """Covers for the page and for files, from the Cover Art Archive.
 
-gwhipper fetches them, so that browsers never contact another site.
+A release without one can borrow the one of its release group: all releases of the
+album. gwhipper fetches them, so that browsers never contact another site.
 """
 
 import asyncio
@@ -11,7 +12,8 @@ from pathlib import Path
 
 import httpx
 
-_ADDRESS = "https://coverartarchive.org/release/{}/front-{}"
+_ADDRESS = "https://coverartarchive.org/{}/{}/front-{}"
+_RELEASE, _GROUP = "release", "release-group"
 _FOR_PAGE, _FOR_FILES = 250, 500  # pixels. whipper uses the same size for files
 _ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _JPEG = b"\xff\xd8\xff"
@@ -31,32 +33,43 @@ class Covers:
         self._turns = [asyncio.Lock() for _ in range(_AT_ONCE)]
 
     async def get(self, release_id: str) -> bytes | None:
-        if not _ID.fullmatch(release_id) or release_id in self._missing:
+        return await self._get(_RELEASE, release_id)
+
+    async def borrowed(self, release_id: str, group: str) -> bytes | None:
+        """The release group's cover, if it's certain that the release has none."""
+        await self.get(release_id)
+        return await self._get(_GROUP, group) if release_id in self._missing else None
+
+    async def _get(self, kind: str, mbid: str) -> bytes | None:
+        if not _ID.fullmatch(mbid) or mbid in self._missing:
             return None
-        saved = self._folder / f"{release_id}.jpg"
-        async with self._turns[hash(release_id) % _AT_ONCE]:
+        saved = self._folder / f"{mbid}.jpg"
+        async with self._turns[hash(mbid) % _AT_ONCE]:
             with suppress(FileNotFoundError):
                 return await asyncio.to_thread(saved.read_bytes)
             try:
-                image = await self._fetch(release_id, _FOR_PAGE)
+                image = await self._fetch(kind, mbid, _FOR_PAGE)
             except httpx.HTTPError:
                 return None  # Perhaps it works next time.
             if image is None:
                 if len(self._missing) >= _MOST_MISSING:
                     self._missing.clear()
-                self._missing.add(release_id)
+                self._missing.add(mbid)
                 return None
             await asyncio.to_thread(self._save, saved, image)
             return image
 
-    async def for_files(self, release_id: str) -> bytes | None:
+    async def for_files(self, release_id: str, group: str) -> bytes | None:
         """The cover that goes with an album's files."""
-        if not _ID.fullmatch(release_id):
-            return None
         try:
-            return await self._fetch(release_id, _FOR_FILES)
+            for kind, mbid in ((_RELEASE, release_id), (_GROUP, group)):
+                if _ID.fullmatch(mbid):
+                    image = await self._fetch(kind, mbid, _FOR_FILES)
+                    if image:
+                        return image
         except httpx.HTTPError:
-            return None
+            pass  # Better none than one that may be wrong.
+        return None
 
     def _save(self, path: Path, image: bytes) -> None:
         self._folder.mkdir(parents=True, exist_ok=True)
@@ -77,8 +90,8 @@ class Covers:
                     path.unlink(missing_ok=True)
                     size -= status.st_size
 
-    async def _fetch(self, release_id: str, size: int) -> bytes | None:
-        address = _ADDRESS.format(release_id, size)
+    async def _fetch(self, kind: str, mbid: str, size: int) -> bytes | None:
+        address = _ADDRESS.format(kind, mbid, size)
         async with self._client.stream("GET", address, follow_redirects=True) as reply:
             if reply.status_code >= 500:
                 raise httpx.HTTPError("The archive is busy")

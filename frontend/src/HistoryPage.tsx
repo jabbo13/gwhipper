@@ -245,7 +245,7 @@ function Row({ rip, onOpen }: { rip: HistoryRip; onOpen: () => void }) {
     <li>
       <div className="sleeve">
         <Icon name="drives" />
-        <Cover releaseId={rip.release_id} />
+        <Cover releaseId={rip.release_id} group={rip.release_group} />
       </div>
       <div>
         <h2>{rip.title}</h2>
@@ -300,7 +300,12 @@ function DetailsDialog({
   const facts = details ? factsOf(details) : [];
   return (
     <Dialog title={`Rip of ${rip.title}`} wide onClose={onClose}>
-      <Album releaseId={rip.release_id} title={rip.title} artist={rip.artist}>
+      <Album
+        releaseId={rip.release_id}
+        group={rip.release_group}
+        title={rip.title}
+        artist={rip.artist}
+      >
         {`${nameOf(rip.state)}. ${resultHelp(rip)}.`}
       </Album>
       <div role="alert">{problem && <p className="error">{problem}</p>}</div>

@@ -627,6 +627,28 @@ export function chosenWords(rip: Rip): string {
   return rip.chosen_by ? "Release chosen automatically. It was the only match." : "";
 }
 
+/** What most of the releases are called, if several match the disc ID. */
+export function commonAlbum(releases: Release[]) {
+  const most = (names: string[]) => {
+    const count = (name: string) => names.filter((other) => other === name).length;
+    return names.reduce((best, name) => (count(name) > count(best) ? name : best), names[0] ?? "");
+  };
+  const titles = releases.map((release) => release.title);
+  const album = most(titles);
+  return {
+    album,
+    artist: most(releases.map((release) => release.artist)),
+    differ: titles.some((title) => title !== album),
+  };
+}
+
+/** Nobody has chosen yet, but the card can already say which CD it is. */
+function undecidedAlbum(disc: Disc) {
+  const { album, artist, differ } = commonAlbum(disc.releases);
+  const size = discSize(disc.track_count, disc.seconds);
+  return { album, artist, facts: differ ? `${size}. Titles differ` : size };
+}
+
 /** "Automatic" means that a rip starts when a disc is put in. */
 export function cardWords(drive: Drive, automatic = false): CardWords {
   const { rip, disc } = drive;
@@ -644,7 +666,11 @@ export function cardWords(drive: Drive, automatic = false): CardWords {
   const state = stateWords[drive.state];
   const working = drive.state !== "cant_open" && drive.state !== "not_connected";
   const only = disc && (disc.wanted ?? suggested(disc) ?? (disc.doubt ? disc.releases[0] : undefined));
-  const album = only && { album: only.title, artist: only.artist, facts: releaseLine(only) };
+  const album = only
+    ? { album: only.title, artist: only.artist, facts: releaseLine(only) }
+    : disc?.releases.length
+      ? undecidedAlbum(disc)
+      : undefined;
   if (drive.needs_setup && working) return { ...album, main: "Needs setup", say: state };
   if (automatic && (drive.state === "no_disc" || drive.state === "tray_open")) {
     return { main: state, say: "Insert an audio CD to rip it automatically." };

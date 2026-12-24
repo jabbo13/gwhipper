@@ -97,6 +97,7 @@ def add_addresses(
     private: APIRouter,
     manager: RipManager,
     find_cover: Callable[[str], Awaitable[bytes | None]],
+    borrow_cover: Callable[[str, str], Awaitable[bytes | None]],
 ) -> None:
     @private.post("/drives/{drive_id}/rip", status_code=204)
     async def start(drive_id: str, body: StartRip) -> None:
@@ -184,7 +185,14 @@ def add_addresses(
 
     @private.get("/covers/{release_id}")
     async def cover(release_id: str) -> Response:
-        image = await find_cover(release_id)
+        return _image(await find_cover(release_id))
+
+    @private.get("/covers/{release_id}/group/{group}")
+    async def borrowed_cover(release_id: str, group: str) -> Response:
+        """The one of its release group, only if the release has none."""
+        return _image(await borrow_cover(release_id, group))
+
+    def _image(image: bytes | None) -> Response:
         if image is None:
             raise HTTPException(404, "no_cover")
         kind = "image/svg+xml" if image.startswith(b"<svg") else "image/jpeg"

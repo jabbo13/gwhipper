@@ -385,6 +385,15 @@ def test_covers(box):
     assert reply.headers["content-type"] == "image/svg+xml"
     assert "private" in reply.headers["cache-control"]
     assert box.client.get("/api/covers/nope").status_code == 404
+    # One without its own cover can use the one of its release group.
+    (bare,) = [
+        r
+        for r in box.insert("several")["releases"]
+        if box.client.get(f"/api/covers/{r['id']}").status_code == 404
+    ]
+    borrowed = f"/api/covers/{bare['id']}/group/{bare['group']}"
+    assert box.client.get(borrowed).headers["content-type"] == "image/svg+xml"
+    assert box.client.get(f"/api/covers/{release}/group/{release}").status_code == 404
 
 
 def test_two_people_pressing_rip_at_once_start_one_rip(box):

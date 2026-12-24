@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { Release } from "../src/api";
-import { releaseLine } from "../src/words";
+import { commonAlbum, releaseLine } from "../src/words";
 import { expect, expectAccessible, Server, test } from "./fixtures";
 
 const card = (page: Page, n = 1) => page.getByRole("article", { name: `Drive ${n}` });
@@ -835,11 +835,57 @@ test("a card says which disc of which release it found", async ({ signedIn: page
   await expect(card(page).getByText(/^Disc \d/)).toHaveCount(0);
 
   const release: Release = {
-    id: "", title: "", artist: "", labels: [], catalog_numbers: [], barcode: "", packaging: "Box",
+    id: "", group: "", title: "", artist: "", labels: [], catalog_numbers: [], barcode: "", packaging: "Box",
     date: "2018-11-02", countries: ["United States"], comment: "deluxe edition",
     disc_number: 7, disc_total: 21,
   };
   expect(releaseLine(release)).toBe("Disc 7 of 21, deluxe edition. 2018-11-02, United States");
   const plain = { ...release, comment: "", disc_total: 1, date: "", countries: ["A", "B", "C"] };
   expect(releaseLine(plain)).toBe("3 countries");
+
+  // Several match: what most of them are called.
+  const named = (title: string) => ({ ...release, title, artist: "Someone" });
+  expect(commonAlbum([named("A (deluxe)"), named("A"), named("A")])).toEqual({
+    album: "A", artist: "Someone", differ: true,
+  });
+  expect(commonAlbum([named("A"), named("A")])).toMatchObject({ album: "A", differ: false });
+});
+
+test("a release without an image shows the one of its release group", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "several");
+  await press(page, "Choose release");
+  const dialog = chooser(page);
+  const note = "No release image. Image taken from release group.";
+  await expect(dialog.getByRole("radio")).toHaveCount(3);
+  await expect(dialog.getByText(note)).toHaveCount(1);
+  const american = dialog.getByRole("listitem").filter({ hasText: "LR 0417-2" });
+  await expect(american.getByText(note)).toBeVisible();
+  // Screen readers hear it with the release.
+  await expect(dialog.getByRole("radio", { name: note })).toHaveCount(1);
+  await expect(american.locator("img")).toHaveJSProperty("complete", true);
+  await expectAccessible(page, "a borrowed image");
+
+  await american.getByRole("radio").check();
+  await dialog.getByRole("button", { name: "Rip this release" }).click();
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 20_000 });
+  await expect(card(page).locator("img.cover")).toBeVisible();
+  await expect(card(page).getByText(note)).toHaveCount(0);
+  await page.getByRole("link", { name: "History" }).click();
+  await page.getByRole("button", { name: /^Details/ }).click();
+  await expect(page.getByRole("dialog").getByText(note)).toBeVisible();
+  await expectAccessible(page, "a borrowed image in the history");
+});
+
+test("a card says which CD it is before a release is chosen", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  const before = await places(page);
+  await pretend(page, server, 1, "several");
+  await expect(card(page).getByText("Which release?")).toBeVisible();
+  await expect(card(page).getByText("3 releases match")).toBeVisible();
+  await expect(card(page).getByText("Night Ferry", { exact: true })).toBeVisible();
+  await expect(card(page).getByText("Tomas Reyes Quartet")).toBeVisible();
+  await expect(card(page).getByText(/^8 tracks, \d+ min$/)).toBeVisible();
+  expect(await places(page)).toEqual(before);
+  await expectAccessible(page, "a card that asks for the release");
 });

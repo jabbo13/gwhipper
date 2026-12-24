@@ -304,6 +304,7 @@ function CardDialog({
           title={`Rip options for ${name}`}
           album={{
             releaseId: release?.id || null,
+            group: release?.group,
             title: typed?.album ?? release?.title ?? "",
             artist: typed ? typed.artist || "Various Artists" : (release?.artist ?? ""),
             size: discSize(disc.track_count, disc.seconds),

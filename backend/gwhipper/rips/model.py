@@ -69,6 +69,7 @@ class Rip(BaseModel):
     drive_name: str
     disc_id: str
     release_id: str | None  # None if someone typed the details
+    release_group: str = ""  # its ID. Empty for the oldest rips
     # Only if whipper can't match the release. gwhipper then names the files itself.
     album: Release | None = None
     title: str
