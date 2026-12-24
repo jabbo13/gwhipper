@@ -19,6 +19,7 @@ class Doubt(StrEnum):
 
     BARCODE = "barcode"  # it isn't the one on the disc
     COUNTRY = "country"  # it isn't the preferred one
+    OTHERS = "others"  # the album has others that fit, or that can't be ruled out
 
 
 @dataclass(frozen=True)

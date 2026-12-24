@@ -130,6 +130,10 @@ def add_addresses(
     async def look_up(drive_id: str) -> LookupResult:
         return LookupResult(lookup=await manager.look_up_again(drive_id))
 
+    @private.post("/drives/{drive_id}/other-releases", status_code=204)
+    async def other_releases(drive_id: str) -> None:
+        await manager.list_others(drive_id)
+
     @private.post("/drives/{drive_id}/search")
     async def search(drive_id: str, body: Search) -> SearchResult:
         found = await manager.search(drive_id, body.barcode, body.artist, body.album)
