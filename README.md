@@ -42,6 +42,7 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
 - **Several drives at once.** It runs a separate whipper instance for each drive and keeps their settings apart, even for identical drives.
 - **Additional options for choosing a release.** gwhipper looks the disc up on MusicBrainz first. If the CD could be more than one release, you compare them and choose. You can always choose another release of the album. gwhipper also includes search functionality to find a release.
 - **Automatic ripping**, if you turn it on. Put a CD in, and the rip starts by itself. If the CD could be more than one release, gwhipper asks you. You can let it choose by the barcode stored on many CDs and your preferred country instead, but it can choose the wrong release.
+- **More cover art.** If a release has no front cover of its own, gwhipper uses the one of its release group (all the releases of the same album), and tells you.
 - **CDs that MusicBrainz doesn't recognize.** Search MusicBrainz for the release, add the disc to it yourself, or type the details. gwhipper then names and tags the files.
 - **Alerts** when a rip starts, ends or needs you, through any network service that [Apprise](https://github.com/caronc/apprise) supports.
 - **Duplicate rip and overwrite protection.** Before starting a rip, gwhipper checks your library to see if you already have a copy of that album. It compares folder names only, so it can miss one or be wrong. gwhipper will never overwrite an album in your library. If you save a duplicate, its folder name gets a number, such as "(2)".
@@ -215,6 +216,11 @@ None of these are needed for normal use. To use one, add an `environment` part n
 
 In the same folder, run `docker compose pull`, then `docker compose up -d`. Your drives, settings and
 history are kept. A running rip would be interrupted, so wait until your drives are done.
+
+Back up your `config` folder first, as described under [Folders](#folders), if you may want to go back. An
+older version may not start with a database that a newer one has used. For example, 0.1.1 doesn't start with
+one from 0.1.2. To go back, put your copy of `config` back and set the version in `compose.yaml`, such as
+`image: ghcr.io/jabbo13/gwhipper:0.1.1`. Then run `docker compose up -d`.
 
 [Releases](https://github.com/jabbo13/gwhipper/releases) lists what changed. To see which version you have,
 run `docker exec gwhipper gwhipper --version`.
