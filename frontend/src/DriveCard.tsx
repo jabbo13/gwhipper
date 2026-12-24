@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Drive } from "./api";
 import { Disc } from "./Disc";
+import { Dots } from "./Dots";
 import { DriveDetails } from "./DriveDialog";
 import { Icon } from "./Icon";
 import { retryWords } from "./RipDialogs";
@@ -104,17 +105,6 @@ function cardButtons(drive: Drive): Buttons {
 }
 
 export const cardId = (drive: Drive) => `drive-${drive.id}`;
-
-/** Shows that something is going on. The words next to it say what. */
-function Dots() {
-  return (
-    <span className="dots" aria-hidden="true">
-      <span>.</span>
-      <span>.</span>
-      <span>.</span>
-    </span>
-  );
-}
 
 export function DriveCard({
   drive,

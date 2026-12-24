@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { Dots } from "./Dots";
 
 interface Pictured {
   releaseId: string | null;
@@ -16,19 +17,34 @@ export function Cover({
   onBorrowed?: () => void;
 }) {
   const [missing, setMissing] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const own = `/api/covers/${releaseId}`;
   const source = [own, ...(group ? [`${own}/group/${group}`] : [])][missing];
   if (!releaseId || !source) return null;
   return (
-    <img
-      key={source}
-      className="cover"
-      src={source}
-      alt=""
-      loading="lazy"
-      onLoad={() => missing && onBorrowed?.()}
-      onError={() => setMissing(missing + 1)}
-    />
+    <>
+      {/* Asking for one and then the other can take seconds. */}
+      {!loaded && (
+        <span className="loading" aria-hidden="true">
+          <span>
+            Loading
+            <Dots />
+          </span>
+        </span>
+      )}
+      <img
+        key={source}
+        className="cover"
+        src={source}
+        alt=""
+        loading="lazy"
+        onLoad={() => {
+          setLoaded(true);
+          if (missing) onBorrowed?.();
+        }}
+        onError={() => setMissing(missing + 1)}
+      />
+    </>
   );
 }
 
