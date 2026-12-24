@@ -59,6 +59,7 @@ export function SettingsPage({
     ripping: (
       <>
         <AutomaticSettings />
+        <ReleaseSettings />
         <RippingSettings />
       </>
     ),
@@ -122,7 +123,7 @@ function AutomaticSettings() {
       <div className="switches">
         <Switch
           label="Rip automatically"
-          hint="Put a CD in, and gwhipper rips it if it knows which release you have. If it isn't sure, it asks you and sends an alert."
+          hint="Put a CD in, and gwhipper rips it if it can only be one release. Otherwise it asks you and sends an alert."
           on={ripping.automatic}
           onChange={(automatic) => store({ automatic })}
         />
@@ -136,10 +137,43 @@ function AutomaticSettings() {
           </p>
         </div>
       )}
+      <SaveNote saved={saved} problem={problem} />
+    </section>
+  );
+}
+
+function ReleaseSettings() {
+  const { settings, change } = useSettings();
+  const { ripping } = settings;
+  const { save, saved, problem } = useSaving();
+  const store = (more: Partial<RipSettings>) => {
+    const next = { ...ripping, ...more };
+    return save(() => change({ ripping: next }, () => api.saveRipping(next)));
+  };
+  return (
+    <section aria-labelledby="choosing">
+      <h2 id="choosing">Choosing a release</h2>
+      <div className="switches">
+        <Switch
+          label="Let gwhipper choose the release"
+          hint="Normally gwhipper asks you whenever a CD could be more than one release. If it chooses, it can choose the wrong one."
+          on={ripping.pick_release}
+          onChange={(pick_release) => store({ pick_release })}
+        />
+      </div>
+      <div className="notice">
+        <Icon name="warning" />
+        <p>
+          <strong>Warning: gwhipper can choose the wrong release.</strong> Different releases can
+          share a disc ID, and some CDs carry the barcode of another release. Your files then get
+          the wrong date, cover and disc number.
+        </p>
+      </div>
       <div className="field country">
         <label htmlFor="country">Preferred country</label>
         <div className="hint" id="country-hint">
-          Decides between releases when the barcode on the CD can't. Only for automatic rips.
+          Decides between releases when the barcode on the CD can't. Only for automatic rips, if
+          gwhipper may choose.
         </div>
         <select
           id="country"
@@ -170,15 +204,15 @@ function AutomaticSettings() {
         />
       </div>
       <details>
-        <summary>How gwhipper knows which release you have</summary>
+        <summary>How gwhipper chooses</summary>
         <ol className="choosing">
           <li>
             <strong>Barcode.</strong> Many CDs have it stored on the disc. If exactly one release
-            has the same one, that's yours.
+            has the same one, gwhipper takes that.
           </li>
           <li>
-            <strong>Country.</strong> If the barcode can't decide, gwhipper takes the only release
-            from your preferred country.
+            <strong>Country.</strong> For automatic rips, if the barcode can't decide, gwhipper
+            takes the only release from your preferred country.
           </li>
           <li>
             <strong>You.</strong> If that doesn't leave exactly one release, or the CD's barcode is

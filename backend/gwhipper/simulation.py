@@ -49,6 +49,7 @@ class DiscKind(StrEnum):
     OFFLINE = "offline"
     SAME_BARCODE = "same_barcode"  # as one of several releases
     OTHER_BARCODE = "other_barcode"  # than the only release
+    OTHER_RELEASES = "other_releases"  # of the album, besides the only match
 
 
 _ALBUMS: dict[DiscKind, list[tuple[str, str, int]]] = {
@@ -66,6 +67,7 @@ _ALBUMS: dict[DiscKind, list[tuple[str, str, int]]] = {
     DiscKind.OFFLINE: [("Overnight Mail", "The Postals", 9)],
     DiscKind.SAME_BARCODE: [("Evening Tide", "Harriet Cole", 7)],
     DiscKind.OTHER_BARCODE: [("Loose Change", "Mara Holt", 8)],
+    DiscKind.OTHER_RELEASES: [("Cellar Door", "Oren Vale", 9)],
 }
 _EDITIONS = [
     ("2004-03-08", "DE", "Lantern Records", "LR 0417", "4012345678901", ""),
@@ -73,6 +75,7 @@ _EDITIONS = [
     ("2011", "XE", "Northlight", "NL 88", "", "remastered"),
 ]
 _COUNTRIES = {"DE": "Germany", "US": "United States", "XE": "Europe"}
+_SEVERAL = {DiscKind.SEVERAL, DiscKind.SAME_BARCODE, DiscKind.OTHER_RELEASES}
 _WITH_BARCODE = {DiscKind.SAME_BARCODE, DiscKind.OTHER_BARCODE}
 
 
@@ -125,11 +128,12 @@ def make_disc(kind: DiscKind, turn: int = 0) -> SimulatedDisc:
     tracks = tuple(
         ReleaseTrack(title=name, artist=artist) for name in _tracks(title, count)
     )
-    several = kind in (DiscKind.SEVERAL, DiscKind.SAME_BARCODE)
+    several = kind in _SEVERAL
     editions = _EDITIONS if several else _EDITIONS[:1]
     releases = tuple(
         Release(
             id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{title}/{number}")),
+            group=str(uuid.uuid5(uuid.NAMESPACE_URL, title)),
             title=title,
             artist=artist,
             date=date,
@@ -148,6 +152,9 @@ def make_disc(kind: DiscKind, turn: int = 0) -> SimulatedDisc:
     )
     if kind is DiscKind.UNKNOWN:
         return SimulatedDisc(kind, toc, (), releases)
+    if kind is DiscKind.OTHER_RELEASES:
+        # Someone only added the disc ID to the remastered one.
+        return SimulatedDisc(kind, toc, releases[-1:], releases[:-1])
     # The one of the American release, as a drive would read it.
     barcode = "0012345678905" if kind in _WITH_BARCODE else ""
     return SimulatedDisc(kind, toc, releases, barcode=barcode)
@@ -170,6 +177,15 @@ def _expanded(release: Release) -> Release:
         "tracks": release.tracks + more,
     }
     return release.model_copy(update=changes)
+
+
+def _found(release: Release, track_count: int) -> Found:
+    return Found(
+        **release.model_dump(),
+        track_count=len(release.tracks),
+        fits=len(release.tracks) == track_count,
+        format="CD",
+    )
 
 
 @dataclass
@@ -216,16 +232,19 @@ class SimulatedMusicBrainz:
             )
 
         found = [
-            Found(
-                **release.model_dump(),
-                track_count=len(release.tracks),
-                fits=len(release.tracks) == track_count,
-                format="CD",
-            )
+            _found(release, track_count)
             for release in self._everything()
             if matches(release)
         ]
         return sorted(found, key=lambda disc: not disc.fits)
+
+    async def others(self, group: str, track_count: int) -> list[Found]:
+        found = [
+            _found(release, track_count)
+            for release in self._everything()
+            if release.group == group
+        ]
+        return [disc for disc in found if disc.fits]
 
     async def release(self, release_id: str, disc_number: int) -> Release | None:
         return next((r for r in self._everything() if r.id == release_id), None)

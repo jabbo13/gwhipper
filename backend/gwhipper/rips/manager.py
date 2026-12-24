@@ -133,6 +133,8 @@ class Disc(BaseModel):
     same_barcode: tuple[str, ...] = ()  # the IDs of releases that have it, too
     suggested: str | None = None  # the ID of the release to rip, if that is clear
     doubt: Doubt | None = None  # why someone should check the only match
+    # The album's other releases that fit. None means that they aren't listed yet.
+    others: tuple[Found, ...] | None = None
 
 
 class MusicBrainzLike(Protocol):
@@ -140,6 +142,7 @@ class MusicBrainzLike(Protocol):
     async def search(
         self, barcode: str, artist: str, album: str, track_count: int
     ) -> list[Found]: ...
+    async def others(self, group: str, track_count: int) -> list[Found]: ...
     async def release(self, release_id: str, disc_number: int) -> Release | None: ...
     def attach_address(self, toc: Toc) -> str: ...
     async def take_turn(self) -> None: ...
@@ -285,6 +288,12 @@ def _drive_name(drive: DriveView) -> str:
 
 def _album_words(rip: Rip) -> str:
     return f"{rip.title} by {rip.artist}" if rip.artist else rip.title
+
+
+def _with_barcode(releases: Iterable[Release], barcode: str) -> tuple[str, ...]:
+    """The IDs of the releases that have it."""
+    same = same_barcode(tuple(releases), barcode)
+    return tuple(dict.fromkeys(r.id for r in same))
 
 
 async def _known(barcode: str) -> str:
@@ -604,6 +613,7 @@ class RipManager:
             drive if new and not slot.rip and not failed else None,
             drive.device,
             preference if automatic else None,
+            check_others=not failed,
         )
         if automatic:
             await self._rip_automatically(slot, drive, choice, failed)
@@ -656,8 +666,14 @@ class RipManager:
         tell: DriveView | None,
         device: str | None = None,
         preference: Preference | None = None,
+        check_others: bool = True,
     ) -> Choice:
-        """With a device, the barcode is read from its disc, too."""
+        """With a device, the barcode is read from its disc, too.
+
+        Unless gwhipper may pick a release, the only match isn't trusted if the album
+        has other releases that fit.
+        """
+        pick = load(self._database, RipSettings).pick_release
         slot.disc = disc.model_copy(update={"lookup": Lookup.LOOKING})
         await self._monitor.announce()
         releases: list[Release] = []
@@ -674,12 +690,23 @@ class RipManager:
             barcode.cancel()
             raise
         stored = await barcode
-        choice = choose(releases, stored, preference) if releases else Choice()
+        choice = Choice()
+        if releases:
+            choice = choose(releases, stored, preference, pick=pick)
+        others = None
+        if check_others and not pick and choice.release:
+            try:
+                others = await self._others(disc, choice.release, releases)
+            except LookupFailed as error:
+                log.warning("MusicBrainz couldn't list other releases: %s", error)
+            if others or others is None:
+                choice = Choice(doubt=Doubt.OTHERS)
         found = {
             "lookup": lookup,
             "releases": tuple(releases),
             "barcode": stored,
-            "same_barcode": tuple(r.id for r in same_barcode(releases, stored)),
+            "same_barcode": _with_barcode((*releases, *(others or ())), stored),
+            "others": others,
             "suggested": choice.release.id if choice.release else None,
             "doubt": choice.doubt,
         }
@@ -710,18 +737,73 @@ class RipManager:
             )
         return choice
 
+    async def _others(
+        self, disc: Disc, release: Release, matching: Iterable[Release]
+    ) -> tuple[Found, ...]:
+        """The other releases of its album that the disc could be."""
+        count = len(disc.track_seconds)
+        found = await self._musicbrainz.others(release.group, count)
+        known = {(r.id, r.disc_number) for r in matching}
+        others = [r for r in found if (r.id, r.disc_number) not in known]
+        return await self._with_folders(disc.id, others)
+
+    async def _with_folders(
+        self, disc_id: str, others: Iterable[Found]
+    ) -> tuple[Found, ...]:
+        """One by one, because two of them can be CDs of the same release."""
+        result = []
+        for other in others:
+            have = await self._already_have(disc_id, [other])
+            result.append(other.model_copy(update={"folder": have.get(other.id)}))
+        return tuple(result)
+
+    async def list_others(self, drive_id: str) -> None:
+        """Someone wants to choose another release than the one that was found."""
+        slot = self._slots.get(drive_id)
+        if slot and slot.identifying:
+            await asyncio.wait({slot.identifying})
+        disc = slot.disc if slot else None
+        if not slot or not disc or disc.lookup is not Lookup.FOUND:
+            raise Refused("no_disc")
+        likely = [r for r in disc.releases if disc.doubt or r.id == disc.suggested]
+        if disc.others is not None or not likely:
+            return
+        try:
+            others = await self._others(disc, likely[0], disc.releases)
+        except LookupFailed as error:
+            log.warning("MusicBrainz couldn't list other releases: %s", error)
+            raise Refused("musicbrainz_unreachable") from error
+        now = slot.disc
+        if not now or now.id != disc.id or now.releases != disc.releases:
+            raise Refused("no_disc")
+        update: dict[str, Any] = {
+            "others": others,
+            "same_barcode": _with_barcode((*now.releases, *others), now.barcode),
+        }
+        if now.doubt is Doubt.OTHERS and not others:
+            # They couldn't be listed when the disc was put in. Now it's clear.
+            update |= {"doubt": None, "suggested": likely[0].id}
+        slot.disc = now.model_copy(update=update)
+        await self._monitor.announce()
+
     def _tell_lookup(self, disc: Disc, tell: DriveView | None) -> None:
         releases, lookup = disc.releases, disc.lookup
         if tell and disc.doubt:
             why = {
-                Doubt.BARCODE: "has a different barcode than the disc",
-                Doubt.COUNTRY: "isn't from your preferred country",
+                Doubt.BARCODE: "The only release that matches has a different barcode "
+                "than the disc.",
+                Doubt.COUNTRY: "The only release that matches isn't from your "
+                "preferred country.",
+                Doubt.OTHERS: "The album has other releases, so you may have "
+                "another one."
+                if disc.others
+                else "gwhipper couldn't check for other releases of the album.",
             }[disc.doubt]
             self._alerts.tell(
                 AlertKind.SEVERAL_MATCH,
                 "Check the release",
                 f"{releases[0].title} by {releases[0].artist} in {_drive_name(tell)}. "
-                f"The only release that matches {why}. The rip waits for you.",
+                f"{why} The rip waits for you.",
             )
         elif tell and len(releases) > 1 and not disc.suggested:
             self._alerts.tell(
@@ -805,8 +887,11 @@ class RipManager:
             disc = slot.disc
             if disc and disc.lookup is Lookup.FOUND and not disc.checking_library:
                 have = await self._already_have(disc.id, disc.releases)
+                others = disc.others and await self._with_folders(disc.id, disc.others)
                 if slot.disc is disc:
-                    slot.disc = disc.model_copy(update={"already_have": have})
+                    slot.disc = disc.model_copy(
+                        update={"already_have": have, "others": others}
+                    )
 
     def _tell_disc_problem(self, drive: DriveView, title: str, advice: str) -> None:
         """The disc waits for someone, who may not be watching the page."""

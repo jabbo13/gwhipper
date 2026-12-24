@@ -23,6 +23,7 @@ class Release(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     id: str  # empty if someone typed the details
+    group: str = ""  # the ID of its release group: all releases of the album
     title: str
     artist: str
     sort_artist: str = ""
@@ -102,3 +103,4 @@ class Found(Release):
     track_count: int = 0
     fits: bool = False  # as many tracks as the disc in the drive
     format: str = ""  # such as "CD" or "Digital Media"
+    folder: str | None = None  # in the library, if it may already hold this disc

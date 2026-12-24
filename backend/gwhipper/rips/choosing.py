@@ -1,4 +1,4 @@
-"""Which release a disc is, if several match or the only one may be wrong."""
+"""Which release a disc is, if that is clear or gwhipper may pick one."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -19,6 +19,7 @@ class Doubt(StrEnum):
 
     BARCODE = "barcode"  # it isn't the one on the disc
     COUNTRY = "country"  # it isn't the preferred one
+    OTHERS = "others"  # the album has others that fit, or that can't be ruled out
 
 
 @dataclass(frozen=True)
@@ -44,8 +45,15 @@ def same_barcode(releases: Sequence[Release], barcode: str) -> list[Release]:
 
 
 def choose(
-    releases: Sequence[Release], barcode: str, preference: Preference | None = None
+    releases: Sequence[Release],
+    barcode: str,
+    preference: Preference | None = None,
+    *,
+    pick: bool,
 ) -> Choice:
+    """Without permission to pick, someone chooses if several match."""
+    if not pick and len(releases) > 1:
+        return Choice()
     same = same_barcode(releases, barcode)
     if len(same) == 1:
         return Choice(same[0], ChosenBy.BARCODE)

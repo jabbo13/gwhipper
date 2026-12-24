@@ -1,4 +1,6 @@
 import type { Page } from "@playwright/test";
+import type { Release } from "../src/api";
+import { releaseLine } from "../src/words";
 import { expect, expectAccessible, Server, test } from "./fixtures";
 
 const card = (page: Page, n = 1) => page.getByRole("article", { name: `Drive ${n}` });
@@ -699,4 +701,145 @@ test("choosing how albums are named", async ({ signedIn: page }) => {
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Album folder")).toHaveValue("%A/%y - %D");
+});
+
+/** gwhipper only trusts a single match of an album with other releases if it may choose. */
+async function letPick(page: Page, server: Server) {
+  const { ripping } = await (await page.request.get(`${server.url}/api/settings`)).json();
+  const data = { ...ripping, pick_release: true };
+  const reply = await page.request.put(`${server.url}/api/settings/ripping`, { data });
+  expect(reply.status()).toBe(204);
+}
+
+const chooser = (page: Page) => page.getByRole("dialog", { name: /the release in Drive 1/ });
+
+test("another release than the one that matches", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  const before = await places(page);
+  await letPick(page, server);
+  await pretend(page, server, 1, "other_releases");
+  await expect(card(page).getByText("Disc ready")).toBeVisible();
+  // Enough to notice that it's the wrong one, without opening anything.
+  await expect(card(page).getByText("remastered. 2011, Europe")).toBeVisible();
+  const link = card(page).getByRole("button", { name: "Choose another release for Drive 1" });
+  await expect(link).toBeVisible();
+  expect(await places(page), "ready").toEqual(before);
+  await expectAccessible(page, "a card with a match");
+  await link.focus();
+  await page.keyboard.press("Enter");
+
+  const dialog = chooser(page);
+  await expect(dialog.getByRole("heading", { name: "Other releases of this album" })).toBeVisible();
+  // Said to people who can't see that the list has grown.
+  await expect(
+    dialog.getByRole("status").filter({ hasText: "2 other releases of this album are listed." }),
+  ).toHaveCount(1);
+  await expect(dialog.getByRole("radio")).toHaveCount(3);
+  await expect(dialog.getByRole("radio").first()).toBeChecked();
+  await expect(dialog.getByText("Matches your disc ID")).toHaveCount(1);
+  await expect(dialog.getByRole("listitem").first()).toContainText("Matches your disc ID");
+  await expect(dialog.getByRole("button", { name: "Find release" })).toBeVisible();
+  await expectAccessible(page, "other releases");
+
+  // The choice survives a look at the rip options.
+  const american = dialog.getByRole("radio", { name: /LR 0417-2/ });
+  await american.focus();
+  await page.keyboard.press("Space");
+  await expect(american).toBeChecked();
+  await dialog.getByRole("button", { name: "Rip options" }).click();
+  await page.getByRole("button", { name: "Back to releases" }).click();
+  await expect(american).toBeChecked();
+  const asked = page.waitForRequest((request) => request.url().endsWith("/rip"));
+  await dialog.getByRole("button", { name: "Rip this release" }).click();
+  expect((await asked).postDataJSON()).toMatchObject({ disc_number: 1 });
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 20_000 });
+  const [drive] = await (await page.request.get(`${server.url}/api/drives`)).json();
+  expect(drive.rip.release_id).toBe((await asked).postDataJSON().release_id);
+});
+
+test("another release with other rip options", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await letPick(page, server);
+  await pretend(page, server, 1, "other_releases");
+  // From the options of the match, too.
+  await press(page, "Rip options");
+  await page.getByRole("button", { name: "Choose another release" }).last().click();
+  const dialog = chooser(page);
+  await dialog.getByRole("radio", { name: /LR 0417-2/ }).check();
+  await dialog.getByRole("button", { name: "Rip options" }).click();
+  const asked = page.waitForRequest((request) => request.url().endsWith("/rip"));
+  await page.getByRole("button", { name: "Rip with these options" }).click();
+  expect((await asked).postDataJSON()).toMatchObject({ disc_number: 1 });
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 20_000 });
+});
+
+test("an album without other releases", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "one_match");
+  await press(page, "Choose another release");
+  const dialog = chooser(page);
+  await expect(
+    dialog.getByText("MusicBrainz lists no other release of this album that fits this disc."),
+  ).toBeVisible();
+  await expect(dialog.getByRole("radio")).toBeChecked();
+  await expect(dialog.getByText("Matches your disc ID")).toHaveCount(0);
+  await expectAccessible(page, "no other releases");
+});
+
+test("the other releases can't be listed", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await page.route("**/other-releases", (route) =>
+    route.fulfill({ status: 409, json: { detail: "musicbrainz_unreachable" } }),
+  );
+  await letPick(page, server);
+  await pretend(page, server, 1, "other_releases");
+  await press(page, "Choose another release");
+  const dialog = chooser(page);
+  await expect(
+    dialog.getByText("Can't list the album's other releases. You can still search."),
+  ).toBeVisible();
+  await expectAccessible(page, "other releases can't be listed");
+  await dialog.getByRole("button", { name: "Rip this release" }).click();
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 20_000 });
+});
+
+test("another release turns out to be in the library", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await letPick(page, server);
+  await pretend(page, server, 1, "other_releases");
+  await press(page, "Choose another release");
+  const dialog = chooser(page);
+  await dialog.getByRole("radio", { name: /LR 0417-2/ }).check();
+  await page.route(
+    "**/rip",
+    (route) =>
+      route.fulfill({
+        status: 409,
+        json: { detail: "already_have", folder: "Oren Vale/Cellar Door" },
+      }),
+    { times: 1 },
+  );
+  await dialog.getByRole("button", { name: "Rip this release" }).click();
+  await expect(dialog.getByText("You may already have this.")).toBeVisible();
+  await expect(dialog.getByText("Oren Vale/Cellar Door")).toBeVisible();
+  const asked = page.waitForRequest((request) => request.url().endsWith("/rip"));
+  await dialog.getByRole("button", { name: "Rip anyway" }).click();
+  expect((await asked).postDataJSON()).toMatchObject({ already_have: true });
+  await expect(card(page).getByText("Rip finished")).toBeVisible({ timeout: 20_000 });
+});
+
+test("a card says which disc of which release it found", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "one_match");
+  await expect(card(page).getByText("2004-03-08, Germany")).toBeVisible();
+  await expect(card(page).getByText(/^Disc \d/)).toHaveCount(0);
+
+  const release: Release = {
+    id: "", title: "", artist: "", labels: [], catalog_numbers: [], barcode: "", packaging: "Box",
+    date: "2018-11-02", countries: ["United States"], comment: "deluxe edition",
+    disc_number: 7, disc_total: 21,
+  };
+  expect(releaseLine(release)).toBe("Disc 7 of 21, deluxe edition. 2018-11-02, United States");
+  const plain = { ...release, comment: "", disc_total: 1, date: "", countries: ["A", "B", "C"] };
+  expect(releaseLine(plain)).toBe("3 countries");
 });

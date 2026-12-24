@@ -5,7 +5,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict
 
 from gwhipper.drives.model import DriveState, DriveType, DriveView
-from gwhipper.metadata.model import Details, Release
+from gwhipper.metadata.model import Details, Found, Release
 from gwhipper.rips.choosing import ChosenBy, Doubt
 from gwhipper.rips.manager import Analysis, Disc, Lookup, RipManager
 from gwhipper.rips.model import Reason, Rip, RipState, Track
@@ -34,6 +34,7 @@ class DiscOut(BaseModel):
     same_barcode: tuple[str, ...]  # the IDs of releases that have it, too
     suggested: str | None  # the ID of the release to rip, if that is clear
     doubt: Doubt | None
+    others: list[Found] | None  # of the album. None means not listed yet
 
     @classmethod
     def of(cls, disc: Disc) -> Self:
@@ -52,6 +53,9 @@ class DiscOut(BaseModel):
             same_barcode=disc.same_barcode,
             suggested=disc.suggested,
             doubt=disc.doubt,
+            others=None
+            if disc.others is None
+            else [r.model_copy(update={"tracks": ()}) for r in disc.others],
             wanted=disc.wanted and disc.wanted.model_copy(update={"tracks": ()}),
         )
 

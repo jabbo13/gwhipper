@@ -258,6 +258,18 @@ export function alreadyHave(disc: Disc): string | undefined {
   return only && disc.already_have[only.id];
 }
 
+const isSame = (a: Release, b: Release) => a.id === b.id && a.disc_number === b.disc_number;
+
+/** Whether MusicBrainz links the disc to this one, rather than to another release of its album. */
+export const isMatch = (disc: Disc, release: Release) =>
+  disc.releases.some((match) => isSame(match, release));
+
+/** The library's folder for one of the releases to choose from, if there is one. */
+export function folderOf(disc: Disc, release: Release): string | undefined {
+  if (isMatch(disc, release)) return disc.already_have[release.id];
+  return disc.others?.find((other) => isSame(other, release))?.folder ?? undefined;
+}
+
 const discWords: Record<ReturnType<typeof discStatus>, string> = {
   looking: "Disc ready",
   ready: "Disc ready",
@@ -421,7 +433,7 @@ function spaceWords(bytes: number): string {
   return gigabytes < 10 ? `${gigabytes.toFixed(1)} GB` : `${Math.floor(gigabytes)} GB`;
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** Track lengths, such as 3:05. */
 export function lengthWords(seconds: number): string {
@@ -512,6 +524,16 @@ export function releaseFacts(release: Release): string {
   return [origin, packaging].filter(Boolean).join(". ");
 }
 
+/** One line that shows that it's the wrong release. The most telling comes first, in case
+ * the end is cut off. */
+export function releaseLine(release: Release): string {
+  const { disc_number, disc_total, comment, date, countries } = release;
+  const disc = disc_total > 1 ? `Disc ${disc_number} of ${disc_total}` : "";
+  const where = countries.length > 2 ? `${countries.length} countries` : countries.join(", ");
+  const parts = [[disc, comment], [date, where]].map((words) => words.filter(Boolean).join(", "));
+  return parts.filter(Boolean).join(". ");
+}
+
 export function waitingWords(count: number, drives: Drive[]): string {
   if (count === 0) {
     const connected = drives.filter((drive) => drive.state !== "not_connected");
@@ -538,6 +560,8 @@ export interface CardWords {
   main: string;
   album?: string;
   artist?: string;
+  /** What tells the release apart. */
+  facts?: string;
   say?: string;
 }
 
@@ -556,23 +580,37 @@ export function trayWords(drive: Drive): string | null {
 
 function doubtWords(disc: Disc): string {
   if (disc.doubt === "barcode") return "Barcode differs from the CD";
+  if (disc.doubt === "others") {
+    return disc.others?.length ? "The album has other releases" : "Can't check for other releases";
+  }
   const from = disc.releases[0]?.countries.join(", ");
   return from ? `Released in ${from}` : "No country listed";
 }
 
 /** What to compare when someone has to choose a release. */
 export function releaseHelp(disc: Disc): string {
+  if (disc.others?.some((other) => disc.same_barcode.includes(other.id) && !isMatch(disc, other))) {
+    return "The barcode that is stored on this disc belongs to another release of the album than the one that matches its disc ID. Compare them with the back of the case.";
+  }
   if (disc.doubt === "barcode") {
     return "The only release that matches has a different barcode, so you may have another one. Compare it with the back of the case.";
   }
   if (disc.doubt === "country") {
     return "The only release that matches isn't from your preferred country, so you may have another one. Compare it with the back of the case.";
   }
+  if (disc.doubt === "others") {
+    return disc.others?.length
+      ? "Only one release matches this disc, but the album has others, so you may have another one. Compare them with the back of the case."
+      : "Only one release matches this disc, but the album may have others. Compare it with the back of the case.";
+  }
   const count = disc.releases.length;
-  const same = disc.same_barcode.length;
-  if (count === 1) return "This is the only release on MusicBrainz that matches this disc.";
+  const same = disc.releases.filter((release) => disc.same_barcode.includes(release.id)).length;
+  if (count === 1 && same === 1) {
+    return "Only one release on MusicBrainz matches this disc ID, and it has the barcode that is stored on the disc, so it's probably yours.";
+  }
+  if (count === 1) return "Only one release on MusicBrainz matches this disc ID, but yours may be another one. Compare it with the back of the case.";
   if (same === 1) {
-    return `${count} releases on MusicBrainz match this disc. One has the barcode that is stored on it, so that's probably yours.`;
+    return `${count} releases on MusicBrainz match this disc. One has the barcode that is stored on it, but some CDs carry another release's barcode. Compare them with the back of the case.`;
   }
   if (same > 1) {
     return `${count} releases on MusicBrainz match this disc, and ${same} have the barcode that is stored on it. Compare those with the back of the case.`;
@@ -606,7 +644,7 @@ export function cardWords(drive: Drive, automatic = false): CardWords {
   const state = stateWords[drive.state];
   const working = drive.state !== "cant_open" && drive.state !== "not_connected";
   const only = disc && (disc.wanted ?? suggested(disc) ?? (disc.doubt ? disc.releases[0] : undefined));
-  const album = only && { album: only.title, artist: only.artist };
+  const album = only && { album: only.title, artist: only.artist, facts: releaseLine(only) };
   if (drive.needs_setup && working) return { ...album, main: "Needs setup", say: state };
   if (automatic && (drive.state === "no_disc" || drive.state === "tray_open")) {
     return { main: state, say: "Insert an audio CD to rip it automatically." };

@@ -21,6 +21,7 @@ USER_AGENT = f"gwhipper/{__version__} (https://github.com/jabbo13/gwhipper)"
 _ADDRESS = "https://musicbrainz.org/ws/2/"
 _VARIOUS_ARTISTS = "89ad4ac3-39f7-470e-963a-56509c546377"
 _INCLUDE = "artist-credits+recordings+release-groups+labels"
+_INCLUDE_OTHERS = "artist-credits+labels+media+release-groups"
 _INCLUDE_PEOPLE = "+recording-level-rels+work-rels+work-level-rels+artist-rels"
 _ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 # MusicBrainz's numbers for how a recording relates to a work or a person. whipper
@@ -33,6 +34,7 @@ _PERFORMERS = {
     "628a9658-f54c-4142-b0c0-95f031b544da",
 }
 _MOST_ASKED, MOST_FOUND = 100, 25
+_MOST_PAGES = 10  # of an album's releases. Far more than any album has.
 _SECONDS_BETWEEN = 1.1
 # The longest real title that is well known has about 450 letters. Anyone can edit
 # MusicBrainz, and names much longer than that would only slow everything down.
@@ -151,6 +153,7 @@ def _read(data: dict[str, Any], medium: dict[str, Any], number: int = 1) -> Rele
     info = data.get("label-info") or ()
     return Release(
         id=data["id"],
+        group=(data.get("release-group") or {}).get("id") or "",
         title=data["title"],
         artist=artist,
         sort_artist=_sort_credit(credits),
@@ -272,6 +275,36 @@ class MusicBrainz:
                 # Sorting keeps MusicBrainz's order, which has the best ones first.
                 return sorted(found, key=lambda d: (not d.fits, "CD" not in d.format))
         return []
+
+    async def others(self, group: str, track_count: int) -> list[Found]:
+        """The CDs in a release group that have this many tracks."""
+        if not _ID.fullmatch(group):
+            return []
+        params = {
+            "release-group": group,
+            "inc": _INCLUDE_OTHERS,
+            "limit": str(_MOST_ASKED),
+        }
+        found: list[Found] = []
+        seen = 0
+        for _ in range(_MOST_PAGES):
+            answer = await self._ask("release", **params) or {}
+            try:
+                page = answer.get("releases") or ()
+                found += [
+                    disc
+                    for data in page
+                    for disc in _read_found(data, track_count)
+                    # Nobody has a download or a film in a CD drive.
+                    if disc.fits and (not disc.format or "CD" in disc.format)
+                ]
+                seen += len(page)
+                if not page or seen >= int(answer.get("release-count") or 0):
+                    break
+            except (ValueError, KeyError, TypeError, AttributeError) as error:
+                raise LookupFailed("unexpected answer") from error
+            params["offset"] = str(seen)
+        return found
 
     async def release(self, release_id: str, disc_number: int) -> Release | None:
         """One disc of a release, with everything that belongs in the tags."""

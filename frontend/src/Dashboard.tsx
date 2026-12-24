@@ -32,6 +32,8 @@ import {
   connectedWords,
   discSize,
   errorWords,
+  folderOf,
+  isMatch,
   isUndecided,
   missingNames,
   nameAmong,
@@ -190,14 +192,8 @@ function CardDialog({
   const disc = open.drive.disc;
   if (now && disc && !now.rip && now.disc?.id === disc.id) {
     const allow_cdr = disc.is_cdr;
-    // What the page shows now, so that nobody rips past a warning they didn't see.
-    const have = now.disc.already_have;
     const start = (choice: StartRip, anyway = false) =>
-      api.startRip(now.id, {
-        ...choice,
-        allow_cdr,
-        already_have: anyway || Boolean(choice.release_id && have[choice.release_id]),
-      });
+      api.startRip(now.id, { ...choice, allow_cdr, already_have: anyway });
     const { options } = open;
     const changed = Boolean(
       options && JSON.stringify(sorted(options)) !== JSON.stringify(sorted(usual)),
@@ -205,13 +201,18 @@ function CardDialog({
     const chosen = options && { options };
     const go = (next: Partial<Open>) => onChange({ ...open, ...next });
     const only = suggested(now.disc);
+    // gwhipper has to look up the names of one that doesn't match the disc ID.
+    const pick = (release: Release): StartRip =>
+      isMatch(disc, release)
+        ? { release_id: release.id }
+        : { release_id: release.id, disc_number: release.disc_number };
     const folder = alreadyHave(now.disc);
     if (action === "have" && only && folder) {
       return (
         <HaveDialog
           release={only}
           folder={folder}
-          onRip={() => start({ release_id: only.id })}
+          onRip={() => start({ release_id: only.id }, true)}
           onClose={onClose}
         />
       );
@@ -221,13 +222,13 @@ function CardDialog({
         <ReleaseDialog
           drive={now}
           name={name}
-          start={open.release}
+          start={open.release ?? only}
           changedOptions={changed}
-          onRip={(id) => start({ release_id: id, ...chosen })}
+          onRip={(release, anyway) => start({ ...pick(release), ...chosen }, anyway)}
           onOptions={(release) => go({ action: "options", release, from: "release" })}
           others={
             <OtherWays
-              title={disc.releases.length === 1 ? "Not this one?" : "None of these?"}
+              title={disc.releases.length === 1 && !now.disc.others?.length ? "Not this one?" : "None of these?"}
               onFind={() => go({ action: "find", findFrom: "release" })}
               onDetails={() => go({ action: "details", detailsFrom: "release" })}
               onAdd={() => go({ action: "add", from: "release" })}
@@ -288,15 +289,15 @@ function CardDialog({
       const found = from === "find" ? open.search?.chosen : null;
       const typed = from === "details" && open.details ? check(open.details).details : null;
       const matching = open.release ?? suggested(disc);
-      // The barcode picked one, but it may still be another.
-      const others = !from && !disc.wanted && disc.releases.length > 1;
+      // gwhipper picked one, but it may still be another.
+      const others = !from && !disc.wanted && matching !== undefined;
       const release = typed ? null : (found ?? disc.wanted ?? matching);
       const choice: StartRip = typed
         ? { details: typed }
         : found
           ? { release_id: found.id, disc_number: found.disc_number }
           : matching && !disc.wanted
-            ? { release_id: matching.id }
+            ? pick(matching)
             : {};
       return (
         <OptionsDialog
@@ -307,7 +308,7 @@ function CardDialog({
             artist: typed ? typed.artist || "Various Artists" : (release?.artist ?? ""),
             size: discSize(disc.track_count, disc.seconds),
           }}
-          have={release ? have[release.id] : undefined}
+          have={release ? folderOf(now.disc, release) : undefined}
           start={open.options}
           action="Rip with these options"
           back={
