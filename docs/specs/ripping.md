@@ -6,13 +6,14 @@ Decisions from the milestone 4 interview and the approved sketches.
 
 - When an audio CD goes in, gwhipper reads its table of contents and looks up its
   disc ID on MusicBrainz. No button is needed.
-- **One release matches:** the card shows "Disc ready" with the album.
+- **One release matches**, and its album has no others that fit: the card shows "Disc ready" with the album.
 - Below the album and artist, one line tells the release apart: the disc's number if it is one of several,
   MusicBrainz's disambiguation, the date and the country. The window has the rest.
 - **Choose another release**, below the album, is there whenever gwhipper has picked a release. The window
   marks what matches the disc ID and lists the album's other releases that fit the disc. gwhipper asks
   MusicBrainz for them when the window opens. If it can't be reached, people can still rip or search.
-- **Several match**, and the barcode stored on the disc doesn't settle it: the card is highlighted and asks "Which release?". Nothing is
+- **One matches, but its album has others that fit:** the card is highlighted and asks to check the release.
+- **Several match:** the card is highlighted and asks "Which release?". Nothing is
   selected at first. The list shows label, catalog number, barcode, date, country
   and packaging, to compare with the case.
 - **None matches:** see [unrecognized-cds.md](unrecognized-cds.md), which replaces ripping it as an

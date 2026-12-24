@@ -40,8 +40,8 @@ If you're comfortable in a terminal, you can do all of this with whipper alone.
 
 - **A web page instead of a terminal**, made to be functional on your computer or phone.
 - **Several drives at once.** It runs a separate whipper instance for each drive and keeps their settings apart, even for identical drives.
-- **Additional options for choosing a release.** gwhipper looks the disc up on MusicBrainz first. If several releases match, you compare them and choose. If only one does, you can still choose another release of the album. gwhipper also includes search functionality to find a release.
-- **Automatic ripping**, if you turn it on. Put a CD in, and the rip starts by itself. If several releases match, gwhipper compares the barcode stored on many CDs with MusicBrainz, then uses your preferred country. If it still isn't sure, or the only match may be the wrong release, it asks you.
+- **Additional options for choosing a release.** gwhipper looks the disc up on MusicBrainz first. If the CD could be more than one release, you compare them and choose. You can always choose another release of the album. gwhipper also includes search functionality to find a release.
+- **Automatic ripping**, if you turn it on. Put a CD in, and the rip starts by itself. If the CD could be more than one release, gwhipper asks you. You can let it choose by the barcode stored on many CDs and your preferred country instead, but it can choose the wrong release.
 - **CDs that MusicBrainz doesn't recognize.** Search MusicBrainz for the release, add the disc to it yourself, or type the details. gwhipper then names and tags the files.
 - **Alerts** when a rip starts, ends or needs you, through any network service that [Apprise](https://github.com/caronc/apprise) supports.
 - **Duplicate rip and overwrite protection.** Before starting a rip, gwhipper checks your library to see if you already have a copy of that album. It compares folder names only, so it can miss one or be wrong. gwhipper will never overwrite an album in your library. If you save a duplicate, its folder name gets a number, such as "(2)".
