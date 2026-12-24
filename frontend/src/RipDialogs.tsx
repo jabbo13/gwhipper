@@ -2,7 +2,7 @@
 
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { api, ApiError, type Drive, type Release, type Rip, type RipOptions, type TrackState } from "./api";
-import { Album, Cover } from "./Cover";
+import { Album, Sleeve } from "./Cover";
 import { Dialog } from "./Dialog";
 import { useFocusOnError } from "./Field";
 import { Icon, type IconName } from "./Icon";
@@ -247,9 +247,7 @@ export function ReleaseChoice({
           disabled={disabled}
           onChange={onChoose}
         />
-        <span className="sleeve">
-          <Cover releaseId={release.id} />
-        </span>
+        <Sleeve releaseId={release.id} group={release.group} />
         <span className="release">
           <span className="album">
             {release.title}, {release.artist}
@@ -304,7 +302,12 @@ export function HaveDialog({
   const { run, busy, notice } = useAction(onClose);
   return (
     <Dialog title="You may already have this" onClose={onClose}>
-      <Album releaseId={release.id} title={release.title} artist={release.artist}>
+      <Album
+        releaseId={release.id}
+        group={release.group}
+        title={release.title}
+        artist={release.artist}
+      >
         {releaseFacts(release)}
       </Album>
       <p className="after-about">Your music library has this folder:</p>
@@ -361,7 +364,7 @@ export function OptionsDialog({
   onClose,
 }: {
   title: string;
-  album: { releaseId: string | null; title: string; artist: string; size: string };
+  album: { releaseId: string | null; group?: string | undefined; title: string; artist: string; size: string };
   /** The folder in the library that may already hold this album. */
   have?: string | undefined;
   start?: RipOptions | undefined;
@@ -390,7 +393,12 @@ export function OptionsDialog({
 
   return (
     <Dialog title={title} onClose={onClose}>
-      <Album releaseId={album.releaseId} title={album.title} artist={album.artist}>
+      <Album
+        releaseId={album.releaseId}
+        group={album.group}
+        title={album.title}
+        artist={album.artist}
+      >
         {album.size}
       </Album>
       <div role="status">
@@ -548,6 +556,7 @@ export function TracksDialog({
     <Dialog title={watching ? `Rip progress in ${name}` : `Tracks in ${name}`} wide onClose={onClose}>
       <Album
         releaseId={rip.release_id}
+        group={rip.release_group}
         title={rip.title}
         artist={rip.artist}
         also={chosenWords(rip)}
@@ -648,6 +657,7 @@ export function RetryDialog({ rip, onClose }: { rip: Rip; onClose: () => void })
       title={`${action}: ${rip.title}`}
       album={{
         releaseId: rip.release_id,
+        group: rip.release_group,
         title: rip.title,
         artist: rip.artist,
         size: `${reasonWords(rip)}.`,

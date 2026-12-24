@@ -13,6 +13,7 @@ from gwhipper.metadata.covers import Covers
 from gwhipper.metadata.musicbrainz import LookupFailed, MusicBrainz
 
 # A real CD on MusicBrainz, and its real disc ID.
+JPEG = b"\xff\xd8\xff"
 DISC_ID = "Mj48G109whzEmAbPBoGvd4KyCS4-"
 OFFSETS = [150, 14087, 31615, 47885, 66977, 93082, 112680, 128480, 154430, 173202]
 OFFSETS += [195092]
@@ -174,6 +175,45 @@ def test_covers_are_kept_and_checked(tmp_path):
 
     asyncio.run(scenario())
     assert len(asked) == 2
+
+
+def test_a_release_without_a_cover_borrows_one(tmp_path):
+    release, group, own, bare = (
+        f"{n}" * 8 + "-0000-0000-0000-" + "0" * 12 for n in "1234"
+    )
+    busy = "5" * 8 + "-0000-0000-0000-" + "0" * 12
+    asked = []
+
+    def reply(request):
+        _, kind, name, _ = request.url.path.split("/")
+        asked.append(f"{kind}/{name[0]}")
+        if name == busy:
+            return httpx.Response(503)
+        if name == own or (kind, name) == ("release-group", group):
+            return httpx.Response(200, content=JPEG + name.encode())
+        return httpx.Response(404)
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+            covers = Covers(client, tmp_path / "covers")
+            assert await covers.borrowed(release, group) == JPEG + group.encode()
+            assert await covers.borrowed(release, group) == JPEG + group.encode()
+            assert asked == ["release/1", "release-group/2"]
+            # It has its own, it isn't certain yet, or there is nothing to borrow.
+            assert await covers.borrowed(own, group) is None
+            assert await covers.borrowed(busy, group) is None
+            assert await covers.borrowed(release, bare) is None
+            assert await covers.borrowed(release, "../../secret") is None
+
+            asked.clear()
+            assert await covers.for_files(own, group) == JPEG + own.encode()
+            assert asked == ["release/3"]
+            assert await covers.for_files(release, group) == JPEG + group.encode()
+            assert await covers.for_files(release, bare) is None
+            assert await covers.for_files(release, "") is None
+            assert await covers.for_files(busy, group) is None
+
+    asyncio.run(scenario())
 
 
 def test_details_that_names_are_made_of():

@@ -72,6 +72,7 @@ MIGRATIONS = [
     ) STRICT;
     """,
     "ALTER TABLE drives ADD COLUMN defeats_cache INTEGER",
+    "ALTER TABLE rips ADD COLUMN release_group TEXT NOT NULL DEFAULT ''",
 ]
 
 

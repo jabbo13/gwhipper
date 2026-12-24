@@ -111,8 +111,10 @@ def create_app(config: Config, database: Database) -> FastAPI:
     alerts = Alerts(database)
     covers = Covers(web, config.data_dir / "covers")
 
-    async def cover_for_files(release_id: str) -> bytes | None:
-        return None if simulated else await covers.for_files(release_id)
+    async def cover_for_files(release_id: str, group: str) -> bytes | None:
+        if simulated:
+            return simulation.COVER_FOR_FILES
+        return await covers.for_files(release_id, group)
 
     manager = RipManager(
         database,
@@ -129,6 +131,12 @@ def create_app(config: Config, database: Database) -> FastAPI:
         if simulated:
             return simulation.draw_cover(release_id)
         return await covers.get(release_id)
+
+    async def borrowed_cover(release_id: str, group: str) -> bytes | None:
+        if simulated:
+            has_one = simulation.draw_cover(release_id) is not None
+            return None if has_one else simulation.draw_cover(group)
+        return await covers.borrowed(release_id, group)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -296,7 +304,7 @@ def create_app(config: Config, database: Database) -> FastAPI:
         await asyncio.to_thread(store.set_order, body.drives)
         await monitor.refresh()
 
-    rips.add_addresses(private, manager, cover)
+    rips.add_addresses(private, manager, cover, borrowed_cover)
     history.add_addresses(private, manager)
     settings_api.add_addresses(private, database, folders, alerts)
 

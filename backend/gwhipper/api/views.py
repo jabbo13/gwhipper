@@ -66,6 +66,7 @@ class RipOut(BaseModel):
     drive_name: str
     disc_id: str
     release_id: str | None
+    release_group: str
     title: str
     artist: str
     tracks: tuple[Track, ...]

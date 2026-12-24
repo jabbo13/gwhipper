@@ -31,6 +31,7 @@ export function Disc({
   state,
   tracks,
   releaseId = null,
+  group,
   icon: chosenIcon,
   busy = false,
   finished = false,
@@ -38,6 +39,7 @@ export function Disc({
   state: DriveState;
   tracks?: Track[] | undefined;
   releaseId?: string | null;
+  group?: string | undefined;
   icon?: IconName | undefined;
   /** Whether something is being done with the disc. A wave then goes round the ring, or
    * round the tracks that are done, and the current track pulses. */
@@ -67,7 +69,7 @@ export function Disc({
         )}
         {!icon && <circle className="hub" cx="60" cy="60" r="9" />}
       </svg>
-      {!icon && <Cover key={releaseId} releaseId={releaseId} />}
+      {!icon && <Cover key={releaseId} releaseId={releaseId} group={group} />}
       {icon && <Icon name={icon} />}
       {finished && (
         <span className="badge">

@@ -1,40 +1,70 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
-/** A release's cover, or nothing if there isn't one. Decoration only. */
-export function Cover({ releaseId }: { releaseId: string | null }) {
-  const [missing, setMissing] = useState<string | null>(null);
-  if (!releaseId || missing === releaseId) return null;
+interface Pictured {
+  releaseId: string | null;
+  /** The ID of its release group. */
+  group?: string | undefined;
+}
+
+/** A release's cover, or the one of its release group, or nothing. Decoration only. */
+export function Cover({
+  releaseId,
+  group,
+  onBorrowed,
+}: Pictured & {
+  /** The release has no cover, and the one of its release group is shown. */
+  onBorrowed?: () => void;
+}) {
+  const [missing, setMissing] = useState(0);
+  const own = `/api/covers/${releaseId}`;
+  const source = [own, ...(group ? [`${own}/group/${group}`] : [])][missing];
+  if (!releaseId || !source) return null;
   return (
     <img
+      key={source}
       className="cover"
-      src={`/api/covers/${releaseId}`}
+      src={source}
       alt=""
       loading="lazy"
-      onError={() => setMissing(releaseId)}
+      onLoad={() => missing && onBorrowed?.()}
+      onError={() => setMissing(missing + 1)}
     />
   );
 }
 
-/** The cover next to an album's name. An empty space keeps the text in line. */
+/** A cover, and a note under it if it isn't the release's own. Empty space keeps the text in line. */
+export function Sleeve({ releaseId, group }: Pictured) {
+  const [borrowed, setBorrowed] = useState(false);
+  return (
+    <span className="sleeve-column">
+      <span className="sleeve">
+        <Cover releaseId={releaseId} group={group} onBorrowed={() => setBorrowed(true)} />
+      </span>
+      {borrowed && (
+        <span className="quiet borrowed">No release image. Image taken from release group.</span>
+      )}
+    </span>
+  );
+}
+
+/** The cover next to an album's name. */
 export function Album({
   releaseId,
+  group,
   title,
   artist,
   also,
   children,
-}: {
-  releaseId: string | null;
+}: Pictured & {
   title: string;
   artist: string;
   /** Less important than what the children say. */
   also?: string;
-  children?: string | undefined;
+  children?: ReactNode;
 }) {
   return (
     <div className="about">
-      <div className="sleeve">
-        <Cover key={releaseId} releaseId={releaseId} />
-      </div>
+      <Sleeve key={releaseId} releaseId={releaseId} group={group} />
       <div>
         <p className="album">{title}</p>
         {artist && <p className="quiet">{artist}</p>}

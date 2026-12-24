@@ -74,6 +74,9 @@ _EDITIONS = [
     ("2004-05", "US", "Lantern Records", "LR 0417-2", "012345678905", ""),
     ("2011", "XE", "Northlight", "NL 88", "", "remastered"),
 ]
+# Nobody has added an image of this release, but its release group has one.
+_WITHOUT_COVER = str(uuid.uuid5(uuid.NAMESPACE_URL, "Night Ferry/1"))
+COVER_FOR_FILES = b"\xff\xd8\xff A pretend cover."
 _COUNTRIES = {"DE": "Germany", "US": "United States", "XE": "Europe"}
 _SEVERAL = {DiscKind.SEVERAL, DiscKind.SAME_BARCODE, DiscKind.OTHER_RELEASES}
 _WITH_BARCODE = {DiscKind.SAME_BARCODE, DiscKind.OTHER_BARCODE}
@@ -94,6 +97,7 @@ class SimulatedDisc:
             r.id: {
                 "values": album_values(r, self.toc.disc_id),
                 "tracks": [t.title for t in r.tracks],
+                "cover": r.id != _WITHOUT_COVER,
             }
             for r in self.releases
         }
@@ -271,8 +275,8 @@ class SimulatedMusicBrainz:
 
 
 def draw_cover(release_id: str) -> bytes | None:
-    """A made-up cover, always the same for the same release."""
-    if not re.fullmatch(r"[0-9a-f-]{36}", release_id):
+    """A made-up cover, always the same for the same release or release group."""
+    if release_id == _WITHOUT_COVER or not re.fullmatch(r"[0-9a-f-]{36}", release_id):
         return None
     number = zlib.crc32(release_id.encode())
     back, front, low = _COLORS[number % len(_COLORS)]

@@ -13,8 +13,8 @@ Decisions from the milestone 4 interview and the approved sketches.
   marks what matches the disc ID and lists the album's other releases that fit the disc. gwhipper asks
   MusicBrainz for them when the window opens. If it can't be reached, people can still rip or search.
 - **One matches, but its album has others that fit:** the card is highlighted and asks to check the release.
-- **Several match:** the card is highlighted and asks "Which release?". Nothing is
-  selected at first. The list shows label, catalog number, barcode, date, country
+- **Several match:** the card is highlighted and asks "Which release?". It already names the album and
+  artist that most of them have, with the CD's tracks and length. Nothing is selected at first. The list shows label, catalog number, barcode, date, country
   and packaging, to compare with the case.
 - **None matches:** see [unrecognized-cds.md](unrecognized-cds.md), which replaces ripping it as an
   unknown disc.
@@ -59,6 +59,10 @@ Decisions from the milestone 4 interview and the approved sketches.
 | Rip CD-Rs without asking | Off | On, Off |
 
 - Missing cover art is not a failure.
+- **A release without a front cover** gets the one of its release group, in the files and on screen. whipper
+  only looks for the release's own, so gwhipper adds it after the rip. A note under the picture says so
+  wherever releases are compared or a rip's details are shown: "No release image. Image taken from
+  release group." If the archive can't be reached, gwhipper doesn't guess.
 - With "Keep going", a rip that skipped a track still counts as failed.
 - gwhipper ejects the disc itself. whipper's own "failure" choice doesn't eject
   after an unreadable track.

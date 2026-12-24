@@ -181,6 +181,7 @@ export function DriveCard({
           state={drive.state}
           tracks={ringShowsTracks ? shownTracks(rip) : undefined}
           releaseId={releaseId}
+          group={rip ? rip.release_group : only?.group}
           icon={asking ? "question" : undefined}
           busy={isWorking(drive)}
           finished={look === "finished"}

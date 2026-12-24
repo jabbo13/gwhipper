@@ -112,7 +112,7 @@ def main() -> int:
             return 255
         values = {"A": "Unknown Artist", "d": disc["id"]}
         titles = [f"Unknown Track {n}" for n in range(1, disc["tracks"] + 1)]
-        release = {"values": values, "tracks": titles}
+        release = {"values": values, "tracks": titles, "cover": False}
     if disc["cdr"] and not options.cdr:
         log.critical("inserted disc seems to be a CD-R, --cdr not passed")
         return 255
@@ -124,7 +124,7 @@ def main() -> int:
     disc_path = Path(fill_in(options.disc_template, values, windows=True))
     album = disc_path.parent
     album.mkdir(parents=True)
-    if options.cover_art in ("file", "complete"):
+    if release["cover"] and options.cover_art in ("file", "complete"):
         (album / "cover.jpg").write_text("A pretend cover.")
     count = disc["tracks"]
     skipped = []
@@ -141,7 +141,7 @@ def main() -> int:
             if number not in disc["unreadable"]:
                 (album / f"{file}.part").replace(album / file)
                 (album / file).write_bytes(_TONE.read_bytes())
-                if options.cover_art == "embed":
+                if release["cover"] and options.cover_art == "embed":
                     _embed_cover(album / file)
                 log.info("CRCs match for track %d", number)
                 break

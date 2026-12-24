@@ -76,5 +76,5 @@ Not discussed with the maintainer one by one. All are easy to change.
 
 whipper only uses a release that already has the CD's disc ID. For every other CD, whipper rips
 without names, and gwhipper does afterwards what whipper would have done: write the same tags,
-get the cover, and name the files. The cue sheet and playlist are changed to match. whipper's
+add the cover, and name the files. The cue sheet and playlist are changed to match. whipper's
 log ends with a checksum, so gwhipper never changes it.

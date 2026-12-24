@@ -1,8 +1,10 @@
 """The history of rips."""
 
 import shutil
+from pathlib import Path
 
 import pytest
+from mutagen.flac import FLAC
 
 from gwhipper.rips.history import Entry, find
 from gwhipper.rips.model import RipState
@@ -146,8 +148,54 @@ def test_missing_cover_art_is_noted(box, monkeypatch):
         assert box.rip(already_have=True, options=options) == 204
         rip = box.state("finished")
         assert box.get(f"history/{rip['id']}")["no_cover"] is missing
+
+    async def none(*_):
+        return None
+
+    monkeypatch.setattr(box.app.state.manager, "_find_cover", none)
     monkeypatch.setattr("gwhipper.rips.manager.has_cover", lambda _: False)
     assert box.get(f"history/{ripped(box)['id']}")["no_cover"] is True
+
+
+@pytest.mark.parametrize(
+    ("option", "file", "inside"),
+    [("complete", True, True), ("file", True, False), ("embed", False, True)],
+)
+def test_a_cover_from_the_release_group(box, monkeypatch, option, file, inside):
+    """whipper only looks for the release's own cover."""
+    asked = []
+
+    async def find(release_id, group):
+        asked.append((release_id, group))
+        return b"\xff\xd8\xff from the group"
+
+    monkeypatch.setattr(box.app.state.manager, "_find_cover", find)
+    disc = box.insert("several")
+    bare = next(r for r in disc["releases"] if r["countries"] == ["United States"])
+    options = box.get("settings")["ripping"]["options"] | {"cover_art": option}
+    assert box.rip(release_id=bare["id"], options=options) == 204
+    rip = box.state("finished")
+    assert asked == [(bare["id"], bare["group"])] and bare["group"]
+    assert rip["release_group"] == bare["group"]
+    details = box.get(f"history/{rip['id']}")
+    assert details["no_cover"] is False
+    folder = Path(details["folder"])
+    assert (folder / "cover.jpg").is_file() is file
+    pictures = [FLAC(path).pictures for path in folder.glob("*.flac")]
+    assert pictures and all(bool(found) is inside for found in pictures)
+
+
+def test_no_cover_is_looked_for_if_there_is_one_or_nobody_wants_it(box, monkeypatch):
+    async def find(*_):
+        raise AssertionError
+
+    monkeypatch.setattr(box.app.state.manager, "_find_cover", find)
+    ripped(box)
+    disc = box.insert("several")
+    bare = next(r for r in disc["releases"] if r["countries"] == ["United States"])
+    options = box.get("settings")["ripping"]["options"] | {"cover_art": "off"}
+    assert box.rip(release_id=bare["id"], options=options) == 204
+    assert box.get(f"history/{box.state('finished')['id']}")["no_cover"] is False
 
 
 def test_a_pending_rip_that_someone_moved_can_be_removed(box):

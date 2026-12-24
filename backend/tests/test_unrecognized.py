@@ -339,9 +339,8 @@ def release(**changes) -> Release:
 def test_everything_that_whipper_would_write(tmp_path):
     folder = album(tmp_path / "album", hidden=True)
     for _ in range(2):  # a second time changes nothing
-        names = finishing.name_files(
-            folder, release(), "x", "%t. %n", True, CoverArt.COMPLETE, JPEG
-        )
+        names = finishing.name_files(folder, release(), "x", "%t. %n", True)
+        finishing.add_cover(folder, CoverArt.COMPLETE, JPEG)
     assert names[1] == "01. A _B__C_.flac" and names[2] == "02. Élan.flac"
     first = FLAC(folder / names[1])
     assert first["COMPOSER"] == ["X", "Y"] and first["MUSICBRAINZ_ALBUMID"] == ["r"]

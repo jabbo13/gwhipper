@@ -85,6 +85,13 @@ def _open(path: Path) -> FLAC:
         raise OSError(f"{path.name} couldn't be read: {error}") from error
 
 
+def _save(file: FLAC, path: Path) -> None:
+    try:
+        file.save()
+    except MutagenError as error:
+        raise OSError(f"{path.name} couldn't be tagged: {error}") from error
+
+
 def _music(album: Path) -> dict[int, Path]:
     """The music files by track number, whether or not they already have their names."""
     found = {}
@@ -124,30 +131,19 @@ def name_files(
     disc_id: str,
     pattern: str,
     windows: bool,
-    cover_art: CoverArt = CoverArt.OFF,
-    cover: bytes | None = None,
 ) -> dict[int, str]:
     """Returns the new name of each track's file."""
     music = _music(album)
-    embed = cover if cover_art in (CoverArt.COMPLETE, CoverArt.EMBED) else None
     names = {}
     for number, path in music.items():
         file = _open(path)
         for name, values in _tags(release, disc_id, number).items():
             file[name] = values
-        if embed:
-            file.clear_pictures()
-            file.add_picture(_picture(embed))
-        try:
-            file.save()
-        except MutagenError as error:
-            raise OSError(f"{path.name} couldn't be tagged: {error}") from error
+        _save(file, path)
         track = shown_track(release, number)
         words = (number, track.title, track.artist, track.artist)
         name = track_file(pattern, release, disc_id, windows, words)
         names[number] = f"{name}.flac"
-    if cover and cover_art in (CoverArt.COMPLETE, CoverArt.FILE):
-        (album / COVER).write_bytes(cover)
 
     changed = {path.name: names[n] for n, path in music.items()}
     # These come first. If gwhipper stops halfway, the next time completes it.
@@ -162,6 +158,17 @@ def name_files(
     }
     _rename(album, beside)
     return names
+
+
+def add_cover(album: Path, cover_art: CoverArt, cover: bytes) -> None:
+    if cover_art in (CoverArt.COMPLETE, CoverArt.EMBED):
+        for path in _music(album).values():
+            file = _open(path)
+            file.clear_pictures()
+            file.add_picture(_picture(cover))
+            _save(file, path)
+    if cover_art in (CoverArt.COMPLETE, CoverArt.FILE):
+        (album / COVER).write_bytes(cover)
 
 
 def has_cover(album: Path) -> bool:
