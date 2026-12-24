@@ -391,6 +391,12 @@ test("the ring moves during a whole rip", async ({ page }) => {
     await expect(card(page).getByText("Ripping track 2 of 6")).toBeVisible({ timeout: 20_000 });
     const moves = (part: string) =>
       card(page).locator(part).first().evaluate((e) => getComputedStyle(e).animationName);
+    // One part for each track, all the same size, whatever the tracks' lengths.
+    const sizes = await card(page)
+      .locator(".segment")
+      .evaluateAll((parts) => parts.map((part) => part.getAttribute("stroke-dasharray")));
+    expect(sizes).toHaveLength(6);
+    expect(new Set(sizes).size).toBe(1);
     expect(await moves(".segment.now")).toBe("pulse");
     expect(await moves(".segment.done")).toBe("pass");
     await page.emulateMedia({ reducedMotion: "reduce" });
