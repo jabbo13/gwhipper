@@ -170,7 +170,7 @@ function AutomaticSettings() {
         />
         <Switch
           label="Rip when the album has other releases"
-          hint="Normally gwhipper asks first if only one release matches and the CD has no barcode to confirm it, because MusicBrainz may not know that your disc belongs to another one."
+          hint="Normally gwhipper asks first if only one release matches and no barcode confirms it, because MusicBrainz may not know that your disc belongs to another one."
           on={ripping.with_others}
           onChange={(with_others) => store({ with_others })}
         />

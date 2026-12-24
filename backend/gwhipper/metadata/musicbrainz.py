@@ -34,6 +34,7 @@ _PERFORMERS = {
     "628a9658-f54c-4142-b0c0-95f031b544da",
 }
 _MOST_ASKED, MOST_FOUND = 100, 25
+_MOST_PAGES = 10  # of an album's releases. Far more than any album has.
 _SECONDS_BETWEEN = 1.1
 # The longest real title that is well known has about 450 letters. Anyone can edit
 # MusicBrainz, and names much longer than that would only slow everything down.
@@ -284,17 +285,26 @@ class MusicBrainz:
             "inc": _INCLUDE_OTHERS,
             "limit": str(_MOST_ASKED),
         }
-        answer = await self._ask("release", **params)
-        try:
-            return [
-                disc
-                for data in (answer or {}).get("releases") or ()
-                for disc in _read_found(data, track_count)
-                # Nobody has a download or a film in a CD drive.
-                if disc.fits and (not disc.format or "CD" in disc.format)
-            ]
-        except (ValueError, KeyError, TypeError, AttributeError) as error:
-            raise LookupFailed("unexpected answer") from error
+        found: list[Found] = []
+        seen = 0
+        for _ in range(_MOST_PAGES):
+            answer = await self._ask("release", **params) or {}
+            try:
+                page = answer.get("releases") or ()
+                found += [
+                    disc
+                    for data in page
+                    for disc in _read_found(data, track_count)
+                    # Nobody has a download or a film in a CD drive.
+                    if disc.fits and (not disc.format or "CD" in disc.format)
+                ]
+                seen += len(page)
+                if not page or seen >= int(answer.get("release-count") or 0):
+                    break
+            except (ValueError, KeyError, TypeError, AttributeError) as error:
+                raise LookupFailed("unexpected answer") from error
+            params["offset"] = str(seen)
+        return found
 
     async def release(self, release_id: str, disc_number: int) -> Release | None:
         """One disc of a release, with everything that belongs in the tags."""

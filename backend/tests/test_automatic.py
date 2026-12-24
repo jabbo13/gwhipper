@@ -387,7 +387,52 @@ def test_another_release_may_be_in_the_library(box):
     box.insert("other_releases")
     assert list_others(box) == 204
     disc = box.drive()["disc"]
-    assert disc["others"][0]["id"] in disc["already_have"]
+    assert disc["others"][0]["folder"] == "Oren Vale/Cellar Door (2004)"
+
+
+def two_cds(box, monkeypatch, of_the_match: bool) -> dict:
+    """MusicBrainz lists a release with two CDs that both fit."""
+    disc = box.insert("other_releases")
+    original = SimulatedMusicBrainz.others
+
+    async def others(self, group, track_count):
+        found = (await original(self, group, track_count))[-1]
+        if of_the_match:
+            found = found.model_copy(update={"id": disc["releases"][0]["id"]})
+        return [
+            found.model_copy(update={"disc_number": n, "disc_total": 2}) for n in (1, 2)
+        ]
+
+    monkeypatch.setattr(SimulatedMusicBrainz, "others", others)
+    folder = box.folder / "output" / "finished" / "Oren Vale" / "Cellar Door (Disc 1)"
+    folder.mkdir(parents=True)
+    box.app.state.manager._library = None
+    assert list_others(box) == 204
+    return box.drive()["disc"]
+
+
+def test_only_one_of_two_cds_is_in_the_library(box, monkeypatch):
+    first, second = two_cds(box, monkeypatch, of_the_match=False)["others"]
+    assert (first["disc_number"], second["disc_number"]) == (1, 2)
+    assert first["folder"] and second["folder"] is None
+
+
+def test_the_other_cd_of_the_release_that_matches(box, monkeypatch):
+    """The disc ID may have been added to the wrong CD of the right release."""
+    [other] = two_cds(box, monkeypatch, of_the_match=True)["others"]
+    assert other["disc_number"] == 2
+
+
+def test_a_second_try_finds_no_other_releases(box, monkeypatch):
+    with monkeypatch.context() as patch:
+        unreachable(patch)
+        turn_on(box)
+        insert(box, "one_match")
+        assert settled(box)["disc"]["doubt"] == "others"
+    assert list_others(box) == 204
+    disc = box.drive()["disc"]
+    assert (disc["doubt"], disc["others"]) == (None, [])
+    assert disc["suggested"] == disc["releases"][0]["id"]
 
 
 def test_the_disc_is_swapped_while_its_others_are_listed(box, monkeypatch):

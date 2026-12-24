@@ -390,6 +390,19 @@ def test_the_other_releases_of_an_album(monkeypatch):
     ]
 
 
+def test_an_album_with_very_many_releases(monkeypatch):
+    def answer(request):
+        first = int(request.url.params.get("offset", 0))
+        kinds = ["Vinyl"] * 100 + ["CD"] * 30
+        page = [listed(str(n), (13, kinds[n])) for n in range(130)][first:][:100]
+        return httpx.Response(200, json={"releases": page, "release-count": 130})
+
+    found, asked = use(
+        answer, lambda service: service.others(GROUP_ID, 13), monkeypatch
+    )
+    assert len(found) == 30 and len(asked) == 2
+
+
 def test_only_a_real_release_group_is_asked_for(monkeypatch):
     for made_up in ("../artist/x", "", GROUP_ID + "?x"):
         call = lambda service, made_up=made_up: service.others(made_up, 1)  # noqa: E731

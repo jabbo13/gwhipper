@@ -708,9 +708,7 @@ class RipManager:
             "doubt": choice.doubt,
         }
         disc = disc.model_copy(update=found)
-        checking = asyncio.create_task(
-            self._already_have(disc.id, (*releases, *(others or ())))
-        )
+        checking = asyncio.create_task(self._already_have(disc.id, releases))
         try:
             await asyncio.wait({checking}, timeout=_LIBRARY_PATIENCE)
             if not checking.done():
@@ -742,8 +740,19 @@ class RipManager:
         """The other releases of its album that the disc could be."""
         count = len(disc.track_seconds)
         found = await self._musicbrainz.others(release.group, count)
-        known = {r.id for r in matching}
-        return tuple(r for r in found if r.id not in known)
+        known = {(r.id, r.disc_number) for r in matching}
+        others = [r for r in found if (r.id, r.disc_number) not in known]
+        return await self._with_folders(disc.id, others)
+
+    async def _with_folders(
+        self, disc_id: str, others: Iterable[Found]
+    ) -> tuple[Found, ...]:
+        """One by one, because two of them can be CDs of the same release."""
+        result = []
+        for other in others:
+            have = await self._already_have(disc_id, [other])
+            result.append(other.model_copy(update={"folder": have.get(other.id)}))
+        return tuple(result)
 
     async def list_others(self, drive_id: str) -> None:
         """Someone wants to choose another release than the one that was found."""
@@ -761,17 +770,17 @@ class RipManager:
         except LookupFailed as error:
             log.warning("MusicBrainz couldn't list other releases: %s", error)
             raise Refused("musicbrainz_unreachable") from error
-        have = await self._already_have(disc.id, others)
         now = slot.disc
         if not now or now.id != disc.id or now.releases != disc.releases:
             raise Refused("no_disc")
-        slot.disc = now.model_copy(
-            update={
-                "others": others,
-                "same_barcode": _with_barcode((*now.releases, *others), now.barcode),
-                "already_have": now.already_have | have,
-            }
-        )
+        update: dict[str, Any] = {
+            "others": others,
+            "same_barcode": _with_barcode((*now.releases, *others), now.barcode),
+        }
+        if now.doubt is Doubt.OTHERS and not others:
+            # They couldn't be listed when the disc was put in. Now it's clear.
+            update |= {"doubt": None, "suggested": likely[0].id}
+        slot.disc = now.model_copy(update=update)
         await self._monitor.announce()
 
     def _tell_lookup(self, disc: Disc, tell: DriveView | None) -> None:
@@ -874,10 +883,12 @@ class RipManager:
         for slot in self._slots.values():
             disc = slot.disc
             if disc and disc.lookup is Lookup.FOUND and not disc.checking_library:
-                releases = (*disc.releases, *(disc.others or ()))
-                have = await self._already_have(disc.id, releases)
+                have = await self._already_have(disc.id, disc.releases)
+                others = disc.others and await self._with_folders(disc.id, disc.others)
                 if slot.disc is disc:
-                    slot.disc = disc.model_copy(update={"already_have": have})
+                    slot.disc = disc.model_copy(
+                        update={"already_have": have, "others": others}
+                    )
 
     def _tell_disc_problem(self, drive: DriveView, title: str, advice: str) -> None:
         """The disc waits for someone, who may not be watching the page."""

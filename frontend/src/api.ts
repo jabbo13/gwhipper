@@ -84,6 +84,8 @@ export interface Found extends Release {
   /** Whether it has as many tracks as the disc in the drive. */
   fits: boolean;
   format: string;
+  /** In the library, if it may already hold this disc. */
+  folder: string | null;
 }
 
 export interface SearchWords {

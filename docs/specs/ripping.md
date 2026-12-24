@@ -7,6 +7,8 @@ Decisions from the milestone 4 interview and the approved sketches.
 - When an audio CD goes in, gwhipper reads its table of contents and looks up its
   disc ID on MusicBrainz. No button is needed.
 - **One release matches:** the card shows "Disc ready" with the album.
+- Below the album and artist, one line tells the release apart: the disc's number if it is one of several,
+  MusicBrainz's disambiguation, the date and the country. The window has the rest.
 - **Choose another release**, below the album, is there whenever gwhipper has picked a release. The window
   marks what matches the disc ID and lists the album's other releases that fit the disc. gwhipper asks
   MusicBrainz for them when the window opens. If it can't be reached, people can still rip or search.

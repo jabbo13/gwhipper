@@ -15,9 +15,11 @@ import {
   chosenWords,
   discSize,
   errorWords,
+  folderOf,
   isDone,
   lengthWords,
   outcomeWords,
+  plural,
   reasonWords,
   releaseFacts,
   releaseHelp,
@@ -63,7 +65,8 @@ export function ReleaseDialog({
   /** What was chosen before, for someone who comes back from the rip options. */
   start?: Release | null | undefined;
   changedOptions: boolean;
-  onRip: (release: Release) => Promise<void>;
+  /** `anyway` means that someone saw that the library may have the album. */
+  onRip: (release: Release, anyway: boolean) => Promise<void>;
   onOptions: (release: Release) => void;
   /** What else can be done if none of them is right. */
   others: ReactNode;
@@ -75,7 +78,9 @@ export function ReleaseDialog({
   const only = releases.length === 1 ? releases[0]! : null;
   const [chosen, setChosen] = useState<Release | null>(start ?? only);
   const [missing, setMissing] = useState<{ text: string } | null>(null);
-  const { run, busy, notice } = useAction(onClose);
+  const { run, busy, notice, found, setFound } = useAction(onClose);
+  // What the page shows now, so that nobody rips past a warning they didn't see.
+  const folder = found ?? (disc && chosen ? folderOf(disc, chosen) : undefined);
   const form = useFocusOnError(missing);
   const id = useId();
   const same = disc?.same_barcode ?? [];
@@ -105,6 +110,7 @@ export function ReleaseDialog({
       onChoose={() => {
         setChosen(release);
         setMissing(null);
+        setFound(undefined);
       }}
     >
       {fact}
@@ -128,7 +134,7 @@ export function ReleaseDialog({
         noValidate
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
-          withChoice((release) => run(() => onRip(release)));
+          withChoice((release) => run(() => onRip(release, Boolean(folder))));
         }}
       >
         <fieldset
@@ -160,7 +166,9 @@ export function ReleaseDialog({
             </>
           )}
         </fieldset>
-        <p role="status" className="quiet">
+        <p role="status" className={more?.length ? "visually-hidden" : "quiet"}>
+          {more && more.length > 0 &&
+            `${plural(more.length, "other release")} of this album ${more.length === 1 ? "is" : "are"} listed.`}
           {wantsMore && !unlisted && "Looking for other releases of this album…"}
           {wantsMore && unlisted && "Can't list the album's other releases. You can still search."}
           {more?.length === 0 &&
@@ -184,7 +192,9 @@ export function ReleaseDialog({
           </p>
         )}
         {others}
-        <div role="status">{chosen && <HaveNotice folder={drive.disc?.already_have[chosen.id]} />}</div>
+        <div role="status">
+          <HaveNotice folder={folder} />
+        </div>
         {changedOptions && <p>The rip options you changed are kept for this rip.</p>}
         {notice}
         <div className="actions foot">
@@ -192,7 +202,7 @@ export function ReleaseDialog({
           <button type="submit" className="primary" disabled={busy} aria-disabled={!chosen}>
             {!chosen
               ? "Choose a release first"
-              : drive.disc?.already_have[chosen.id]
+              : folder
                 ? "Rip anyway"
                 : "Rip this release"}
           </button>

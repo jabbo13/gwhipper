@@ -131,7 +131,7 @@ export function DriveCard({
 }) {
   const card = useKeptFocus<HTMLElement>();
   const { rip, disc } = drive;
-  const { main, album, artist, say } = cardWords(drive, automatic);
+  const { main, album, artist, facts, say } = cardWords(drive, automatic);
   const tray = trayWords(drive);
   const { main: button, also } = cardButtons(drive);
   const ejects = canEject(drive);
@@ -203,6 +203,7 @@ export function DriveCard({
               <div className="card-album">
                 <p className="album">{album}</p>
                 {artist && <p className="quiet one-line">{artist}</p>}
+                {facts && <p className="quiet one-line">{facts}</p>}
                 {changeable && press("release", "Choose another release", "link another")}
               </div>
             )}

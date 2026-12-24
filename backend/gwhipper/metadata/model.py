@@ -103,3 +103,4 @@ class Found(Release):
     track_count: int = 0
     fits: bool = False  # as many tracks as the disc in the drive
     format: str = ""  # such as "CD" or "Digital Media"
+    folder: str | None = None  # in the library, if it may already hold this disc
