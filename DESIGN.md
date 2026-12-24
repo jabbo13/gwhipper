@@ -368,7 +368,7 @@ The picture that makes gwhipper recognizable: a ring, a disc and a hub in the mi
 - **No disc:** an empty disc.
 - **Someone must decide about the disc:** a question mark replaces the hub.
 - **Known release:** its cover fills the disc.
-- **During and after a rip:** the ring has one part for each track, as long as the track. A
+- **During and after a rip:** the ring has one part for each track, all the same size. A
   finished track is lilac, and the track being ripped is white (dark in the light theme). On a
   highlighted card, finished tracks are dark and a failed track is red. During the rip, the current track
   pulses and the same wave passes over the finished ones, so the ring never looks stuck. Before the

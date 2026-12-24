@@ -63,7 +63,7 @@ Decisions from the milestone 4 interview and the approved sketches.
 ## During a rip
 
 - The card shows the time left, the album and the track being ripped. The ring has
-  one part for each track.
+  one part for each track, all the same size.
 - A finished track is called "Ripped". "Accurate" is only used once the whole
   rip is done, because that is when whipper checks AccurateRip.
 - **Cancel** asks first, says plainly that every track ripped so far is deleted, and

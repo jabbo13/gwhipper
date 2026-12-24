@@ -97,17 +97,14 @@ function Wave() {
 }
 
 function Segments({ tracks, busy }: { tracks: Track[]; busy: boolean }) {
-  const total = tracks.reduce((sum, track) => sum + track.seconds, 0) || 1;
-  const parts = tracks.map((track, n) => {
-    const before = tracks.slice(0, n).reduce((sum, t) => sum + t.seconds, 0);
-    return {
-      number: track.number,
-      look: segmentLooks[track.state],
-      start: (100 * before) / total,
-      length: Math.max((100 * track.seconds) / total - GAP, 0.4),
-    };
-  });
-  return parts.map(({ number, look, start, length }) => (
+  // A CD can have 99 tracks, too many for the usual gap.
+  const length = Math.max(100 / tracks.length - GAP, 0.4);
+  const parts = tracks.map((track, n) => ({
+    number: track.number,
+    look: segmentLooks[track.state],
+    start: (100 * n) / tracks.length,
+  }));
+  return parts.map(({ number, look, start }) => (
     <circle
       key={number}
       className={`segment ${look} ${busy ? "busy" : ""}`}
