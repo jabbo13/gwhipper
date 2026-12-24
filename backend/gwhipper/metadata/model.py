@@ -23,6 +23,7 @@ class Release(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     id: str  # empty if someone typed the details
+    group: str = ""  # the ID of its release group: all releases of the album
     title: str
     artist: str
     sort_artist: str = ""

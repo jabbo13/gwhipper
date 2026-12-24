@@ -351,3 +351,62 @@ def test_saved_covers_have_a_limit(tmp_path, monkeypatch):
 
     asyncio.run(scenario())
     assert sorted(p.stem for p in tmp_path.iterdir()) == ids[-2:]
+
+
+GROUP_ID = "1" * 8 + "-0000-4000-8000-" + "0" * 12
+
+
+def test_the_other_releases_of_an_album(monkeypatch):
+    releases = [
+        listed("cd", (13, "CD")),
+        listed("unsaid", (13, None)),
+        listed("download", (13, "Digital Media")),
+        listed("vinyl", (13, '12" Vinyl')),
+        listed("longer", (15, "CD")),
+        listed("with a film", (13, "HDCD"), (13, "DVD-Video")),
+        # Both of its CDs could be the one in the drive.
+        listed("two", (13, "CD"), (13, "CD")),
+    ]
+    found, asked = use(
+        lambda _: httpx.Response(200, json={"releases": releases}),
+        lambda service: service.others(GROUP_ID, 13),
+        monkeypatch,
+    )
+    assert [(r.id, r.disc_number) for r in found] == [
+        ("cd", 1),
+        ("unsaid", 1),
+        ("with a film", 1),
+        ("two", 1),
+        ("two", 2),
+    ]
+    assert asked == [
+        {
+            "path": "/ws/2/release",
+            "release-group": GROUP_ID,
+            "inc": "artist-credits labels media release-groups",
+            "limit": "100",
+            "fmt": "json",
+        }
+    ]
+
+
+def test_only_a_real_release_group_is_asked_for(monkeypatch):
+    for made_up in ("../artist/x", "", GROUP_ID + "?x"):
+        call = lambda service, made_up=made_up: service.others(made_up, 1)  # noqa: E731
+        assert use(lambda _: 1 / 0, call, monkeypatch) == ([], [])
+
+
+def test_a_strange_list_of_other_releases(monkeypatch):
+    with pytest.raises(LookupFailed):
+        use(
+            lambda _: httpx.Response(200, json={"releases": [{"media": 1}]}),
+            lambda service: service.others(GROUP_ID, 1),
+            monkeypatch,
+        )
+
+
+def test_a_release_knows_its_group(monkeypatch):
+    data = release(**{"release-group": {"id": GROUP_ID}})
+    answer = httpx.Response(200, json={"releases": [data]})
+    [found] = ask(lambda _: answer, monkeypatch)
+    assert found.group == GROUP_ID
