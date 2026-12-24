@@ -889,3 +889,46 @@ test("a card says which CD it is before a release is chosen", async ({ signedIn:
   expect(await places(page)).toEqual(before);
   await expectAccessible(page, "a card that asks for the release");
 });
+
+test("album art that takes a while says that it's loading", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "several");
+  // The release's own image and its release group's image each wait for their turn.
+  const turn = () => {
+    let come = () => {};
+    const waiting = new Promise<void>((resolve) => (come = resolve));
+    return { waiting, come: () => come() };
+  };
+  const [own, borrowed] = [turn(), turn()];
+  await page.route("**/api/covers/**", async (route) => {
+    await (route.request().url().includes("/group/") ? borrowed : own).waiting;
+    await route.continue();
+  });
+  await press(page, "Choose release");
+  const dialog = chooser(page);
+  const loading = dialog.getByText("Loading");
+  await expect(loading).toHaveCount(3);
+  await expect(loading.first()).toBeVisible();
+  await expectAccessible(page, "loading album art");
+
+  // One has no image of its own, so gwhipper is still busy with that one.
+  own.come();
+  await expect(loading).toHaveCount(1);
+  const american = dialog.getByRole("listitem").filter({ hasText: "LR 0417-2" });
+  await expect(american.getByText("Loading")).toBeVisible();
+  await expect(american.getByText("No release image.")).toHaveCount(0);
+  borrowed.come();
+  await expect(american.getByText("No release image.")).toBeVisible();
+  await expect(loading).toHaveCount(0);
+});
+
+test("a release without any album art doesn't load forever", async ({ signedIn: page, server }) => {
+  await setUp(page, server);
+  await pretend(page, server, 1, "several");
+  await page.route("**/api/covers/**", (route) => route.fulfill({ status: 404 }));
+  await press(page, "Choose release");
+  await expect(chooser(page).getByRole("radio")).toHaveCount(3);
+  await expect(chooser(page).locator("img")).toHaveCount(0);
+  await expect(chooser(page).getByText("Loading")).toHaveCount(0);
+  await expect(chooser(page).getByText("No release image.")).toHaveCount(0);
+});

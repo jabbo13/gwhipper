@@ -63,6 +63,7 @@ Decisions from the milestone 4 interview and the approved sketches.
   only looks for the release's own, so gwhipper adds it after the rip. A note under the picture says so
   wherever releases are compared or a rip's details are shown: "No release image. Image taken from
   release group." If the archive can't be reached, gwhipper doesn't guess.
+- **While a cover is on its way**, "Loading..." is in its place. It stays empty only if there is none.
 - With "Keep going", a rip that skipped a track still counts as failed.
 - gwhipper ejects the disc itself. whipper's own "failure" choice doesn't eject
   after an unreadable track.

@@ -372,7 +372,7 @@ The picture that makes gwhipper recognizable: a ring, a disc and a hub in the mi
   finished track is lilac, and the track being ripped is white (dark in the light theme). On a
   highlighted card, finished tracks are dark and a failed track is red. During the rip, the current track
   pulses and the same wave passes over the finished ones, so the ring never looks stuck. Before the
-  first track, three dots pulse after "Starting", too.
+  first track, three dots pulse after "Starting", too, and after "Loading" where a cover is on its way.
 - **Other states:** an icon replaces the hub.
 
 The disc is decoration. Screen readers skip it, because the words next to it say the same.

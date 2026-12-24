@@ -986,12 +986,33 @@ button.calm {
   border-radius: 0.25rem;
 }
 .sleeve {
+  position: relative;
   flex: none;
   align-self: start;
   width: 4.5rem;
   aspect-ratio: 1;
   border-radius: 0.25rem;
   background: var(--ring);
+}
+/* Most covers are there at once, so this waits a moment before it shows. */
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 0.25rem;
+  background: var(--well);
+  color: var(--text);
+  font-size: 0.75rem;
+  animation: appear 0.3s step-end backwards;
+}
+.disc .loading {
+  display: none; /* The card's words say what the drive is doing. */
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
 }
 .sleeve-column {
   display: grid;
