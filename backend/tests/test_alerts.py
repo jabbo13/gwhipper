@@ -14,7 +14,7 @@ import requests
 from gwhipper import notify
 from gwhipper.database import Database
 from gwhipper.notify import AlertKind, Alerts, BadAddress
-from gwhipper.settings import AlertSwitches, save
+from gwhipper.settings import AlertSwitches, load, save
 
 SECRET = "s3cret-token"
 
@@ -67,6 +67,29 @@ def test_switched_on_alerts_arrive(database, service):
 
 def test_every_alert_has_a_switch():
     assert {kind.value for kind in AlertKind} == set(AlertSwitches.model_fields)
+
+
+def test_discs_without_music_have_their_own_switch(box, monkeypatch):
+    sent = []
+    monkeypatch.setattr(Alerts, "tell", lambda self, kind, *_: sent.append(kind))
+    box.post("simulation/SIM0000/open")
+    box.until(lambda: box.drive()["state"] == "tray_open")
+    box.post("simulation/SIM0000/insert-data")
+    box.until(lambda: sent)
+    assert sent == [AlertKind.NOT_AUDIO]
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_the_new_switch_starts_as_the_one_it_came_from(database, on):
+    """Nobody who turned these alerts off should get them again after an update."""
+    with database.change() as db:
+        db.execute(
+            "INSERT INTO settings VALUES ('alerts', ?)",
+            (json.dumps({"disc_problem": on}),),
+        )
+    assert load(database, AlertSwitches).not_audio is on
+    save(database, AlertSwitches(disc_problem=on, not_audio=not on))
+    assert load(database, AlertSwitches).not_audio is not on
 
 
 def test_a_refused_alert_is_reported_without_the_secret(database, service, caplog):

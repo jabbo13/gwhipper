@@ -593,6 +593,7 @@ test("every settings page is accessible and saves", async ({ signedIn: page, ser
   await page.getByRole("button", { name: "Connect" }).click();
   await expect(page.getByText(/Its address is kept secret/)).toBeVisible();
   await page.getByLabel("A rip starts").uncheck();
+  await page.getByLabel("A disc isn't an audio CD").uncheck();
   await expect(saved).toBeVisible();
   await expect(page.getByText("secret-token")).toHaveCount(0);
   await expectAccessible(page, "alert settings");
@@ -616,7 +617,7 @@ test("every settings page is accessible and saves", async ({ signedIn: page, ser
     cdr_without_asking: true,
     mark_incomplete: true,
   });
-  expect(kept.alerts.started).toBe(false);
+  expect(kept.alerts).toMatchObject({ started: false, disc_problem: true, not_audio: false });
   expect(JSON.stringify(kept)).not.toContain("secret-token");
 });
 

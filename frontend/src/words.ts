@@ -353,10 +353,8 @@ export const alertWords: Record<AlertKind, [string, string]> = {
     "You may already have the album",
     "You can see the folder it found, rip it anyway or swap the disc.",
   ],
-  disc_problem: [
-    "A disc can't be used",
-    "It can't be read or looked up, or it isn't an audio CD.",
-  ],
+  disc_problem: ["A disc can't be used", "For example, it can't be read or looked up."],
+  not_audio: ["A disc isn't an audio CD", "For example, a Blu-ray that another program reads."],
 };
 
 export const arrangementWords: Record<Arrangement, string> = {

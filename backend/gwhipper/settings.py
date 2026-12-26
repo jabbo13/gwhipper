@@ -1,9 +1,9 @@
 """Settings that people change on the page."""
 
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from gwhipper.database import Database
 
@@ -80,6 +80,15 @@ class AlertSwitches(_Saved):
     cdr: bool = True
     already_have: bool = True
     disc_problem: bool = True
+    not_audio: bool = True
+
+    @model_validator(mode="before")
+    @classmethod
+    def _keep_the_old_choice(cls, saved: Any) -> Any:
+        """Up to version 0.1.2, disc_problem was also the switch for not_audio."""
+        if isinstance(saved, dict) and "disc_problem" in saved:
+            return {"not_audio": saved["disc_problem"], **saved}
+        return saved
 
 
 class Introduction(StrEnum):
