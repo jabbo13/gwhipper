@@ -558,7 +558,10 @@ class RipManager:
                 not_audio = drive.state is DriveState.NOT_AUDIO
                 if not_audio and slot.not_audio is False:
                     self._tell_disc_problem(
-                        drive, "Not an audio CD", "Swap it for an audio CD."
+                        drive,
+                        "Not an audio CD",
+                        "Swap it for an audio CD.",
+                        AlertKind.NOT_AUDIO,
                     )
                 slot.not_audio = not_audio
                 if drive.state is DriveState.NOT_AUDIO and slot.rip:
@@ -895,11 +898,15 @@ class RipManager:
                         update={"already_have": have, "others": others}
                     )
 
-    def _tell_disc_problem(self, drive: DriveView, title: str, advice: str) -> None:
+    def _tell_disc_problem(
+        self,
+        drive: DriveView,
+        title: str,
+        advice: str,
+        kind: AlertKind = AlertKind.DISC_PROBLEM,
+    ) -> None:
         """The disc waits for someone, who may not be watching the page."""
-        self._alerts.tell(
-            AlertKind.DISC_PROBLEM, title, f"The disc in {_drive_name(drive)}. {advice}"
-        )
+        self._alerts.tell(kind, title, f"The disc in {_drive_name(drive)}. {advice}")
 
     async def look_up_again(self, drive_id: str) -> Lookup:
         """Ask MusicBrainz once more, and wait for its answer."""

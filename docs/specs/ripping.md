@@ -114,9 +114,11 @@ Decisions from the milestone 4 interview and the approved sketches.
   shown again, sent to the page, or written to the log. Alert types that act on
   the computer itself instead of the network, or that read its files, are refused.
 - Nothing may be left waiting without an alert, because people don't watch the screen.
-- Nine alerts, each with its own switch and all on at first: a rip starts, finishes,
+- Ten alerts, each with its own switch and all on at first: a rip starts, finishes,
   fails or is interrupted, several releases match, no release matches, a disc is a
-  CD-R, the library may already have the album, and a disc can't be used (can't be read or looked up, or isn't an audio CD).
+  CD-R, the library may already have the album, a disc can't be used (for example, it
+  can't be read or looked up), and a disc isn't an audio CD.
+- The alert for a disc that isn't an audio CD is sent once, when the disc is put in.
 - No alert for a canceled rip or for a disc that is ready.
 - An alert that can't be sent never affects the rip.
 

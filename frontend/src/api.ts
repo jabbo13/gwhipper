@@ -237,7 +237,8 @@ export type AlertKind =
   | "none_match"
   | "cdr"
   | "already_have"
-  | "disc_problem";
+  | "disc_problem"
+  | "not_audio";
 export type AlertSwitches = Record<AlertKind, boolean>;
 export type Introduction = "releases" | "accuraterip";
 

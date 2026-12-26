@@ -49,6 +49,7 @@ class AlertKind(StrEnum):
     CDR = "cdr"
     ALREADY_HAVE = "already_have"
     DISC_PROBLEM = "disc_problem"
+    NOT_AUDIO = "not_audio"
 
 
 class BadAddress(Exception):
